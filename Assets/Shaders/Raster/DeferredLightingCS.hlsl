@@ -133,21 +133,20 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
     {
         float3 wi = reflect(-wo, hitInfo.Ns_ff);
 
-        float3 F0 = lerp(0.04f, hitInfo.Mat.Albedo.rgb, hitInfo.Mat.Metallic);
-        float3 F = F_Schlick(NdV, F0);
-
         float lod = hitInfo.Mat.Roughness * (gSettings.MaxCubemapMipMaps - 1);
         float3 envSample = gSkyBox.SampleLevel(gSamplerLinearWrap, wi, lod).rgb;
 
+        float3 F0 = lerp(0.04f, hitInfo.Mat.Albedo.rgb, hitInfo.Mat.Metallic);
+        float3 F = F_Schlick(NdV, F0);
+
         float2 uv_brdfInt = saturate(float2(max(NdV, 0), hitInfo.Mat.Roughness));
         float2 brdfIntSample = gBrdfInt.SampleLevel(gSamplerLinearWrap, uv_brdfInt, 0).rg;
-
         E_ibl = envSample * (F * brdfIntSample.r + brdfIntSample.g);
         E_ibl = max(0, E_ibl);
     }
 
-    gTexPrimal[pixelCoord] = float4(gAO[pixelCoord].rrr, 1);
-    return;
+    //gTexPrimal[pixelCoord] = float4(gAO[pixelCoord].rrr, 1);
+    //return;
 
     float3 E_ambient = 0.0f;
     if (ForwardFlagGet(gSettings.Flags, ForwardFlags::eAmbient))

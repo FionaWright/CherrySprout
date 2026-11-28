@@ -343,6 +343,7 @@ struct CbvAO
     hlsl::uint NumPhiSamples;
     hlsl::uint NumHemiSamples;
     float HemiRadius;
+    hlsl::uint FrameIdx;
 };
 
 #endif

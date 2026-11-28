@@ -259,6 +259,7 @@ void Deferred::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const GreenH
         cbv.NumPhiSamples = renderInfo.RasterConfig->AoPhiSamples;
         cbv.NumHemiSamples = renderInfo.RasterConfig->AoHemiSamples;
         cbv.HemiRadius = renderInfo.RasterConfig->AoHemiRadius;
+        cbv.FrameIdx = renderInfo.FrameIndex;
         m_setGTAO.UpdateCBV(0, 0, &cbv);
 
         m_texAO.Transition(cmdList, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);

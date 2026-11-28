@@ -21,5 +21,5 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
     if (pixelCoord.x >= dim.x || pixelCoord.y >= dim.y)
         return;
 
-    gAO[pixelCoord] = GTAO(pixelCoord, gGBufferDepth, gGBufferNormalsUV, gCBV.InvV, gCBV.InvP, gCBV.NumPhiSamples, gCBV.NumHemiSamples, gCBV.HemiRadius);
+    gAO[pixelCoord] = GTAO(pixelCoord, gCBV.FrameIdx, gGBufferDepth, gGBufferNormalsUV, gCBV.InvV, gCBV.InvP, gCBV.NumPhiSamples, gCBV.NumHemiSamples, gCBV.HemiRadius);
 }

@@ -2,6 +2,7 @@
 #define H_GTAO_H
 
 #include "Utils/HlslUtils.hlsli"
+#include "Utils/Random.h"
 
 // https://www.activision.com/cdn/research/PracticalRealtimeStrategiesTRfinal.pdf
 
@@ -51,6 +52,7 @@ float aoIntegral(float a, float b)
 
 float GTAO(
     uint2 pixelCoord,
+    uint frameIdx,
     Texture2D texDepth,
     Texture2D texNormals,
     float4x4 invV,
@@ -72,12 +74,14 @@ float GTAO(
 
     float AO = 0.0f;
 
+    RngInfo rngInfo = InitializeRngInfo(pixelCoord, 0, frameIdx, 919);
+    float randomRotation = PI * Rand01(rngInfo);
+
     // TODO: Attentuation
 
     for (uint i = 0; i < numPhiSamples; i++)
     {
-        // TODO: RNG rotation
-        float phi = PI * float(i) / float(numPhiSamples);
+        float phi = randomRotation + PI * float(i) / float(numPhiSamples);
         float2 ssDir = float2(cos(phi), sin(phi));
 
         float thetaMax = PI/2;
