@@ -49,10 +49,10 @@ float GetShadowFactorDirectional(inout RngInfo rngInfo, float3 shadowPos)
     return shadowFactor;
 }
 
-float GetShadowFactorPoint(inout RngInfo rngInfo, PunctualLight light, ShadowMapPuncInfo smPuncInfo, float3 Ns, float4 worldPos)
+float GetShadowFactorPoint(inout RngInfo rngInfo, PunctualLight light, ShadowMapPuncInfo smPuncInfo, float3 Ns, float3 worldPos)
 {
     float3 normalBias = Ns * gSettingsShadows.NormalBiasPoint;
-    float4 biasedPos = float4(worldPos.xyz + normalBias, worldPos.w);
+    float4 biasedPos = float4(worldPos.xyz + normalBias, 1);
 
     float3 un_wi = light.Position - biasedPos.xyz;
     float pixelDepth = max3(abs(un_wi.x), abs(un_wi.y), abs(un_wi.z));

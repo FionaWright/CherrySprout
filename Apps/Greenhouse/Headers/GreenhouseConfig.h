@@ -205,7 +205,7 @@ struct RasterConfig
     bool FlagEnabledPunctualLights = true;
     bool FlagEnabledDirectionalLight = true;
     bool FlagEnabledShadowMaps = true;
-    bool FlagEnabledAmbient = true;
+    bool FlagEnabledAmbient = false;
 };
 
 enum class RenderBackendMode : uint32_t

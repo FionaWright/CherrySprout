@@ -3,7 +3,7 @@
 
 #include "Raster/Utils/Shadows.hlsli"
 
-float3 EvaluatePunctuals(inout RngInfo rngInfo, HitInfo hitInfo, float3 wo, float4 worldPos)
+float3 EvaluatePunctuals(inout RngInfo rngInfo, HitInfo hitInfo, float3 wo, float3 worldPos)
 {
     uint lightCount, _;
     gPunctuals.GetDimensions(lightCount, _);
