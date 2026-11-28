@@ -56,7 +56,7 @@ void Deferred::Init(D3D* d3d, Heap* heap, UploadHeap* uploadHeapCBV)
     // Bloom
     {
         D3D12_STATIC_SAMPLER_DESC samplers[1] = {};
-        InitializeSamplerLinearWrap(&samplers[0], 0);
+        InitializeSamplerLinearClamp(&samplers[0], 0);
 
         m_rootConstantsBloom.Init(0, 0, sizeof(CbvFilterBloom));
         m_rootSigBloom.AddRootConstants(&m_rootConstantsBloom);
@@ -86,11 +86,8 @@ void Deferred::Init(D3D* d3d, Heap* heap, UploadHeap* uploadHeapCBV)
             height /= 2;
         }
 
-        V(m_pipelineBloomExtract.InitCompute(d3d->GetDevice(), "Filters/BloomExtractCS.hlsl", m_rootSigBloom.Get(), compileArgs));
         V(m_pipelineBloomDownsample.InitCompute(d3d->GetDevice(), "Filters/BloomDownsampleCS.hlsl", m_rootSigBloom.Get(), compileArgs));
         V(m_pipelineBloomUpsample.InitCompute(d3d->GetDevice(), "Filters/BloomUpsampleCS.hlsl", m_rootSigBloom.Get(), compileArgs));
-        V(m_pipelineBloomH.InitCompute(d3d->GetDevice(), "Filters/BloomHCS.hlsl", m_rootSigBloom.Get(), compileArgs));
-        V(m_pipelineBloomV.InitCompute(d3d->GetDevice(), "Filters/BloomVCS.hlsl", m_rootSigBloom.Get(), compileArgs));
     }
 
     // Post-Processing
@@ -304,36 +301,18 @@ void Deferred::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const GreenH
     D12Resource* finalHdrOutput = &m_texPrimal;
 
     // Bloom Pass
-    if (renderInfo.RasterConfig->BloomRadius > 0 && renderInfo.RasterConfig->BloomRadius < 8)
+    if (renderInfo.RasterConfig->BloomRadius > 0)
     {
         cmdList->SetComputeRootSignature(m_rootSigBloom.Get());
 
         CbvFilterBloom cbv{};
         cbv.Radius = renderInfo.RasterConfig->BloomRadius;
-        cbv.LuminanceThreshold = renderInfo.RasterConfig->BloomLumThreshold;
 
-        // Extract
+        for (int i = 0; i < renderInfo.RasterConfig->BloomDownsampleCount; i++)
         {
-            cbv.DestDimensions = hlsl::uint2(m_texBloom[0].GetDesc().Width, m_texBloom[0].GetDesc().Height);
-            m_rootConstantsBloom.Bind_Compute(cmdList, &cbv);
-
-            m_setBloomExtract.SetSRV_Tex2D(d3d->GetDevice(), 0, 0, &m_texPrimal, m_texPrimal.GetDesc().Format);
-            m_setBloomExtract.SetUAV_Tex2D(d3d->GetDevice(), 0, 0, &m_texBloom[0], m_texBloom[0].GetDesc().Format);
-
-            cmdList->SetPipelineState(m_pipelineBloomExtract.GetPSO());
-            m_texBloom[0].Transition(cmdList, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-            m_setBloomExtract.TransitionAllSRVToShaderResource(cmdList);
-            m_setBloomExtract.SetDescriptorTables_Compute(cmdList);
-
-            DispatchOverRegion(cmdList, 16, m_texBloom[0].GetDesc().Width, m_texBloom[0].GetDesc().Height);
-        }
-
-        for (int i = 0; i < renderInfo.RasterConfig->BloomDownsampleCount - 1; i++)
-        {
-            D12Resource& src = m_texBloom[i];
+            D12Resource& src = i == 0 ? m_texPrimal : m_texBloom[i];
             D12Resource& dst = m_texBloom[i+1];
 
-            cbv.DestDimensions = hlsl::uint2(dst.GetDesc().Width, dst.GetDesc().Height);
             m_rootConstantsBloom.Bind_Compute(cmdList, &cbv);
 
             m_setBloomDown[i].SetSRV_Tex2D(d3d->GetDevice(), 0, 0, &src, src.GetDesc().Format);
@@ -347,48 +326,11 @@ void Deferred::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const GreenH
             DispatchOverRegion(cmdList, 16, dst.GetDesc().Width, dst.GetDesc().Height);
         }
 
-        // Horizontal
-        {
-            D12Resource& src = m_texBloom[renderInfo.RasterConfig->BloomDownsampleCount - 1];
-            D12Resource& dst = m_texPing;
-
-            cmdList->SetPipelineState(m_pipelineBloomH.GetPSO());
-
-            dst.Transition(cmdList, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-
-            m_setBloomH.SetSRV_Tex2D(d3d->GetDevice(), 0, 0, &src, src.GetDesc().Format);
-            m_setBloomH.SetUAV_Tex2D(d3d->GetDevice(), 0, 0, &dst, dst.GetDesc().Format);
-
-            m_setBloomH.TransitionAllSRVToShaderResource(cmdList);
-            m_setBloomH.SetDescriptorTables_Compute(cmdList);
-
-            DispatchOverRegion(cmdList, 16, dst.GetDesc().Width, dst.GetDesc().Height);
-        }
-
-        // Vertical
-        {
-            D12Resource& src = m_texPing;
-            D12Resource& dst = m_texBloom[renderInfo.RasterConfig->BloomDownsampleCount - 1];
-
-            cmdList->SetPipelineState(m_pipelineBloomV.GetPSO());
-
-            dst.Transition(cmdList, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-
-            m_setBloomV.SetSRV_Tex2D(d3d->GetDevice(), 0, 0, &src, src.GetDesc().Format);
-            m_setBloomV.SetUAV_Tex2D(d3d->GetDevice(), 0, 0, &dst, dst.GetDesc().Format);
-
-            m_setBloomV.TransitionAllSRVToShaderResource(cmdList);
-            m_setBloomV.SetDescriptorTables_Compute(cmdList);
-
-            DispatchOverRegion(cmdList, 16, dst.GetDesc().Width, dst.GetDesc().Height);
-        }
-
-        for (int i = renderInfo.RasterConfig->BloomDownsampleCount - 1; i > 0; i--)
+        for (int i = static_cast<int>(renderInfo.RasterConfig->BloomDownsampleCount); i > 0; i--)
         {
             D12Resource& src = m_texBloom[i];
             D12Resource& dst = m_texBloom[i-1];
 
-            cbv.DestDimensions = hlsl::uint2(dst.GetDesc().Width, dst.GetDesc().Height);
             m_rootConstantsBloom.Bind_Compute(cmdList, &cbv);
 
             m_setBloomUp[i].SetSRV_Tex2D(d3d->GetDevice(), 0, 0, &src, src.GetDesc().Format);

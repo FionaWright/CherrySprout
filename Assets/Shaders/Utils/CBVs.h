@@ -331,9 +331,8 @@ struct CbvFilterATrous
 
 struct CbvFilterBloom
 {
-    hlsl::uint2 DestDimensions;
-    int Radius;
-    float LuminanceThreshold;
+    float Radius;
+    hlsl::float3 p;
 };
 
 #endif

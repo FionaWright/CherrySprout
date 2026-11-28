@@ -19,8 +19,12 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
     if (pixelCoord.x >= width || pixelCoord.y >= height)
         return;
 
-    float3 v = gSource[pixelCoord].rgb;
-    v += gBloom[pixelCoord].rgb;
+    float3 primal = gSource[pixelCoord].rgb;
+    float3 bloom = gBloom[pixelCoord].rgb;
+
+	float3 v = lerp(primal, bloom, 0.3);
+	//float3 v = primal + bloom;
+	//float3 v = bloom;
 
     v = PostProcess(v, gCBV.Exposure, gCBV.ToneMapWhitePoint, true);
 

@@ -50,9 +50,6 @@ private:
     RootSig m_rootSigLighting;
     DescriptorSet m_setLighting;
 
-    Pipeline m_pipelineBloomH;
-    Pipeline m_pipelineBloomV;
-    Pipeline m_pipelineBloomExtract;
     Pipeline m_pipelineBloomDownsample;
     Pipeline m_pipelineBloomUpsample;
     RootSig m_rootSigBloom;

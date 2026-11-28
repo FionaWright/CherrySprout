@@ -182,16 +182,15 @@ struct RasterConfig
     uint32_t SmCascadeCount = 1;
     uint32_t SmPcfCount = 16;
 
-    int BloomRadius = 5;
-    uint32_t BloomDownsampleCount = 4;
-    float BloomLumThreshold = 3.0f;
+    float BloomRadius = 0.0001;
+    uint32_t BloomDownsampleCount = 3;
 
-    float SmWidth = 100.0f;
-    float SmHeight = 100.0f;
+    float SmWidth = 15.0f;
+    float SmHeight = 15.0f;
     float SmNear = 0.01f;
     float SmFar = 100.0f;
     float SmDirDist = 50.0f;
-    float SmPcfRadius = 1.5f;
+    float SmPcfRadius = 1.0f;
     float SmBiasDepthDistant = 0.000001f;
     float SmBiasDepthPoint = 0.001f;
     float SmBiasNormalDistant = 0.01f;

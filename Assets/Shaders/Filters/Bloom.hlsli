@@ -8,74 +8,58 @@ RWTexture2D<float4> gDest : register(u0);
 
 SamplerState gSamplerLinear : register(s0);
 
-#define MAX_RADIUS 7
-
-float Gaussian(float x, float sigma)
+float3 Downsample(float2 uv, float2 texelSize, Texture2D source)
 {
-    return exp(-(x*x) / (2.0 * sigma * sigma));
+    float x = texelSize.x;
+    float y = texelSize.y;
+
+    float3 a = source.SampleLevel(gSamplerLinear, uv + float2(-2*x,  2*y), 0).rgb;
+    float3 b = source.SampleLevel(gSamplerLinear, uv + float2( 0,    2*y), 0).rgb;
+    float3 c = source.SampleLevel(gSamplerLinear, uv + float2( 2*x,  2*y), 0).rgb;
+
+    float3 d = source.SampleLevel(gSamplerLinear, uv + float2(-2*x,  0), 0).rgb;
+    float3 e = source.SampleLevel(gSamplerLinear, uv, 0).rgb;
+    float3 f = source.SampleLevel(gSamplerLinear, uv + float2( 2*x,  0), 0).rgb;
+
+    float3 g = source.SampleLevel(gSamplerLinear, uv + float2(-2*x, -2*y), 0).rgb;
+    float3 h = source.SampleLevel(gSamplerLinear, uv + float2( 0,   -2*y), 0).rgb;
+    float3 i = source.SampleLevel(gSamplerLinear, uv + float2( 2*x, -2*y), 0).rgb;
+
+    float3 j = source.SampleLevel(gSamplerLinear, uv + float2(-x,  y), 0).rgb;
+    float3 k = source.SampleLevel(gSamplerLinear, uv + float2( x,  y), 0).rgb;
+    float3 l = source.SampleLevel(gSamplerLinear, uv + float2(-x, -y), 0).rgb;
+    float3 m = source.SampleLevel(gSamplerLinear, uv + float2( x, -y), 0).rgb;
+
+    float3 downsample = e * 0.125;
+
+    downsample += (a + c + g + i) * 0.03125;
+    downsample += (b + d + f + h) * 0.0625;
+    downsample += (j + k + l + m) * 0.125;
+
+    return downsample;
 }
 
-float3 ExtractBright(uint2 pixelCoord)
+float3 Upsample(float2 uv, float filterRadius, Texture2D source)
 {
-    float3 v = gSource[pixelCoord].rgb;
+    float x = filterRadius;
+    float y = filterRadius;
 
-    float lum = Luminance(v);
+    float3 a = source.SampleLevel(gSamplerLinear, uv + float2(-x,  y), 0).rgb;
+    float3 b = source.SampleLevel(gSamplerLinear, uv + float2( 0,  y), 0).rgb;
+    float3 c = source.SampleLevel(gSamplerLinear, uv + float2( x,  y), 0).rgb;
 
-    if (lum < gCBV.LuminanceThreshold)
-        return 0;
+    float3 d = source.SampleLevel(gSamplerLinear, uv + float2(-x,  0), 0).rgb;
+    float3 e = source.SampleLevel(gSamplerLinear, uv, 0).rgb;
+    float3 f = source.SampleLevel(gSamplerLinear, uv + float2( x,  0), 0).rgb;
 
-    return v;
-}
+    float3 g = source.SampleLevel(gSamplerLinear, uv + float2(-x, -y), 0).rgb;
+    float3 h = source.SampleLevel(gSamplerLinear, uv + float2( 0, -y), 0).rgb;
+    float3 i = source.SampleLevel(gSamplerLinear, uv + float2( x, -y), 0).rgb;
 
-float3 Downsample(uint2 pixelCoord)
-{
-    float2 uv = (float2(pixelCoord) + 0.5f) / float2(gCBV.DestDimensions);
+    float3 upsample = e * 4.0;
 
-    float3 v = gSource.Sample(gSamplerLinear, uv).rgb;
-    return v;
-}
+    upsample += (b + d + f + h) * 2.0;
+    upsample += (a + c + g + i);
 
-float3 Upsample(uint2 pixelCoord)
-{
-    float2 uv = pixelCoord / float2(gCBV.DestDimensions);
-
-    float3 vS = gSource.Sample(gSamplerLinear, uv).rgb;
-    float3 vD = gDest[pixelCoord].rgb;
-    return vS + vD;
-}
-
-float3 Blur(uint2 pixelCoord)
-{
-    uint2 dim;
-    gSource.GetDimensions(dim.x, dim.y);
-
-    float weights[MAX_RADIUS + 1];
-
-    float sigma = gCBV.Radius / 3.0f;
-    float weightSum = 0.0f;
-
-    for (int i = 0; i <= gCBV.Radius; i++)
-    {
-        weights[i] = Gaussian(i, sigma);
-        weightSum += (i == 0) ? weights[i] : weights[i] * 2.0f; // *2 due to +x and -x
-    }
-
-    float3 sum = 0.0;
-
-    for (int x = -gCBV.Radius; x <= gCBV.Radius; ++x)
-    {
-#ifdef HORIZONTAL
-        int2 offset = int2(x, 0);
-#else
-        int2 offset = int2(0, x);
-#endif
-        int2 coord = int2(pixelCoord) + offset;
-
-        if (any(coord < 0) || any(coord >= dim))
-            continue;
-
-        sum += gSource[coord].rgb * weights[abs(x)];
-    }
-
-    return sum / weightSum;
+    return upsample * (1.0 / 16.0);
 }

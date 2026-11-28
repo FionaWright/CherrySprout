@@ -9,8 +9,7 @@ void Deferred::GUI(GreenhouseConfig* config, bool& frameDirty)
 {
     bool shadowMatricesDirty = false;
 
-    GuiUtils::FwInputInt("Bloom Radius", &config->RasterConfig.BloomRadius);
-    GuiUtils::FwInputFloat("Bloom Threshold", &config->RasterConfig.BloomLumThreshold);
+    GuiUtils::FwInputFloat("Bloom Radius", &config->RasterConfig.BloomRadius);
     GuiUtils::FwInputUInt("Bloom Downsample Count", &config->RasterConfig.BloomDownsampleCount);
 
     ImGui::SeparatorText("Flags");

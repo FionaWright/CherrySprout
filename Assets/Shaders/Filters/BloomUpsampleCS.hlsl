@@ -9,10 +9,13 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
     uint2 pixelCoord = DTid.xy;
 
     uint2 dim;
-    gSource.GetDimensions(dim.x, dim.y);
+    gDest.GetDimensions(dim.x, dim.y);
 
     if (any(pixelCoord > dim))
         return;
 
-    gDest[pixelCoord].rgb = Upsample(pixelCoord);
+    float2 texelSize = 1.0f / (float2) dim;
+    float2 uv = (float2(pixelCoord) + 0.5) * texelSize;
+
+    gDest[pixelCoord].rgb = Upsample(uv, gCBV.Radius, gSource);
 }
