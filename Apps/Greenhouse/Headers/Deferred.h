@@ -87,6 +87,9 @@ private:
     D12Resource m_brdfIntMap;
 
     ShadowMapManager m_shadowMapManager;
+
+    std::vector<uint32_t> m_renderOrder;
+    std::vector<XMFLOAT3> m_positions;
 };
 
 

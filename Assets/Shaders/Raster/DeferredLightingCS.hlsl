@@ -123,7 +123,7 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
 
     if (ForwardFlagGet(gSettings.Flags, ForwardFlags::ePunctualLights))
     {
-        E_direct += EvaluatePunctuals(rngInfo, hitInfo, wo, float4(hitInfo.HitPos, 1));
+        E_direct += EvaluatePunctuals(rngInfo, hitInfo, wo, hitInfo.HitPos);
     }
 
     float3 E_ibl = 0.0f;

@@ -5,6 +5,8 @@
 #include "System/pch.h"
 #include "Deferred.h"
 
+#include <numeric>
+
 #include "Greenhouse.h"
 #include "Debug/GPUEventScoped.h"
 #include "HWI/Heap.h"
@@ -176,6 +178,14 @@ void Deferred::LoadSceneData(D3D* d3d, Scene* scene, Heap* heap, UploadHeap* upl
     m_setGTAO.SetSRV_Tex2D(d3d->GetDevice(), 0, 0, m_gbufferPrePass.GetGBufferDepth(), GBUFFER_FORMAT_DEPTH_SRV);
     m_setGTAO.SetSRV_Tex2D(d3d->GetDevice(), 0, 1, m_gbufferPrePass.GetGBufferNormalsUv(), GBUFFER_FORMAT_NORMALS_UV);
     m_setGTAO.SetUAV_Tex2D(d3d->GetDevice(), 0, 0, &m_texAO, m_texAO.GetDesc().Format);
+
+    for (uint32_t i = 0; i < scene->CPU.ObjectCount; i++)
+    {
+        const XMMATRIX& M = scene->CPU.Objects[i].M;
+        XMFLOAT3 translation;
+        XMStoreFloat3(&translation,  M.r[3]);
+        m_positions.emplace_back(translation);
+    }
 }
 
 void Deferred::Update(D3D* d3d, Heap* heap, TimeArgs timeArgs)
@@ -225,7 +235,37 @@ void Deferred::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const GreenH
 
     // Sort objects and frustum cull
     {
+        if (m_renderOrder.size() == 0)
+        {
+            m_renderOrder.resize(scene->CPU.ObjectCount);
+            std::iota(m_renderOrder.begin(), m_renderOrder.end(), 0);
+        }
 
+        const XMFLOAT3 cameraPos = renderInfo.Camera->GetPosition();
+
+        std::ranges::sort(m_renderOrder,
+                          [&](const int a, const int b)
+                          {
+                              const XMFLOAT3& pa = m_positions[a];
+                              const XMFLOAT3& pb = m_positions[b];
+
+                              const XMFLOAT3 da = {
+                                  pa.x - cameraPos.x,
+                                  pa.y - cameraPos.y,
+                                  pa.z - cameraPos.z
+                              };
+
+                              const XMFLOAT3 db = {
+                                  pb.x - cameraPos.x,
+                                  pb.y - cameraPos.y,
+                                  pb.z - cameraPos.z
+                              };
+
+                              const float distA = da.x * da.x + da.y * da.y + da.z * da.z;
+                              const float distB = db.x * db.x + db.y * db.y + db.z * db.z;
+
+                              return distA < distB;
+                          });
     }
 
     // Shadow Map

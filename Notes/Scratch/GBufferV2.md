@@ -34,8 +34,8 @@ Denoise using mild A-Trous filter, try and have some semblance of temporal accum
 - [x] Set up deferred rendering
 - [ ] Sorting objects
 - [ ] Frustum Culling
-- [ ] Bloom
-- [ ] SSAO
+- [x] Bloom
+- [x] SSAO
 - [ ] Update MVs for animation
 - [ ] ReSTIR DI
 - [ ] ReSTIR GI
