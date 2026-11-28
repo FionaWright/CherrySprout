@@ -31,6 +31,7 @@ Texture2D<uint> gGBufferMaterialIdx                           : register(t6, spa
 Texture2D<float4> gGBufferNormalsUv                           : register(t7, space0);
 Texture2D<float> gGBufferDepth                                : register(t8, space0);
 Texture2D<float4> gGBufferMv                                  : register(t9, space0);
+Texture2D<float> gAO                                          : register(t10, space0);
 
 Texture2D<float4> gSceneTextures[]                            : register(t0, space1);
 TextureCube<float> gShadowMapsPoint[]                         : register(t0, space2);
@@ -145,9 +146,12 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
         E_ibl = max(0, E_ibl);
     }
 
+    gTexPrimal[pixelCoord] = float4(gAO[pixelCoord].rrr, 1);
+    return;
+
     float3 E_ambient = 0.0f;
     if (ForwardFlagGet(gSettings.Flags, ForwardFlags::eAmbient))
-        E_ambient = hitInfo.Mat.Albedo.rgb * 0.1f;
+        E_ambient = hitInfo.Mat.Albedo.rgb * 0.1f * gAO[pixelCoord].r;
 
     float3 E = E_direct + E_ibl + E_ambient;
     //float3 E = E_direct + E_ambient;

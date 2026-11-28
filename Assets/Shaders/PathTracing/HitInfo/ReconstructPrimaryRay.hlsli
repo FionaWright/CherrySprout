@@ -5,24 +5,6 @@
 #include "PathTracing/Debug/Internal/OutputColorMacros.hlsli"
 #include "Utils/Debug/Palette.h"
 
-float3 DepthToWorldPos(uint2 pixelCoord, float depth)
-{
-    float2 pixelUV = (pixelCoord + 0.5f) * gSettings.TexelSize;
-
-    float4 ndc = float4(
-        pixelUV * 2.0 - 1.0,
-        depth,
-        1.0
-    );
-    ndc.y = -ndc.y;
-
-    float4 viewPos = mul(gSettings.InvP, ndc);
-    viewPos /= viewPos.w;
-
-    float4 worldPos = mul(gSettings.InvV, float4(viewPos.xyz, 1.0));
-    return worldPos.xyz;
-}
-
 #define HIT_POS_NORMAL_BIAS 30
 
 void ReconstructPrimaryRayHit(
@@ -60,8 +42,10 @@ void ReconstructPrimaryRayHit(
     hitInfo.Ng_ff = hitInfo.Ns_ff;
     hitInfo.Ng = hitInfo.Ns_ff; // TODO: Could cause issues?
 
+    float2 pixelUV = (pixelCoord + 0.5f) * gSettings.TexelSize;
+
     depthNonLinear = gbufferDepth[pixelCoord];
-    hitInfo.HitPos = DepthToWorldPos(pixelCoord, depthNonLinear);
+    hitInfo.HitPos = DepthToWorldPos(pixelUV, depthNonLinear, gSettings.InvV, gSettings.InvP);
     hitInfo.HitPosBiased = hitInfo.HitPos + hitInfo.Ng_ff * HIT_POS_NORMAL_BIAS * EPSILON;
     hitInfo.RayT = length(hitInfo.HitPos - cameraPos);
 

@@ -335,4 +335,14 @@ struct CbvFilterBloom
     hlsl::float3 p;
 };
 
+struct CbvAO
+{
+    hlsl::float4x4 InvP;
+    hlsl::float4x4 InvV;
+
+    hlsl::uint NumPhiSamples;
+    hlsl::uint NumHemiSamples;
+    float HemiRadius;
+};
+
 #endif

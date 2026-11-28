@@ -38,7 +38,7 @@ void Deferred::Init(D3D* d3d, Heap* heap, UploadHeap* uploadHeapCBV)
         InitializeSamplerPointClamp(&samplers[1], 1);
 
         m_rootSigLighting.AddCbvRange(0, 2);
-        m_rootSigLighting.AddSrvRange(0, 10);
+        m_rootSigLighting.AddSrvRange(0, 11);
         m_rootSigLighting.AddUavRange(0, 1);
         m_rootSigLighting.AddSrvRangeBindless(1);
         m_rootSigLighting.AddSrvRangeBindless(2);
@@ -88,6 +88,21 @@ void Deferred::Init(D3D* d3d, Heap* heap, UploadHeap* uploadHeapCBV)
 
         V(m_pipelineBloomDownsample.InitCompute(d3d->GetDevice(), "Filters/BloomDownsampleCS.hlsl", m_rootSigBloom.Get(), compileArgs));
         V(m_pipelineBloomUpsample.InitCompute(d3d->GetDevice(), "Filters/BloomUpsampleCS.hlsl", m_rootSigBloom.Get(), compileArgs));
+    }
+
+    // AO
+    {
+        m_rootSigGTAO.AddCbvRange(0, 1);
+        m_rootSigGTAO.AddSrvRange(0, 2);
+        m_rootSigGTAO.AddUavRange(0, 1);
+        m_rootSigGTAO.Init(d3d->GetDevice());
+
+        m_setGTAO.Init(heap);
+        m_setGTAO.AddCBV(d3d->GetDevice(), 0, sizeof(CbvAO), uploadHeapCBV);
+
+        V(m_pipelineGTAO.InitCompute(d3d->GetDevice(), "Compute/GTAOCS.hlsl", m_rootSigGTAO.Get(), compileArgs));
+
+        m_texAO.Init_Tex2D("AO", d3d->GetDevice(), Config::GetSystem().RtvWidth, Config::GetSystem().RtvHeight, 1, DXGI_FORMAT_R8G8B8A8_UNORM, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
     }
 
     // Post-Processing
@@ -157,9 +172,14 @@ void Deferred::LoadSceneData(D3D* d3d, Scene* scene, Heap* heap, UploadHeap* upl
     m_setLighting.SetSRV_Tex2D  (d3d->GetDevice(), 0, 7, m_gbufferPrePass.GetGBufferNormalsUv(), GBUFFER_FORMAT_NORMALS_UV);
     m_setLighting.SetSRV_Tex2D  (d3d->GetDevice(), 0, 8, m_gbufferPrePass.GetGBufferDepth(), GBUFFER_FORMAT_DEPTH_SRV);
     m_setLighting.SetSRV_Tex2D  (d3d->GetDevice(), 0, 9, m_gbufferPrePass.GetGBufferMv(), GBUFFER_FORMAT_MV);
+    m_setLighting.SetSRV_Tex2D  (d3d->GetDevice(), 0, 10, &m_texAO, m_texAO.GetDesc().Format);
     m_setLighting.SetUAV_Tex2D  (d3d->GetDevice(), 0, 0, &m_texPrimal, m_texPrimal.GetDesc().Format);
 
     m_gbufferPrePass.LoadSceneData(d3d, scene);
+
+    m_setGTAO.SetSRV_Tex2D(d3d->GetDevice(), 0, 0, m_gbufferPrePass.GetGBufferDepth(), GBUFFER_FORMAT_DEPTH_SRV);
+    m_setGTAO.SetSRV_Tex2D(d3d->GetDevice(), 0, 1, m_gbufferPrePass.GetGBufferNormalsUv(), GBUFFER_FORMAT_NORMALS_UV);
+    m_setGTAO.SetUAV_Tex2D(d3d->GetDevice(), 0, 0, &m_texAO, m_texAO.GetDesc().Format);
 }
 
 void Deferred::Update(D3D* d3d, Heap* heap, TimeArgs timeArgs)
@@ -228,9 +248,24 @@ void Deferred::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const GreenH
 
     m_gbufferPrePass.Render(cmdList, scene, renderInfo);
 
-    // SSAO Pass
+    // AO Pass
     {
+        cmdList->SetComputeRootSignature(m_rootSigGTAO.Get());
+        cmdList->SetPipelineState(m_pipelineGTAO.GetPSO());
 
+        CbvAO cbv{};
+        XMStoreFloat4x4(&cbv.InvV, XMMatrixInverse(nullptr, renderInfo.V));
+        XMStoreFloat4x4(&cbv.InvP, XMMatrixInverse(nullptr, P));
+        cbv.NumPhiSamples = renderInfo.RasterConfig->AoPhiSamples;
+        cbv.NumHemiSamples = renderInfo.RasterConfig->AoHemiSamples;
+        cbv.HemiRadius = renderInfo.RasterConfig->AoHemiRadius;
+        m_setGTAO.UpdateCBV(0, 0, &cbv);
+
+        m_texAO.Transition(cmdList, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+        m_setGTAO.TransitionAllSRVToShaderResource(cmdList);
+        m_setGTAO.SetDescriptorTables_Compute(cmdList);
+
+        DispatchOverRegion(cmdList, 16, m_texAO.GetDesc().Width, m_texAO.GetDesc().Height);
     }
 
     // ReSTIR Pass
@@ -301,7 +336,7 @@ void Deferred::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const GreenH
     D12Resource* finalHdrOutput = &m_texPrimal;
 
     // Bloom Pass
-    if (renderInfo.RasterConfig->BloomRadius > 0)
+    if (renderInfo.RasterConfig->IsBloomEnabled)
     {
         cmdList->SetComputeRootSignature(m_rootSigBloom.Get());
 
@@ -343,6 +378,10 @@ void Deferred::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const GreenH
 
             DispatchOverRegion(cmdList, 16, dst.GetDesc().Width, dst.GetDesc().Height);
         }
+    }
+    else
+    {
+        // Clear texBloom[0]
     }
 
     // Post-Process

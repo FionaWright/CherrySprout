@@ -197,4 +197,29 @@ float2 ComputeMotionVectors(float4 clipPos, float4 prevClipPos)
     return ndc - ndcPrev;
 }
 
+float3 DepthToWorldPos(float2 pixelUV, float depth, float4x4 invV, float4x4 invP)
+{
+    float4 ndc = float4(
+        pixelUV * 2.0 - 1.0,
+        depth,
+        1.0
+    );
+    ndc.y = -ndc.y;
+
+    float4 viewPos = mul(invP, ndc);
+    viewPos /= viewPos.w;
+
+    float4 worldPos = mul(invV, float4(viewPos.xyz, 1.0));
+    return worldPos.xyz;
+}
+
+bool IsDepthNonLinearMax(float depthNonLinear)
+{
+#if USING_REVERSED_Z
+    return depthNonLinear <= 0.0f;
+#else
+    return depthNonLinear >= 1.0f;
+#endif
+}
+
 #endif

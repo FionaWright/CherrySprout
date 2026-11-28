@@ -9,8 +9,23 @@ void Deferred::GUI(GreenhouseConfig* config, bool& frameDirty)
 {
     bool shadowMatricesDirty = false;
 
-    GuiUtils::FwInputFloat("Bloom Radius", &config->RasterConfig.BloomRadius);
-    GuiUtils::FwInputUInt("Bloom Downsample Count", &config->RasterConfig.BloomDownsampleCount);
+    ImGui::SeparatorText("Bloom");
+    ImGui::Indent(IM_GUI_INDENTATION);
+    {
+        ImGui::Checkbox("Enabled##Bloom", &config->RasterConfig.IsBloomEnabled);
+        GuiUtils::FwInputFloat("Radius##Bloom", &config->RasterConfig.BloomRadius);
+        GuiUtils::FwInputUInt("Downsample Count##Bloom", &config->RasterConfig.BloomDownsampleCount);
+    }
+    ImGui::Unindent(IM_GUI_INDENTATION);
+
+    ImGui::SeparatorText("GTAO");
+    ImGui::Indent(IM_GUI_INDENTATION);
+    {
+        GuiUtils::FwInputUInt("Num Phi Samples##AO", &config->RasterConfig.AoPhiSamples);
+        GuiUtils::FwInputUInt("Num Hemi Samples##AO", &config->RasterConfig.AoHemiSamples);
+        GuiUtils::FwInputFloat("Hemi Radius##AO", &config->RasterConfig.AoHemiRadius);
+    }
+    ImGui::Unindent(IM_GUI_INDENTATION);
 
     ImGui::SeparatorText("Flags");
     ImGui::Indent(IM_GUI_INDENTATION);

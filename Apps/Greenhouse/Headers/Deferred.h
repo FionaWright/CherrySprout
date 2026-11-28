@@ -40,6 +40,8 @@ public:
         return  Align(sizeof(CbvForward), 256) +
                 Align(sizeof(CbvShadowMapSample), 256) +
                 Align(sizeof(CbvPostProcessing), 256) +
+                Align(sizeof(CbvAO), 256) +
+                Align(sizeof(CbvFilterBloom), 256) +
                 Skybox::GetCbvRequiredSize() +
                 GBufferPrePass::GetCbvRequiredSize() +
                 ShadowMapManager::GetCbvRequiredSize();
@@ -60,6 +62,10 @@ private:
     DescriptorSet m_setBloomUp[MAX_BLOOM_DEPTH];
     RootConstants m_rootConstantsBloom;
 
+    Pipeline m_pipelineGTAO;
+    RootSig m_rootSigGTAO;
+    DescriptorSet m_setGTAO;
+
     Pipeline m_pipelinePostProcess;
     RootSig m_rootSigPostProcess;
     DescriptorSet m_setPostProcess;
@@ -67,6 +73,7 @@ private:
     D12Resource m_texPrimal;
     D12Resource m_texPing;
     D12Resource m_texPong;
+    D12Resource m_texAO;
     D12Resource m_texBloom[MAX_BLOOM_DEPTH];
     D12Resource m_texOutputRgba8Unorm;
 

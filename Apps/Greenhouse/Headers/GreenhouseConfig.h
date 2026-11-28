@@ -182,8 +182,13 @@ struct RasterConfig
     uint32_t SmCascadeCount = 1;
     uint32_t SmPcfCount = 16;
 
+    bool IsBloomEnabled = true;
     float BloomRadius = 0.0001;
     uint32_t BloomDownsampleCount = 3;
+
+    uint32_t AoPhiSamples = 10;
+    uint32_t AoHemiSamples = 5;
+    float AoHemiRadius = 0.001f;
 
     float SmWidth = 15.0f;
     float SmHeight = 15.0f;
