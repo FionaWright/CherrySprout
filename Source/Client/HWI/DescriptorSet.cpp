@@ -129,6 +129,18 @@ void DescriptorSet::SetSRV_Tex2D(ID3D12Device* device, const uint32_t spaceIdx, 
     SetSRV(device, spaceIdx, srvIdx, d12Resource, desc, debugName);
 }
 
+void DescriptorSet::SetSRV_Cubemap(ID3D12Device* device, const uint32_t spaceIdx, const uint32_t srvIdx, D12Resource* d12Resource, DXGI_FORMAT format)
+{
+    D3D12_SHADER_RESOURCE_VIEW_DESC desc = {};
+    desc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURECUBE;
+    desc.Format = format;
+    desc.TextureCube.MipLevels = d12Resource ? d12Resource->GetDesc().MipLevels : 1;
+    desc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+
+    const char* debugName = d12Resource && Config::GetSystem().DebugHeapEnabled ? d12Resource->GetName() : nullptr;
+    SetSRV(device, spaceIdx, srvIdx, d12Resource, desc, debugName);
+}
+
 void DescriptorSet::SetSRV_Tex1D(ID3D12Device* device, const uint32_t spaceIdx, uint32_t srvIdx, D12Resource* d12Resource, DXGI_FORMAT format)
 {
     D3D12_SHADER_RESOURCE_VIEW_DESC desc = {};

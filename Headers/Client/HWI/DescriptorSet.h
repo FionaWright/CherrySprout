@@ -56,6 +56,8 @@ public:
     void SetSRV(ID3D12Device* device, uint32_t spaceIdx, uint32_t srvIdx, D12Resource* d12Resource, const
                 D3D12_SHADER_RESOURCE_VIEW_DESC& desc, const char* debugName = nullptr);
     void SetSRV_Tex2D(ID3D12Device* device, uint32_t spaceIdx, uint32_t srvIdx, D12Resource* d12Resource, DXGI_FORMAT format);
+    void SetSRV_Cubemap(ID3D12Device* device, uint32_t spaceIdx, uint32_t srvIdx, D12Resource* d12Resource,
+                        DXGI_FORMAT format);
     void SetSRV_Tex1D(ID3D12Device* device, uint32_t spaceIdx, uint32_t srvIdx, D12Resource* d12Resource, DXGI_FORMAT format);
     void SetSRV_Buffer(ID3D12Device* device, uint32_t spaceIdx, uint32_t srvIdx, D12Resource* d12Resource, uint32_t numElements, size_t stride);
     void SetSRV_RTAS(ID3D12Device* device, uint32_t spaceIdx, uint32_t srvIdx, const D12Resource* d12Resource);

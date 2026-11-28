@@ -32,6 +32,7 @@ Texture2D<float4> gGBufferNormalsUv                           : register(t7, spa
 Texture2D<float> gGBufferDepth                                : register(t8, space0);
 Texture2D<float4> gGBufferMv                                  : register(t9, space0);
 Texture2D<float> gAO                                          : register(t10, space0);
+TextureCube gIrradiance                                       : register(t11, space0);
 
 Texture2D<float4> gSceneTextures[]                            : register(t0, space1);
 TextureCube<float> gShadowMapsPoint[]                         : register(t0, space2);
@@ -87,9 +88,6 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
 
     float NdV = saturate(dot(hitInfo.Ns_ff, wo));
 
-    //float3 irradianceIblSample = gIrradiance.SampleLevel(gSamplerLinearWrap, Ns, 0).rgb;
-    //float3 diffuseIBL = f_bxdf * irradianceIblSample;
-
     RngInfo rngInfo = InitializeRngInfo(pixelCoord, 0, gSettings.FrameIdx, 12005);
 
     float3 E_direct = 0.0f;
@@ -132,6 +130,7 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
     if (ForwardFlagGet(gSettings.Flags, ForwardFlags::eEnvironmentMap))
     {
         float3 wi = reflect(-wo, hitInfo.Ns_ff);
+        float NdL = dot(hitInfo.Ns_ff, wi);
 
         float lod = hitInfo.Mat.Roughness * (gSettings.MaxCubemapMipMaps - 1);
         float3 envSample = gSkyBox.SampleLevel(gSamplerLinearWrap, wi, lod).rgb;
@@ -142,7 +141,12 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
         float2 uv_brdfInt = saturate(float2(max(NdV, 0), hitInfo.Mat.Roughness));
         float2 brdfIntSample = gBrdfInt.SampleLevel(gSamplerLinearWrap, uv_brdfInt, 0).rg;
         E_ibl = envSample * (F * brdfIntSample.r + brdfIntSample.g);
-        E_ibl = max(0, E_ibl);
+        E_ibl = max(0, E_ibl) * gAO[pixelCoord].r;
+
+        BxdfEval bxdfEval = BxDF::Evaluate(hitInfo, wo, wi, LobeTag::eLambertian);
+        float3 irradianceIblSample = gIrradiance.SampleLevel(gSamplerLinearWrap, hitInfo.Ns_ff, 0).rgb;
+        float3 diffuseIBL = bxdfEval.Radiance * irradianceIblSample;
+        E_ibl += diffuseIBL * gAO[pixelCoord].r;
     }
 
     //gTexPrimal[pixelCoord] = float4(gAO[pixelCoord].rrr, 1);
