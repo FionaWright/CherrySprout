@@ -72,7 +72,7 @@ void PathTracer::Init(D3D* d3d, Heap* heap, UploadHeap* uploadHeapCBV)
         m_rootSig.AddCbvRange(SPACE_B_DEFAULT, 2);
         m_rootSig.AddCbvRange(SPACE_B_DEBUG, 1);
         m_rootSig.AddSrvRange(SPACE_T_DEFAULT, 17);
-        m_rootSig.AddUavRange(SPACE_U_DEFAULT, 10);
+        m_rootSig.AddUavRange(SPACE_U_DEFAULT, 9);
         m_rootSig.AddUavRange(SPACE_U_DEBUG, 4);
         m_rootSig.AddSrvRangeBindless(SPACE_T_SCENE_TEXTURES);
         m_rootSig.Init(d3d->GetDevice(), samplers, _countof(samplers));
@@ -483,41 +483,11 @@ void PathTracer::UpdatePipeline(ID3D12Device* device,
     if (Config::GetRender().DepthBufferType == DepthBufferType::eReversed)
         compileArgsCommon.emplace_back("-DUSING_REVERSED_Z");
 
-    for (int i = 0; i < FEAT_FLAG_COUNT_CORE; i++)
-    {
-        const FEAT_FLAG_TYPE_CORE flagValue = 1u << i;
-        compileArgsCommon.emplace_back("-DFEAT_FLAG_VALUE_CORE_" + std::string(s_featFlagNamesCORE[i]) + "=" + std::to_string(flagValue));
-
-        const bool enabled = (featureFlagsCore & flagValue);
-        compileArgsCommon.emplace_back("-DFEAT_FLAG_ENABLED_CORE_" + std::string(s_featFlagNamesCORE[i]) + "=" + std::to_string(enabled));
-    }
-    for (int i = 0; i < FEAT_FLAG_COUNT_ADV; i++)
-    {
-        const FEAT_FLAG_TYPE_ADV flagValue = 1u << i;
-        compileArgsCommon.emplace_back("-DFEAT_FLAG_VALUE_ADV_" + std::string(s_featFlagNamesADV[i]) + "=" + std::to_string(flagValue));
-
-        const bool enabled = (featureFlagsAdv & flagValue);
-        compileArgsCommon.emplace_back("-DFEAT_FLAG_ENABLED_ADV_" + std::string(s_featFlagNamesADV[i]) + "=" + std::to_string(enabled));
-    }
-    for (int i = 0; i < FEAT_FLAG_COUNT_DBG; i++)
-    {
-        const FEAT_FLAG_TYPE_DBG flagValue = 1u << i;
-        compileArgsCommon.emplace_back("-DFEAT_FLAG_VALUE_DBG_" + std::string(s_featFlagNamesDBG[i]) + "=" + std::to_string(flagValue));
-
 #if CHERRY_DEBUG_FEATURES_ENABLED
-        const bool enabled = (debugInfo.FlagsDebug & flagValue);
+    AddFeatFlagCompileArgs(compileArgsCommon, featureFlagsCore, featureFlagsAdv, debugInfo.FlagsDebug);
 #else
-        const bool enabled = false;
+    AddFeatFlagCompileArgs(compileArgsCommon, featureFlagsCore, featureFlagsAdv);
 #endif
-        compileArgsCommon.emplace_back("-DFEAT_FLAG_ENABLED_DBG_" + std::string(s_featFlagNamesDBG[i]) + "=" + std::to_string(enabled));
-    }
-    
-#if CHERRY_DEBUG_FEATURES_ENABLED
-    compileArgsCommon.emplace_back("-DFEAT_FLAGS_ALL_DBG=" + std::to_string(debugInfo.FlagsDebug));
-#endif
-
-    compileArgsCommon.emplace_back("-DFEAT_FLAGS_ALL_CORE=" + std::to_string(featureFlagsCore));
-    compileArgsCommon.emplace_back("-DFEAT_FLAGS_ALL_ADV=" + std::to_string(featureFlagsAdv));
 
 #if CHERRY_DEBUG_FEATURES_ENABLED
     if (debugInfo.FeatFlagQuickSwitchEnabled)

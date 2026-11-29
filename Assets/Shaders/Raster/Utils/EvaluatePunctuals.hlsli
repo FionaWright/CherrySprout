@@ -24,7 +24,7 @@ float3 EvaluatePunctuals(inout RngInfo rngInfo, HitInfo hitInfo, float3 wo, floa
             ShadowMapPuncInfo smPuncInfo = gPunctualShadowMapInfo[i];
 
             float shadowFactor = 1.0f;
-            if (ForwardFlagGet(gSettings.Flags, ForwardFlags::eShadowMaps))
+            if (RasterFlagGet(gSettings.Flags, RasterFlags::eShadowMaps))
             {
                 if (light.Type == PunctualLightType::eDistant)
                 {

@@ -10,6 +10,7 @@
 #include "Greenhouse.h"
 #include "Debug/GPUEventScoped.h"
 #include "HWI/Heap.h"
+#include "PathTracing/Spaces.h"
 #include "Raster/Utils/ShadowMapPuncInfo.h"
 #include "Scene/Scene.h"
 #include "System/FileHelper.h"
@@ -17,6 +18,11 @@
 #include "System/TextureLoader.h"
 #include "Utils/D3DUtils.h"
 #include "Utils/Random.h"
+
+// TODO:
+// AO Attenuation
+// Alias tables
+// ReSTIR GI
 
 void Deferred::Init(D3D* d3d, Heap* heap, UploadHeap* uploadHeapCBV)
 {
@@ -27,41 +33,14 @@ void Deferred::Init(D3D* d3d, Heap* heap, UploadHeap* uploadHeapCBV)
     m_texPong.Init_Tex2D("Tex Pong", d3d->GetDevice(), Config::GetSystem().RtvWidth, Config::GetSystem().RtvHeight, 1, DXGI_FORMAT_R16G16B16A16_FLOAT, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
     m_texOutputRgba8Unorm.Init_Tex2D("Tex Output", d3d->GetDevice(), Config::GetSystem().RtvWidth, Config::GetSystem().RtvHeight, 1, DXGI_FORMAT_R8G8B8A8_UNORM, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
 
-    m_gbufferPrePass.Init(d3d, heap, uploadHeapCBV);
-
     std::vector<std::string> compileArgs;
     if (Config::GetRender().DepthBufferType == DepthBufferType::eReversed)
         compileArgs.emplace_back("-DUSING_REVERSED_Z");
 
-    constexpr FeatFlagsCORE featFlagsCore = static_cast<FeatFlagsCORE>(eCORE_Transmission);
-    constexpr FeatFlagsADV featFlagsAdv = static_cast<FeatFlagsADV>(eADV_None);
-
-    for (int i = 0; i < FEAT_FLAG_COUNT_CORE; i++)
-    {
-        const FEAT_FLAG_TYPE_CORE flagValue = 1u << i;
-        compileArgs.emplace_back("-DFEAT_FLAG_VALUE_CORE_" + std::string(s_featFlagNamesCORE[i]) + "=" + std::to_string(flagValue));
-
-        const bool enabled = (featFlagsCore & flagValue);
-        compileArgs.emplace_back("-DFEAT_FLAG_ENABLED_CORE_" + std::string(s_featFlagNamesCORE[i]) + "=" + std::to_string(enabled));
-    }
-    for (int i = 0; i < FEAT_FLAG_COUNT_ADV; i++)
-    {
-        const FEAT_FLAG_TYPE_ADV flagValue = 1u << i;
-        compileArgs.emplace_back("-DFEAT_FLAG_VALUE_ADV_" + std::string(s_featFlagNamesADV[i]) + "=" + std::to_string(flagValue));
-
-        const bool enabled = (featFlagsAdv & flagValue);
-        compileArgs.emplace_back("-DFEAT_FLAG_ENABLED_ADV_" + std::string(s_featFlagNamesADV[i]) + "=" + std::to_string(enabled));
-    }
-    for (int i = 0; i < FEAT_FLAG_COUNT_DBG; i++)
-    {
-        const FEAT_FLAG_TYPE_DBG flagValue = 1u << i;
-        compileArgs.emplace_back("-DFEAT_FLAG_VALUE_DBG_" + std::string(s_featFlagNamesDBG[i]) + "=" + std::to_string(flagValue));
-
-        compileArgs.emplace_back("-DFEAT_FLAG_ENABLED_DBG_" + std::string(s_featFlagNamesDBG[i]) + "=0");
-    }
-
-    compileArgs.emplace_back("-DFEAT_FLAGS_ALL_CORE=" + std::to_string(featFlagsCore));
-    compileArgs.emplace_back("-DFEAT_FLAGS_ALL_ADV=" + std::to_string(featFlagsAdv));
+    // TODO: Jitter, Alias Tables
+    m_featFlagsCore = static_cast<FeatFlagsCORE>(eCORE_NEE | eCORE_EnvironmentMap | eCORE_Emission | eCORE_Punctuals | eCORE_NormalMaps);
+    m_featFlagsAdv = static_cast<FeatFlagsADV>(eADV_RestirDI | eADV_RestirTargetVisibility);
+    AddFeatFlagCompileArgs(compileArgs, m_featFlagsCore, m_featFlagsAdv);
 
     // Lighting Pass
     {
@@ -70,7 +49,7 @@ void Deferred::Init(D3D* d3d, Heap* heap, UploadHeap* uploadHeapCBV)
         InitializeSamplerPointClamp(&samplers[1], 1);
 
         m_rootSigLighting.AddCbvRange(0, 2);
-        m_rootSigLighting.AddSrvRange(0, 12);
+        m_rootSigLighting.AddSrvRange(0, 13);
         m_rootSigLighting.AddUavRange(0, 1);
         m_rootSigLighting.AddSrvRangeBindless(1);
         m_rootSigLighting.AddSrvRangeBindless(2);
@@ -171,6 +150,28 @@ void Deferred::Init(D3D* d3d, Heap* heap, UploadHeap* uploadHeapCBV)
     m_shadowMapManager.Init(d3d->GetDevice(), heap, uploadHeapCBV);
     m_shadowMapManager.GeneratePoissonSamples(16);
 
+    {
+        D3D12_STATIC_SAMPLER_DESC samplers[2] = {};
+        InitializeSamplerLinearClamp(&samplers[0], 0);
+        InitializeSamplerLinearWrap(&samplers[1], 1);
+        m_rootSigPT.AddCbvRange(SPACE_B_DEFAULT, 2);
+        m_rootSigPT.AddSrvRange(SPACE_T_DEFAULT, 17);
+        m_rootSigPT.AddUavRange(SPACE_U_DEFAULT, 9);
+        m_rootSigPT.AddUavRange(SPACE_U_RESTIR_BAKE, 1);
+        m_rootSigPT.AddSrvRangeBindless(SPACE_T_SCENE_TEXTURES);
+        m_rootSigPT.Init(d3d->GetDevice(), samplers, _countof(samplers));
+
+        m_setPT.Init(heap);
+        m_setPT.AddBindlessSrv(SPACE_T_SCENE_TEXTURES);
+        m_setPT.AddCBV       (d3d->GetDevice(), SPACE_B_DEFAULT, sizeof(CbvPathTracingSettings), uploadHeapCBV);
+        m_setPT.AddCBV       (d3d->GetDevice(), SPACE_B_DEFAULT, sizeof(CbvRestirSettings), uploadHeapCBV);
+
+        m_texDummy.Init_Tex2D("Dummy Tex (Unused)", d3d->GetDevice(), 1, 1, 1, DXGI_FORMAT_R8_UNORM, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
+        m_texRestirDiBake.Init_Tex2D("ReSTIR DI (Baked)", d3d->GetDevice(), Config::GetSystem().RtvWidth, Config::GetSystem().RtvHeight, 1, DXGI_FORMAT_R16G16B16A16_FLOAT, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
+
+        m_restirManager.Init(d3d->GetDevice(), false);
+    }
+
     m_skybox.Init(d3d, CUBEMAP_RESO, CUBEMAP_RESO);
 }
 
@@ -199,19 +200,61 @@ void Deferred::LoadSceneData(D3D* d3d, Scene* scene, Heap* heap, UploadHeap* upl
     m_setLighting.SetSRV_Tex2D  (d3d->GetDevice(), 0, 3, &m_brdfIntMap, m_brdfIntMap.GetDesc().Format);
     m_setLighting.SetSRV_Cubemap(d3d->GetDevice(), 0, 4, envMap->GetCubemap(), envMap->GetCubemap()->GetDesc().Format);
     m_setLighting.SetSRV_Tex2D  (d3d->GetDevice(), 0, 5, m_shadowMapManager.GetShadowMapDir(), SHADOW_MAP_FORMAT_DEPTH_SRV);
-    m_setLighting.SetSRV_Tex2D  (d3d->GetDevice(), 0, 6, m_gbufferPrePass.GetGBufferMaterialIdx(), GBUFFER_FORMAT_MAT_IDX);
-    m_setLighting.SetSRV_Tex2D  (d3d->GetDevice(), 0, 7, m_gbufferPrePass.GetGBufferNormalsUv(), GBUFFER_FORMAT_NORMALS_UV);
-    m_setLighting.SetSRV_Tex2D  (d3d->GetDevice(), 0, 8, m_gbufferPrePass.GetGBufferDepth(), GBUFFER_FORMAT_DEPTH_SRV);
-    m_setLighting.SetSRV_Tex2D  (d3d->GetDevice(), 0, 9, m_gbufferPrePass.GetGBufferMv(), GBUFFER_FORMAT_MV);
+    m_setLighting.SetSRV_Tex2D  (d3d->GetDevice(), 0, 6, gbuffer->GetGBufferMaterialIdx(), GBUFFER_FORMAT_MAT_IDX);
+    m_setLighting.SetSRV_Tex2D  (d3d->GetDevice(), 0, 7, gbuffer->GetGBufferNormalsUv(), GBUFFER_FORMAT_NORMALS_UV);
+    m_setLighting.SetSRV_Tex2D  (d3d->GetDevice(), 0, 8, gbuffer->GetGBufferDepth(), GBUFFER_FORMAT_DEPTH_SRV);
+    m_setLighting.SetSRV_Tex2D  (d3d->GetDevice(), 0, 9, gbuffer->GetGBufferMv(), GBUFFER_FORMAT_MV);
     m_setLighting.SetSRV_Tex2D  (d3d->GetDevice(), 0, 10, &m_texAO, m_texAO.GetDesc().Format);
     m_setLighting.SetSRV_Cubemap(d3d->GetDevice(), 0, 11, m_skybox.GetIrradianceMap(), m_skybox.GetIrradianceMap()->GetDesc().Format);
+    m_setLighting.SetSRV_Tex2D  (d3d->GetDevice(), 0, 12, &m_texRestirDiBake, m_texRestirDiBake.GetDesc().Format);
+
     m_setLighting.SetUAV_Tex2D  (d3d->GetDevice(), 0, 0, &m_texPrimal, m_texPrimal.GetDesc().Format);
 
-    m_gbufferPrePass.LoadSceneData(d3d, scene);
-
-    m_setGTAO.SetSRV_Tex2D(d3d->GetDevice(), 0, 0, m_gbufferPrePass.GetGBufferDepth(), GBUFFER_FORMAT_DEPTH_SRV);
-    m_setGTAO.SetSRV_Tex2D(d3d->GetDevice(), 0, 1, m_gbufferPrePass.GetGBufferNormalsUv(), GBUFFER_FORMAT_NORMALS_UV);
+    m_setGTAO.SetSRV_Tex2D(d3d->GetDevice(), 0, 0, gbuffer->GetGBufferDepth(), GBUFFER_FORMAT_DEPTH_SRV);
+    m_setGTAO.SetSRV_Tex2D(d3d->GetDevice(), 0, 1, gbuffer->GetGBufferNormalsUv(), GBUFFER_FORMAT_NORMALS_UV);
     m_setGTAO.SetUAV_Tex2D(d3d->GetDevice(), 0, 0, &m_texAO, m_texAO.GetDesc().Format);
+
+    // PT
+    {
+        m_setPT.SetUAV_Tex2D (d3d->GetDevice(), SPACE_U_DEFAULT, 0, &m_texDummy, m_texDummy.GetDesc().Format);
+        m_setPT.SetUAV_Tex2D (d3d->GetDevice(), SPACE_U_DEFAULT, 1, &m_texDummy, m_texDummy.GetDesc().Format);
+        m_setPT.SetUAV_Tex2D (d3d->GetDevice(), SPACE_U_DEFAULT, 2, &m_texDummy, m_texDummy.GetDesc().Format);
+        m_setPT.SetUAV_Tex2D (d3d->GetDevice(), SPACE_U_DEFAULT, 3, &m_texDummy, m_texDummy.GetDesc().Format);
+        m_setPT.SetUAV_Tex2D (d3d->GetDevice(), SPACE_U_DEFAULT, 4, &m_texDummy, m_texDummy.GetDesc().Format);
+        m_setPT.SetUAV_Buffer(d3d->GetDevice(), SPACE_U_DEFAULT, 5, m_restirManager.GetReservoirBufferDI(), m_restirManager.GetNumReservoirsDI(), sizeof(ReservoirDI));
+        m_setPT.SetUAV_Buffer(d3d->GetDevice(), SPACE_U_DEFAULT, 6, m_restirManager.GetReservoirBufferGI(), m_restirManager.GetNumReservoirsGI(), sizeof(ReservoirGI));
+        m_setPT.SetUAV_Buffer(d3d->GetDevice(), SPACE_U_DEFAULT, 7, m_restirManager.GetReservoirBufferPT(), m_restirManager.GetNumReservoirsPT(), sizeof(ReservoirPT));
+        m_setPT.SetUAV_Buffer(d3d->GetDevice(), SPACE_U_DEFAULT, 8, m_restirManager.GetContextsBuffer(), m_restirManager.GetNumContexts(), sizeof(ContextSSPoint));
+        m_setPT.SetUAV_Tex2D(d3d->GetDevice(), SPACE_U_RESTIR_BAKE, 0, &m_texRestirDiBake, m_texRestirDiBake.GetDesc().Format);
+
+        D12Resource* vertexBuffer = isAnimationEnabled ? &scene->GPU.MegaBufferVertexSkinned : &scene->GPU.MegaBufferVertexBind;
+
+        m_setPT.SetSRV_RTAS  (d3d->GetDevice(), SPACE_T_DEFAULT, 0, m_rtasBuilder.GetRtasResource());
+        m_setPT.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 1, vertexBuffer, scene->CPU.MegaBufferVertexCount, sizeof(Vertex));
+        m_setPT.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 2, &scene->GPU.MegaBufferIndex, scene->CPU.MegaBufferIndexCount, sizeof(uint32_t));
+        m_setPT.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 3, &scene->GPU.MegaBufferInstanceData, scene->CPU.ObjectCount, sizeof(InstanceData));
+        m_setPT.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 4, &scene->GPU.MegaBufferMaterials, scene->CPU.MegaBufferMaterialsCount, sizeof(Material));
+        m_setPT.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 5, &scene->GPU.MegaBufferPunctualLights, scene->CPU.MegaBufferPunctualLightsCount, sizeof(PunctualLight));
+
+        m_setPT.SetSRV_Tex2D (d3d->GetDevice(), SPACE_T_DEFAULT, 6, envMap->GetEA(), envMap->GetEA()->GetDesc().Format);
+
+        if (lightImportanceSampler->IsInitialized()) // TODO: Make sure updates in deferred mode
+        {
+            const size_t lsdStride = lightImportanceSampler->IsLsdAliasTable() ? sizeof(AliasEntry) : sizeof(ProbabilityDistributionSample);
+
+            m_setPT.SetSRV_Tex2D(d3d->GetDevice(), SPACE_T_DEFAULT, 7, lightImportanceSampler->GetEnvMapPdf(), lightImportanceSampler->GetEnvMapPdf()->GetDesc().Format);
+            m_setPT.SetSRV_Tex2D(d3d->GetDevice(), SPACE_T_DEFAULT, 8, lightImportanceSampler->GetEnvMapCdfConditional(), lightImportanceSampler->GetEnvMapCdfConditional()->GetDesc().Format);
+            m_setPT.SetSRV_Tex1D(d3d->GetDevice(), SPACE_T_DEFAULT, 9, lightImportanceSampler->GetEnvMapCdfMarginal(), lightImportanceSampler->GetEnvMapCdfMarginal()->GetDesc().Format);
+            m_setPT.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 10, lightImportanceSampler->GetEmissiveToInstanceMap(), lightImportanceSampler->GetMaxEmissiveCount(), sizeof(uint32_t));
+            m_setPT.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 11, lightImportanceSampler->GetInstanceToEmissiveMap(), scene->CPU.ObjectCount, sizeof(int32_t));
+            m_setPT.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 12, lightImportanceSampler->GetLightsCdf(), lightImportanceSampler->GetMaxLsdCount(), lsdStride);
+        }
+
+        m_setPT.SetSRV_Tex2D(d3d->GetDevice(), SPACE_T_DEFAULT, 13, gbuffer->GetGBufferMaterialIdx(), gbuffer->GetGBufferMaterialIdx()->GetDesc().Format);
+        m_setPT.SetSRV_Tex2D(d3d->GetDevice(), SPACE_T_DEFAULT, 14, gbuffer->GetGBufferNormalsUv(), gbuffer->GetGBufferNormalsUv()->GetDesc().Format);
+        m_setPT.SetSRV_Tex2D(d3d->GetDevice(), SPACE_T_DEFAULT, 15, gbuffer->GetGBufferDepth(), GBUFFER_FORMAT_DEPTH_SRV);
+        m_setPT.SetSRV_Tex2D(d3d->GetDevice(), SPACE_T_DEFAULT, 16, gbuffer->GetGBufferMv(), gbuffer->GetGBufferMv()->GetDesc().Format);
+    }
 }
 
 void Deferred::Update(D3D* d3d, Heap* heap, TimeArgs timeArgs)
@@ -220,7 +263,7 @@ void Deferred::Update(D3D* d3d, Heap* heap, TimeArgs timeArgs)
 
 void Deferred::PostUpdate(D3D* d3d, const GreenHouseRenderInfo& renderInfo)
 {
-
+    m_restirManager.PostUpdate(d3d);
 }
 
 void Deferred::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const GreenHouseRenderInfo& renderInfo, D12Resource* RTV, D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle)
@@ -316,8 +359,6 @@ void Deferred::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const GreenH
         m_shadowMapManager.Render(d3d, cmdList, heap, scene, config);
     }
 
-    m_gbufferPrePass.Render(cmdList, scene, renderInfo, &m_renderOrder);
-
     // AO Pass
     if (renderInfo.RasterConfig->FlagEnabledAmbientOcclusion)
     {
@@ -344,7 +385,107 @@ void Deferred::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const GreenH
 
     // ReSTIR Pass
     {
+        RestirConfig config{};
+        config.EnabledDI = true;
+        config.EnabledSpatial = true;
+        config.EnabledTemporal = true;
 
+        if (m_restirDirty)
+        {
+            d3d->Flush();
+
+            std::vector<std::string> compileArgs;
+
+            if (Config::GetRender().DepthBufferType == DepthBufferType::eReversed)
+                compileArgs.emplace_back("-DUSING_REVERSED_Z");
+
+            AddFeatFlagCompileArgs(compileArgs, m_featFlagsCore, m_featFlagsAdv);
+
+            m_restirManager.UpdateBuffersAndPipelines(d3d->GetDevice(), &m_rootSigPT, compileArgs, config);
+
+            m_setPT.SetUAV_Buffer(d3d->GetDevice(), SPACE_U_DEFAULT, 5, m_restirManager.GetReservoirBufferDI(), m_restirManager.GetNumReservoirsDI(), sizeof(ReservoirDI));
+            m_setPT.SetUAV_Buffer(d3d->GetDevice(), SPACE_U_DEFAULT, 6, m_restirManager.GetReservoirBufferGI(), m_restirManager.GetNumReservoirsGI(), sizeof(ReservoirGI));
+            m_setPT.SetUAV_Buffer(d3d->GetDevice(), SPACE_U_DEFAULT, 7, m_restirManager.GetReservoirBufferPT(), m_restirManager.GetNumReservoirsPT(), sizeof(ReservoirPT));
+            m_setPT.SetUAV_Buffer(d3d->GetDevice(), SPACE_U_DEFAULT, 8, m_restirManager.GetContextsBuffer(), m_restirManager.GetNumContexts(), sizeof(ContextSSPoint));
+
+            m_restirDirty = false;
+        }
+
+        {
+            CbvPathTracingSettings settings{};
+            settings.FrameIdx = renderInfo.FrameIndex;
+            settings.CameraPositionWorld = renderInfo.Camera->GetPosition();
+            XMStoreFloat4x4(&settings.InvV, renderInfo.InvV);
+            XMStoreFloat4x4(&settings.InvP, renderInfo.InvP);
+
+            if (renderInfo.PathTracerConfig->TrueRandomSeedMode)
+                renderInfo.PathTracerConfig->Seed = std::rand();
+
+            settings.Seed = renderInfo.PathTracerConfig->Seed;
+            settings.MaxRayDepth = renderInfo.PathTracerConfig->MaxRayDepth;
+            settings.MaxShadowRayDepth = renderInfo.PathTracerConfig->MaxShadowRayDepth;
+            settings.RussianRouletteMinBounces = renderInfo.PathTracerConfig->RussianRouletteMinBounces;
+            settings.SPP = renderInfo.PathTracerConfig->SPP;
+            settings.FireflyThreshold = renderInfo.PathTracerConfig->FireFlyThreshold;
+            settings.DirectNumSamples = renderInfo.PathTracerConfig->DirectNumSamples;
+
+            float speedOfLight = renderInfo.PathTracerConfig->TransientSpeedOfLight;
+            settings.TransientLightIdx = renderInfo.PathTracerConfig->TransientLightIndex;
+            settings.TransientDistanceSinceStart = (renderInfo.PathTracerConfig->TransientTimeSinceStart) * speedOfLight;
+            settings.TransientPulseDistance = (renderInfo.PathTracerConfig->TransientPulseDuration) * speedOfLight;
+
+            settings.DirLightDirection = renderInfo.BackendConfig->DirLightDirection;
+            settings.DirLightColor = renderInfo.BackendConfig->DirLightColor;
+            settings.DirLightCosAngularRadius = 1.0f - renderInfo.BackendConfig->DirLightCosAngularRadius;
+            settings.DirLightIntensity = renderInfo.BackendConfig->DirLightIntensity;
+
+            settings.DofFocalDist = renderInfo.PathTracerConfig->DofFocalDist;
+            settings.DofLensRadius = renderInfo.PathTracerConfig->DofLensRadius;
+
+            settings.LsdBasePunctuals = renderInfo.LsdBasePunctuals;
+            settings.LsdBaseEmissives = renderInfo.LsdBaseEmissives;
+            settings.LsdCount = renderInfo.LsdCount;
+
+            settings.NearPlane = Config::GetRender().NearPlane;
+            settings.FarPlane = Config::GetRender().FarPlane;
+
+            if (renderInfo.PathTracerConfig->FeatFlagEnabledCore(eCORE_JitterPerFrame)) // TODO
+            {
+                RngInfo rngInfo = InitializeRngInfo(hlsl::uint2(0,0), 0, renderInfo.FrameIndex, renderInfo.PathTracerConfig->Seed);
+                settings.JitterPerFrame = XMFLOAT2(Rand01(rngInfo) - 0.5f, Rand01(rngInfo) - 0.5f);
+            }
+            else
+                settings.JitterPerFrame = XMFLOAT2(0,0);
+
+            settings.FrameDimensions = { Config::GetSystem().RtvWidth, Config::GetSystem().RtvHeight };
+            settings.TexelSize = XMFLOAT2(1.0f / (float)settings.FrameDimensions.x, 1.0f / (float)settings.FrameDimensions.y);
+            m_setPT.UpdateCBV(SPACE_B_DEFAULT, 0, &settings);
+        }
+
+        {
+            CbvRestirSettings settings{};
+            settings.GenConfidenceCap = renderInfo.PathTracerConfig->RestirGenConfidenceCap;
+            settings.TemporalConfidenceCap = renderInfo.PathTracerConfig->RestirTemporalConfidenceCap;
+            settings.GenCandidatesCount = renderInfo.PathTracerConfig->RestirGenCandidatesCount;
+            settings.TemporalNormalDivThreshold = renderInfo.PathTracerConfig->RestirTemporalNormalDivThreshold;
+            settings.TemporalDepthDivThreshold = renderInfo.PathTracerConfig->RestirTemporalDepthDivThreshold;
+            settings.SpatialNormalDivThreshold = renderInfo.PathTracerConfig->RestirSpatialNormalDivThreshold;
+            settings.SpatialDepthDivThreshold = renderInfo.PathTracerConfig->RestirSpatialDepthDivThreshold;
+            settings.SpatialNumSamples = renderInfo.PathTracerConfig->RestirSpatialNumSamples;
+            settings.SpatialConfidenceCap = renderInfo.PathTracerConfig->RestirSpatialConfidenceCap;
+            settings.SpatialRadius = renderInfo.PathTracerConfig->RestirSpatialRadius;
+            settings.TemporalEnabled = renderInfo.PathTracerConfig->RestirTemporalEnabled;
+            settings.SpatialEnabled = renderInfo.PathTracerConfig->RestirSpatialEnabled;
+            m_setPT.UpdateCBV(SPACE_B_DEFAULT, 1, &settings);
+        }
+
+        cmdList->SetComputeRootSignature(m_rootSigPT.Get());
+        heap->BindSceneTextures_Compute(cmdList, m_rootSigPT.GetParamIndexSrvBindless(0));
+        m_setPT.TransitionAllSRVToShaderResource(cmdList);
+        m_setPT.SetDescriptorTables_Compute(cmdList);
+
+        m_restirManager.PrePasses(d3d, cmdList, config);
+        m_restirManager.Bake(d3d, cmdList, config);
     }
 
     // Lighting Pass
@@ -367,19 +508,19 @@ void Deferred::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const GreenH
         settings.FrameIdx = renderInfo.FrameIndex;
         settings.DirLightDir = renderInfo.BackendConfig->DirLightDirection;
         settings.MaxCubemapMipMaps = renderInfo.EnvironmentMap->GetCubemap()->GetDesc().MipLevels;
-        settings.Flags = ForwardFlags::eNone;
+        settings.Flags = RasterFlags::eNone;
         settings.TexelSize = XMFLOAT2(1.0f / frameDimensions.x, 1.0f / frameDimensions.y);
         settings.JitterPerFrame = frameJitter;
         settings.NearPlane = Config::GetRender().NearPlane;
         settings.FarPlane = Config::GetRender().FarPlane;
         XMStoreFloat4x4(&settings.InvV, XMMatrixInverse(nullptr, renderInfo.V));
         XMStoreFloat4x4(&settings.InvP, XMMatrixInverse(nullptr, P));
-        ForwardFlagSet(settings.Flags, ForwardFlags::eEnvironmentMap, renderInfo.RasterConfig->FlagEnabledEnvironmentMap);
-        ForwardFlagSet(settings.Flags, ForwardFlags::ePunctualLights, renderInfo.RasterConfig->FlagEnabledPunctualLights);
-        ForwardFlagSet(settings.Flags, ForwardFlags::eDirectionalLight, renderInfo.RasterConfig->FlagEnabledDirectionalLight);
-        ForwardFlagSet(settings.Flags, ForwardFlags::eShadowMaps, renderInfo.RasterConfig->FlagEnabledShadowMaps);
-        ForwardFlagSet(settings.Flags, ForwardFlags::eAmbient, renderInfo.RasterConfig->FlagEnabledAmbient);
-        ForwardFlagSet(settings.Flags, ForwardFlags::eAmbientOcclusion, renderInfo.RasterConfig->FlagEnabledAmbientOcclusion);
+        RasterFlagSet(settings.Flags, RasterFlags::eEnvironmentMap, renderInfo.RasterConfig->FlagEnabledEnvironmentMap);
+        RasterFlagSet(settings.Flags, RasterFlags::ePunctualLights, renderInfo.RasterConfig->FlagEnabledPunctualLights);
+        RasterFlagSet(settings.Flags, RasterFlags::eDirectionalLight, renderInfo.RasterConfig->FlagEnabledDirectionalLight);
+        RasterFlagSet(settings.Flags, RasterFlags::eShadowMaps, renderInfo.RasterConfig->FlagEnabledShadowMaps);
+        RasterFlagSet(settings.Flags, RasterFlags::eAmbient, renderInfo.RasterConfig->FlagEnabledAmbient);
+        RasterFlagSet(settings.Flags, RasterFlags::eAmbientOcclusion, renderInfo.RasterConfig->FlagEnabledAmbientOcclusion);
         m_setLighting.UpdateCBV(0, 0, &settings);
 
         CbvShadowMapSample cbvShadow{};

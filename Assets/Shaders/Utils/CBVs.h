@@ -114,7 +114,7 @@ struct CbvColor
     hlsl::float4 Color;
 };
 
-enum class ForwardFlags : hlsl::uint
+enum class RasterFlags : hlsl::uint
 {
     eNone = 0,
 
@@ -126,21 +126,21 @@ enum class ForwardFlags : hlsl::uint
     eAmbientOcclusion = 1 << 5,
 };
 
-inline bool ForwardFlagGet(const ForwardFlags flags, const ForwardFlags flag)
+inline bool RasterFlagGet(const RasterFlags flags, const RasterFlags flag)
 {
     return (hlsl::uint)flags & (hlsl::uint)flag;
 }
 
-inline void ForwardFlagSet(GLUE_INOUT(ForwardFlags) flags, const ForwardFlags flag, const bool state)
+inline void RasterFlagSet(GLUE_INOUT(RasterFlags) flags, const RasterFlags flag, const bool state)
 {
     hlsl::uint flagsU = (hlsl::uint)flags;
 
     if (state)
         flagsU |= ((hlsl::uint)flag);
-    else if (ForwardFlagGet(flags, flag))
+    else if (RasterFlagGet(flags, flag))
         flagsU &= ~((hlsl::uint)flag);
 
-    flags = (ForwardFlags)flagsU;
+    flags = (RasterFlags)flagsU;
 }
 
 struct CbvForward
@@ -154,7 +154,7 @@ struct CbvForward
     hlsl::uint FrameIdx;
     hlsl::float3 CameraPosition;
 
-    ForwardFlags Flags;
+    RasterFlags Flags;
     hlsl::float2 TexelSize;
     float NearPlane;
 

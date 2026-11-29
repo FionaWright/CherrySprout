@@ -20,5 +20,6 @@
 #define SPACE_U_DEBUG              SPACE(1)
 #define SPACE_U_RESTIR             SPACE(2)
 #define SPACE_U_GDPT               SPACE(3)
+#define SPACE_U_RESTIR_BAKE        SPACE(4)
 
 #endif

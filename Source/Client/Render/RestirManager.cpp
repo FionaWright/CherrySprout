@@ -207,11 +207,31 @@ void RestirManager::PrePasses(D3D* d3d, ID3D12GraphicsCommandList* cmdList, cons
         if (config.EnabledSpatial)
             dispatchRestirPass(&m_pipelinePtSpatio, &m_reservoirBufferPt);
     }
+}
 
-    m_pipelinesDirty = false;
+void RestirManager::Bake(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const RestirConfig& config)
+{
+    if (config.EnabledDI)
+        m_reservoirBufferDi.Transition(cmdList, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+    if (config.EnabledGI)
+        m_reservoirBufferGi.Transition(cmdList, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+    if (config.EnabledPT)
+        m_reservoirBufferPt.Transition(cmdList, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+
+    if (config.EnabledDI)
+    {
+        if (!m_pipelineDiBake.GetPSO() || m_pipelinesDirty)
+        {
+            d3d->Flush();
+            V(m_pipelineDiBake.InitCompute(d3d->GetDevice(), "Compute/ReSTIR/DI/BakeCS.hlsl", m_rootSigCached->Get(), m_compileArgsCached));
+        }
+
+        cmdList->SetPipelineState(m_pipelineDiBake.GetPSO());
+        DispatchOverRegion(cmdList, 16, Config::GetSystem().RtvWidth, Config::GetSystem().RtvHeight);
+    }
 }
 
 void RestirManager::PostUpdate(D3D* d3d)
 {
-
+    m_pipelinesDirty = false;
 }

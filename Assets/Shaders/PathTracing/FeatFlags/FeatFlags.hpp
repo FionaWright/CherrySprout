@@ -18,7 +18,7 @@ static constexpr auto s_defaultFeatFlagsCORE = static_cast<FeatFlagsCORE>(
         //eCORE_FireflyThreshold |
         //eCORE_Emission |
         eCORE_Punctuals |
-        eCORE_AliasTables |
+        //eCORE_AliasTables |
         //eCORE_RussianRoulette
         eCORE_AlphaTesting
     );
@@ -77,6 +77,45 @@ void SetFeatFlag(TFeatFlags& state, const TFeatFlags flag, const bool enabled)
         state = static_cast<TFeatFlags>(state | flag);
     else if (GetFeatFlag(state, flag))
         state = static_cast<TFeatFlags>(state ^ flag);
+}
+
+inline void AddFeatFlagCompileArgs(std::vector<std::string>& compileArgs, const FeatFlagsCORE featFlagsCore, const FeatFlagsADV featFlagsAdv, const FeatFlagsDBG featFlagsDbg = eDBG_None)
+{
+    for (int i = 0; i < FEAT_FLAG_COUNT_CORE; i++)
+    {
+        const FEAT_FLAG_TYPE_CORE flagValue = 1u << i;
+        compileArgs.emplace_back("-DFEAT_FLAG_VALUE_CORE_" + std::string(s_featFlagNamesCORE[i]) + "=" + std::to_string(flagValue));
+
+        const bool enabled = (featFlagsCore & flagValue);
+        compileArgs.emplace_back("-DFEAT_FLAG_ENABLED_CORE_" + std::string(s_featFlagNamesCORE[i]) + "=" + std::to_string(enabled));
+    }
+    for (int i = 0; i < FEAT_FLAG_COUNT_ADV; i++)
+    {
+        const FEAT_FLAG_TYPE_ADV flagValue = 1u << i;
+        compileArgs.emplace_back("-DFEAT_FLAG_VALUE_ADV_" + std::string(s_featFlagNamesADV[i]) + "=" + std::to_string(flagValue));
+
+        const bool enabled = (featFlagsAdv & flagValue);
+        compileArgs.emplace_back("-DFEAT_FLAG_ENABLED_ADV_" + std::string(s_featFlagNamesADV[i]) + "=" + std::to_string(enabled));
+    }
+    for (int i = 0; i < FEAT_FLAG_COUNT_DBG; i++)
+    {
+        const FEAT_FLAG_TYPE_DBG flagValue = 1u << i;
+        compileArgs.emplace_back("-DFEAT_FLAG_VALUE_DBG_" + std::string(s_featFlagNamesDBG[i]) + "=" + std::to_string(flagValue));
+
+#if CHERRY_DEBUG_FEATURES_ENABLED
+        const bool enabled = (featFlagsDbg & flagValue);
+#else
+        const bool enabled = false;
+#endif
+        compileArgs.emplace_back("-DFEAT_FLAG_ENABLED_DBG_" + std::string(s_featFlagNamesDBG[i]) + "=" + std::to_string(enabled));
+    }
+
+#if CHERRY_DEBUG_FEATURES_ENABLED
+    compileArgs.emplace_back("-DFEAT_FLAGS_ALL_DBG=" + std::to_string(featFlagsDbg));
+#endif
+
+    compileArgs.emplace_back("-DFEAT_FLAGS_ALL_CORE=" + std::to_string(featFlagsCore));
+    compileArgs.emplace_back("-DFEAT_FLAGS_ALL_ADV=" + std::to_string(featFlagsAdv));
 }
 
 // HLSL macros:

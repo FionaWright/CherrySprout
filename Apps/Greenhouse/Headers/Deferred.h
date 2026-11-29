@@ -16,6 +16,8 @@
 #include "Render/Skybox.h"
 #include "Utils/CBVs.h"
 
+#include "PathTracing/FeatFlags/FeatFlags.hpp"
+
 struct Scene;
 struct TimeArgs;
 
@@ -74,12 +76,21 @@ private:
     D12Resource m_texPing;
     D12Resource m_texPong;
     D12Resource m_texAO;
+    D12Resource m_texRestirDiBake;
     D12Resource m_texBloom[MAX_BLOOM_DEPTH];
     D12Resource m_texOutputRgba8Unorm;
+    D12Resource m_texDummy;
 
     RtasBuilder m_rtasBuilder;
     RestirManager m_restirManager;
-    GBufferPrePass m_gbufferPrePass;
+
+    DescriptorSet m_setPT;
+    RootSig m_rootSigPT;
+
+    bool m_restirDirty = true;
+
+    FeatFlagsCORE m_featFlagsCore = eCORE_None;
+    FeatFlagsADV m_featFlagsAdv = eADV_None;
 
     Skybox m_skybox;
     std::wstring m_currentPanoFilepath;

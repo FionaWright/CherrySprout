@@ -245,11 +245,14 @@ void Greenhouse::Update(D3D* d3d, const TimeArgs timeArgs)
         m_gbufferDirty = false;
     }
 
-    if (!m_lightImportanceSampler.IsInitialized() || (m_config.PathTracerConfig.FeatFlagEnabledCore(eCORE_NEE) && m_lsdDirty))
+    const bool requiresLSD =
+        m_config.RenderBackend == RenderBackendMode::eDeferred ||
+        (m_config.RenderBackend == RenderBackendMode::ePathTracer && m_config.PathTracerConfig.FeatFlagEnabledCore(eCORE_NEE));
+    if (!m_lightImportanceSampler.IsInitialized() || (requiresLSD && m_lsdDirty))
     {
-        const bool envMapEnabled = m_config.PathTracerConfig.FeatFlagEnabledCore(eCORE_EnvironmentMap);
-        const bool emissionEnabled = m_config.PathTracerConfig.FeatFlagEnabledCore(eCORE_Emission);
-        const bool punctualsEnabled = m_config.PathTracerConfig.FeatFlagEnabledCore(eCORE_Punctuals);
+        const bool envMapEnabled = m_config.RenderBackend == RenderBackendMode::eDeferred || m_config.PathTracerConfig.FeatFlagEnabledCore(eCORE_EnvironmentMap);
+        const bool emissionEnabled = m_config.RenderBackend == RenderBackendMode::eDeferred || m_config.PathTracerConfig.FeatFlagEnabledCore(eCORE_Emission);
+        const bool punctualsEnabled = m_config.RenderBackend == RenderBackendMode::eDeferred || m_config.PathTracerConfig.FeatFlagEnabledCore(eCORE_Punctuals);
 
         float envMapScale = 1.0f;
         float emissionScale = 1.0f;
@@ -489,6 +492,6 @@ bool Greenhouse::GBufferRequired() const
 
     // TODO: Only required if ReSTIR enabled (Without Area ReSTIR)
 
-    // PT only for now
-    return m_config.RenderBackend == RenderBackendMode::ePathTracer && debugNeeds;
+    return m_config.RenderBackend == RenderBackendMode::ePathTracer && debugNeeds ||
+        m_config.RenderBackend == RenderBackendMode::eDeferred;
 }

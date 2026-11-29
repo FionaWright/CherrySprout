@@ -314,7 +314,8 @@ void DescriptorSet::setDescriptorTables(ID3D12GraphicsCommandList* cmdList, cons
 
     for (int spaceIdx = 0; spaceIdx < m_cbvs.size(); spaceIdx++)
     {
-        CherryAssert(!m_cbvs[spaceIdx].empty());
+        if (m_cbvs[spaceIdx].empty())
+            continue;
 
         const CD3DX12_GPU_DESCRIPTOR_HANDLE cbvHandle(m_gpuHandle, m_cbvs[spaceIdx][0].HeapIndex, m_descriptorIncSize);
         if (isCompute)
@@ -326,7 +327,8 @@ void DescriptorSet::setDescriptorTables(ID3D12GraphicsCommandList* cmdList, cons
 
     for (int spaceIdx = 0; spaceIdx < m_srvs.size(); spaceIdx++)
     {
-        CherryAssert(!m_srvs[spaceIdx].empty());
+        if (m_srvs[spaceIdx].empty())
+            continue;
 
         const CD3DX12_GPU_DESCRIPTOR_HANDLE srvHandle(m_gpuHandle, m_srvs[spaceIdx][0].HeapIndex, m_descriptorIncSize);
         if (isCompute)
@@ -338,7 +340,8 @@ void DescriptorSet::setDescriptorTables(ID3D12GraphicsCommandList* cmdList, cons
 
     for (int spaceIdx = 0; spaceIdx < m_uavs.size(); spaceIdx++)
     {
-        CherryAssert(!m_uavs[spaceIdx].empty());
+        if (m_uavs[spaceIdx].empty())
+            continue;
 
         const CD3DX12_GPU_DESCRIPTOR_HANDLE uavHandle(m_gpuHandle, m_uavs[spaceIdx][0].HeapIndex, m_descriptorIncSize);
         if (isCompute)

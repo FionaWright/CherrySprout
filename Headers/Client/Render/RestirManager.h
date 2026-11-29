@@ -31,6 +31,7 @@ public:
                                    const RestirConfig& config);
 
     void PrePasses(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const RestirConfig& config);
+    void Bake(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const RestirConfig& config);
     void PostUpdate(D3D* d3d);
 
     static size_t TotalCbvRequiredSize() { return 0; }
@@ -68,6 +69,7 @@ private:
     Pipeline m_pipelineDiGen;
     Pipeline m_pipelineDiTemporal;
     Pipeline m_pipelineDiSpatio;
+    Pipeline m_pipelineDiBake;
 
     Pipeline m_pipelineGiGen;
     Pipeline m_pipelineGiTemporal;

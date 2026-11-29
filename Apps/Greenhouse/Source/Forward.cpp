@@ -194,12 +194,12 @@ void Forward::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const GreenHo
     cbvForward.FrameIdx = renderInfo.FrameIndex;
     cbvForward.DirLightDir = renderInfo.BackendConfig->DirLightDirection;
     cbvForward.MaxCubemapMipMaps = renderInfo.EnvironmentMap->GetCubemap()->GetDesc().MipLevels;
-    cbvForward.Flags = ForwardFlags::eNone;
-    ForwardFlagSet(cbvForward.Flags, ForwardFlags::eEnvironmentMap, renderInfo.RasterConfig->FlagEnabledEnvironmentMap);
-    ForwardFlagSet(cbvForward.Flags, ForwardFlags::ePunctualLights, renderInfo.RasterConfig->FlagEnabledPunctualLights);
-    ForwardFlagSet(cbvForward.Flags, ForwardFlags::eDirectionalLight, renderInfo.RasterConfig->FlagEnabledDirectionalLight);
-    ForwardFlagSet(cbvForward.Flags, ForwardFlags::eShadowMaps, renderInfo.RasterConfig->FlagEnabledShadowMaps);
-    ForwardFlagSet(cbvForward.Flags, ForwardFlags::eAmbient, renderInfo.RasterConfig->FlagEnabledAmbient);
+    cbvForward.Flags = RasterFlags::eNone;
+    RasterFlagSet(cbvForward.Flags, RasterFlags::eEnvironmentMap, renderInfo.RasterConfig->FlagEnabledEnvironmentMap);
+    RasterFlagSet(cbvForward.Flags, RasterFlags::ePunctualLights, renderInfo.RasterConfig->FlagEnabledPunctualLights);
+    RasterFlagSet(cbvForward.Flags, RasterFlags::eDirectionalLight, renderInfo.RasterConfig->FlagEnabledDirectionalLight);
+    RasterFlagSet(cbvForward.Flags, RasterFlags::eShadowMaps, renderInfo.RasterConfig->FlagEnabledShadowMaps);
+    RasterFlagSet(cbvForward.Flags, RasterFlags::eAmbient, renderInfo.RasterConfig->FlagEnabledAmbient);
     m_set.UpdateCBV(0, 1, &cbvForward);
 
     CbvShadowMapSample cbvShadow{};

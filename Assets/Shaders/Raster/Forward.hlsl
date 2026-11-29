@@ -70,7 +70,7 @@ VsOut VSMain(VsIn input)
     pos = mul(gMatricesVP.V, output.worldPos);
     output.position = mul(gMatricesVP.P, pos);
 
-    if (ForwardFlagGet(gSettings.Flags, ForwardFlags::eShadowMaps))
+    if (RasterFlagGet(gSettings.Flags, RasterFlags::eShadowMaps))
     {
         float3 normalBias = output.normal * gSettingsShadows.NormalBiasDistant;
         float4 biasedPos = float4(output.worldPos.xyz + normalBias, output.worldPos.w);
@@ -118,7 +118,7 @@ float4 PSMain(VsOut input) : SV_TARGET
     RngInfo rngInfo = InitializeRngInfo(input.position.xy, 0, gSettings.FrameIdx, 12005);
 
     float3 E_direct = 0.0f;
-    if (ForwardFlagGet(gSettings.Flags, ForwardFlags::eDirectionalLight))
+    if (RasterFlagGet(gSettings.Flags, RasterFlags::eDirectionalLight))
     {
         float3 dirLightRadiance = 1.0f;
 
@@ -131,7 +131,7 @@ float4 PSMain(VsOut input) : SV_TARGET
             uint cascadeIdx = 0; // TODO
 
             float shadowFactor = 1.0f;
-            if (ForwardFlagGet(gSettings.Flags, ForwardFlags::eShadowMaps))
+            if (RasterFlagGet(gSettings.Flags, RasterFlags::eShadowMaps))
                 shadowFactor = GetShadowFactorDirectional(rngInfo, input.shadowPos[cascadeIdx]);
 
             if (bxdfEval.PDF > 0.0f)
@@ -139,13 +139,13 @@ float4 PSMain(VsOut input) : SV_TARGET
         }
     }
 
-    if (ForwardFlagGet(gSettings.Flags, ForwardFlags::ePunctualLights))
+    if (RasterFlagGet(gSettings.Flags, RasterFlags::ePunctualLights))
     {
         E_direct += EvaluatePunctuals(rngInfo, hitInfo, wo, input.worldPos);
     }
 
     float3 E_ibl = 0.0f;
-    if (ForwardFlagGet(gSettings.Flags, ForwardFlags::eEnvironmentMap))
+    if (RasterFlagGet(gSettings.Flags, RasterFlags::eEnvironmentMap))
     {
         float3 wi = reflect(-wo, Ns);
 
@@ -163,7 +163,7 @@ float4 PSMain(VsOut input) : SV_TARGET
     }
 
     float3 E_ambient = 0.0f;
-    if (ForwardFlagGet(gSettings.Flags, ForwardFlags::eAmbient))
+    if (RasterFlagGet(gSettings.Flags, RasterFlags::eAmbient))
         E_ambient = hitInfo.Mat.Albedo.rgb * 0.1f;
 
     float3 E = E_direct + E_ibl + E_ambient;

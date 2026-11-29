@@ -34,6 +34,7 @@ Texture2D<float> gGBufferDepth                                : register(t8, spa
 Texture2D<float4> gGBufferMv                                  : register(t9, space0);
 Texture2D<float> gAO                                          : register(t10, space0);
 TextureCube gIrradiance                                       : register(t11, space0);
+Texture2D<float4> gRestirDiBaked                               : register(t12, space0);
 
 Texture2D<float4> gSceneTextures[]                            : register(t0, space1);
 TextureCube<float> gShadowMapsPoint[]                         : register(t0, space2);
@@ -54,6 +55,9 @@ SamplerState gSamplerPointClamp                               : register(s1, spa
 void CSMain(uint3 DTid : SV_DispatchThreadID)
 {
     uint2 pixelCoord = DTid.xy;
+
+    gTexPrimal[pixelCoord].rgb = gRestirDiBaked[pixelCoord].rgb;
+    return;
 
     HitInfo hitInfo;
     bool isMiss;
@@ -92,7 +96,7 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
     RngInfo rngInfo = InitializeRngInfo(pixelCoord, 0, gSettings.FrameIdx, 12005);
 
     float3 E_direct = 0.0f;
-    if (ForwardFlagGet(gSettings.Flags, ForwardFlags::eDirectionalLight))
+    if (RasterFlagGet(gSettings.Flags, RasterFlags::eDirectionalLight))
     {
         float3 dirLightRadiance = 1.0f;
 
@@ -104,7 +108,7 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
         if (bxdfEval.PDF > 0.0f)
         {
             float shadowFactor = 1.0f;
-            if (ForwardFlagGet(gSettings.Flags, ForwardFlags::eShadowMaps))
+            if (RasterFlagGet(gSettings.Flags, RasterFlags::eShadowMaps))
             {
                 uint cascadeIdx = 0; // TODO
 
@@ -122,13 +126,13 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
         }
     }
 
-    if (ForwardFlagGet(gSettings.Flags, ForwardFlags::ePunctualLights))
+    if (RasterFlagGet(gSettings.Flags, RasterFlags::ePunctualLights))
     {
         E_direct += EvaluatePunctuals(rngInfo, hitInfo, wo, hitInfo.HitPos);
     }
 
     float3 E_ibl = 0.0f;
-    if (ForwardFlagGet(gSettings.Flags, ForwardFlags::eEnvironmentMap))
+    if (RasterFlagGet(gSettings.Flags, RasterFlags::eEnvironmentMap))
     {
         float3 wi = reflect(-wo, hitInfo.Ns_ff);
         float NdL = dot(hitInfo.Ns_ff, wi);
@@ -154,10 +158,10 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
     //return;
 
     float3 E_ambient = 0.0f;
-    if (ForwardFlagGet(gSettings.Flags, ForwardFlags::eAmbient))
+    if (RasterFlagGet(gSettings.Flags, RasterFlags::eAmbient))
         E_ambient = hitInfo.Mat.Albedo.rgb * 0.1f;
 
-    if (ForwardFlagGet(gSettings.Flags, ForwardFlags::eAmbientOcclusion))
+    if (RasterFlagGet(gSettings.Flags, RasterFlags::eAmbientOcclusion))
     {
         float ao = gAO[pixelCoord].r;
         E_ambient *= ao;

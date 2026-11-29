@@ -51,7 +51,6 @@ void RootSig::AddCbvRange(const uint32_t spaceIdx, const uint32_t cbvCount)
     CherryAssert(m_paramIdxSrvBindless.size() == 0);
     CherryAssert(m_paramIdxSRV.size() == 0);
     CherryAssert(m_paramIdxUAV.size() == 0);
-    CherryAssert(spaceIdx == m_paramIdxCBV.size());
     m_paramIdxCBV.emplace_back(m_paramCount);
 
     const uint32_t baseRegister = m_rootConstants ? m_rootConstants->RegisterIdx + 1 : 0;
@@ -65,7 +64,6 @@ void RootSig::AddSrvRange(const uint32_t spaceIdx, const uint32_t srvCount)
     CherryAssert(srvCount > 0);
     CherryAssert(m_paramIdxSrvBindless.size() == 0);
     CherryAssert(m_paramIdxUAV.size() == 0);
-    CherryAssert(spaceIdx == m_paramIdxSRV.size());
     m_paramIdxSRV.emplace_back(m_paramCount);
 
     m_rangeInfos.emplace_back(RangeInfo{D3D12_DESCRIPTOR_RANGE_TYPE_SRV, srvCount, 0, spaceIdx});
@@ -76,7 +74,6 @@ void RootSig::AddUavRange(const uint32_t spaceIdx, const uint32_t uavCount)
 {
     CherryAssert(uavCount > 0);
     CherryAssert(m_paramIdxSrvBindless.size() == 0);
-    CherryAssert(spaceIdx == m_paramIdxUAV.size());
     m_paramIdxUAV.emplace_back(m_paramCount);
 
     m_rangeInfos.emplace_back(RangeInfo{D3D12_DESCRIPTOR_RANGE_TYPE_UAV, uavCount, 0, spaceIdx});
