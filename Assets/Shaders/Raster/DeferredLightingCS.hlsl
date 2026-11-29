@@ -96,11 +96,12 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
         float3 dirLightRadiance = 1.0f;
 
         float3 wi = -gSettings.DirLightDir;
-        float NdL = max(1e-6f, dot(hitInfo.Ns_ff, wi));
-        if (NdL > 0.0f)
-        {
-            BxdfEval bxdfEval = BxDF::Evaluate(hitInfo, wo, wi, LobeTag::eAll);
+        float NdL = dot(hitInfo.Ns_ff, wi);
 
+        BxdfEval bxdfEval = BxDF::Evaluate(hitInfo, wo, wi, LobeTag::eAll);
+
+        if (bxdfEval.PDF > 0.0f)
+        {
             float shadowFactor = 1.0f;
             if (ForwardFlagGet(gSettings.Flags, ForwardFlags::eShadowMaps))
             {
@@ -116,8 +117,7 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
                 shadowFactor = GetShadowFactorDirectional(rngInfo, shadowPos.xyz);
             }
 
-            if (bxdfEval.PDF > 0.0f)
-                E_direct += shadowFactor * NdL * dirLightRadiance * bxdfEval.Radiance;
+            E_direct += shadowFactor * abs(NdL) * dirLightRadiance * bxdfEval.Radiance;
         }
     }
 

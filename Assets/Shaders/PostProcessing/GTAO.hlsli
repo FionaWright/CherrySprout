@@ -7,6 +7,7 @@
 #include "Utils/Math/ShadingFrame.h"
 
 // https://www.activision.com/cdn/research/PracticalRealtimeStrategiesTRfinal.pdf
+
 //#define RAYMARCH_AO
 
 float raymarchAo(
@@ -169,6 +170,7 @@ float GTAO(
 
     RngInfo rngInfo = InitializeRngInfo(pixelCoord, 0, frameIdx, 919);
     float randomRotation = PI * Rand01(rngInfo);
+    float randomRadius = hemiRadius + (0.5f * hemiRadius * (Rand01(rngInfo) - 0.5f));
 
     // TODO: Attentuation
 
@@ -183,9 +185,8 @@ float GTAO(
         // TODO: minus cache
         for (uint hemi = 1; hemi < numHemiSamples; hemi++)
         {
-            // TODO: Randomize range
-            gtaoUpdateThetas(maxCos1, texDepth, invV, invP, hemiRadius, hemi, pixelUV, dim, cameraPos, 1, ssDir);
-            gtaoUpdateThetas(maxCos2, texDepth, invV, invP, hemiRadius, hemi, pixelUV, dim, cameraPos, -1, ssDir);
+            gtaoUpdateThetas(maxCos1, texDepth, invV, invP, randomRadius, hemi, pixelUV, dim, cameraPos, 1, ssDir);
+            gtaoUpdateThetas(maxCos2, texDepth, invV, invP, randomRadius, hemi, pixelUV, dim, cameraPos, -1, ssDir);
         }
 
         float theta1 = acos(maxCos1);
