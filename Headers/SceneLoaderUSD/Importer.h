@@ -9,6 +9,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "SceneLoaderUSD.h"
 #include "Scene/Animation.h"
 #include "Scene/Material.h"
 #include "Scene/PunctualLight.h"
@@ -27,6 +28,8 @@ namespace SceneLoaderUSD
         float M[16];
         int MaterialIndex = -1;
         int SkeletonIndex = -1;
+
+        float BoundingSphereRadius = -1.0f;
     };
 
     struct ImporterSkeleton
@@ -49,7 +52,7 @@ namespace SceneLoaderUSD
         std::vector<const wchar_t*> TextureFilePaths;
     };
 
-    ImporterContext Import(const char* usdPath, float sceneScale);
+    ImporterContext Import(SceneLoaderConfig config);
 }
 
 

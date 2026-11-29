@@ -178,14 +178,6 @@ void Deferred::LoadSceneData(D3D* d3d, Scene* scene, Heap* heap, UploadHeap* upl
     m_setGTAO.SetSRV_Tex2D(d3d->GetDevice(), 0, 0, m_gbufferPrePass.GetGBufferDepth(), GBUFFER_FORMAT_DEPTH_SRV);
     m_setGTAO.SetSRV_Tex2D(d3d->GetDevice(), 0, 1, m_gbufferPrePass.GetGBufferNormalsUv(), GBUFFER_FORMAT_NORMALS_UV);
     m_setGTAO.SetUAV_Tex2D(d3d->GetDevice(), 0, 0, &m_texAO, m_texAO.GetDesc().Format);
-
-    for (uint32_t i = 0; i < scene->CPU.ObjectCount; i++)
-    {
-        const XMMATRIX& M = scene->CPU.Objects[i].M;
-        XMFLOAT3 translation;
-        XMStoreFloat3(&translation,  M.r[3]);
-        m_positions.emplace_back(translation);
-    }
 }
 
 void Deferred::Update(D3D* d3d, Heap* heap, TimeArgs timeArgs)
@@ -246,8 +238,8 @@ void Deferred::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const GreenH
         std::ranges::sort(m_renderOrder,
                           [&](const int a, const int b)
                           {
-                              const XMFLOAT3& pa = m_positions[a];
-                              const XMFLOAT3& pb = m_positions[b];
+                              const XMFLOAT3& pa = renderInfo.ObjectTransforms[a].Position;
+                              const XMFLOAT3& pb = renderInfo.ObjectTransforms[b].Position;
 
                               const XMFLOAT3 da = {
                                   pa.x - cameraPos.x,
@@ -282,7 +274,7 @@ void Deferred::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const GreenH
         m_shadowMapManager.Render(d3d, cmdList, heap, scene, config);
     }
 
-    m_gbufferPrePass.Render(cmdList, scene, renderInfo);
+    m_gbufferPrePass.Render(cmdList, scene, renderInfo, &m_renderOrder);
 
     // AO Pass
     {

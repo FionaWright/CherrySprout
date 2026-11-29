@@ -75,7 +75,7 @@ void GBufferPrePass::LoadSceneData(const D3D* d3d, Scene* scene)
     m_set.SetSRV_Buffer(d3d->GetDevice(), 0, 1, &scene->GPU.MegaBufferMaterials, scene->CPU.MegaBufferMaterialsCount, sizeof(Material));
 }
 
-void GBufferPrePass::Render(ID3D12GraphicsCommandList* cmdList, Scene* scene, const GreenHouseRenderInfo& renderInfo)
+void GBufferPrePass::Render(ID3D12GraphicsCommandList* cmdList, Scene* scene, const GreenHouseRenderInfo& renderInfo, const std::vector<uint32_t>* renderOrder)
 {
     GPU_SCOPE(cmdList, "GBuffer Pre-Pass");
 
@@ -151,9 +151,14 @@ void GBufferPrePass::Render(ID3D12GraphicsCommandList* cmdList, Scene* scene, co
 
     CbvGBufferPrePass_PerInstance perInstance{};
 
-    for (int i = 0; i < scene->CPU.ObjectCount; ++i)
+    for (uint32_t i : *renderOrder)
     {
         const Object& obj = scene->CPU.Objects[i];
+
+        const ObjectTransform& transform = renderInfo.ObjectTransforms[i];
+        const float radius = obj.BoundingSphereRadius * std::max(transform.Scale.x, std::max(transform.Scale.y, transform.Scale.z));
+        if (!renderInfo.Camera->IsBoundingSphereWithinFrustum(transform.Position, radius))
+            continue;
 
         perInstance.InstanceIdx = i;
         m_rootConstants.Bind_Graphics(cmdList, &perInstance);

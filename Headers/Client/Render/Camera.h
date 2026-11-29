@@ -5,6 +5,12 @@
 #ifndef PT_CAMERA_H
 #define PT_CAMERA_H
 
+struct FrustumPlane
+{
+    XMFLOAT3 Normal;
+    float Distance;
+};
+
 class Camera
 {
 public:
@@ -14,6 +20,8 @@ public:
     void SetRotation(float pitch, float yaw);
     void Rotate(float deltaYaw, float deltaPitch);
     void GetBasis(XMFLOAT3& right, XMFLOAT3& up, XMFLOAT3& forward) const;
+    void UpdateFrustum(const XMMATRIX& VP);
+    bool IsBoundingSphereWithinFrustum(XMFLOAT3 pos, float radius, float nearPercent = 0.0f, float farPercent = 1.0f) const;
 
     [[nodiscard]] XMFLOAT3 GetPosition() const { return m_pos; }
     [[nodiscard]] float GetPitch() const { return m_pitch; }
@@ -27,6 +35,9 @@ private:
     XMFLOAT3 m_pos = XMFLOAT3(0,0,0);
     float m_pitch = 0.0f, m_yaw = 0.0f;
     XMVECTOR m_orientation{};
+
+    FrustumPlane m_frustumPlanes[6]{};
+    int m_nearIndex = -1, m_farIndex = -1;
 };
 
 

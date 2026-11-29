@@ -33,6 +33,8 @@ struct GreenHouseRenderInfo
     EnvironmentMap* EnvironmentMap;
     LightImportanceSampler* LightImportanceSampler;
 
+    std::vector<ObjectTransform> ObjectTransforms;
+
     RenderBackendConfig* BackendConfig;
     PathTracerConfig* PathTracerConfig;
     RasterConfig* RasterConfig;

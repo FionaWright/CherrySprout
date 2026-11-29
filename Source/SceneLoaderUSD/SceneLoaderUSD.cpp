@@ -8,24 +8,24 @@
 #include "Importer.h"
 #include "Processor.h"
 
-void LoadUSD(const char* usdPath, const float sceneScale, SceneCPU* scene)
+void LoadUSD(SceneLoaderConfig config, SceneCPU* scene)
 {
-    std::cout << "Scene Loader USD: " << usdPath << std::endl;
+    std::cout << "Scene Loader USD: " << config.Path << std::endl;
 
-    if (!std::filesystem::exists(usdPath))
+    if (!std::filesystem::exists(config.Path))
     {
         std::cout << "USD file does not exist" << std::endl;
         return;
     }
 
-    if (!std::filesystem::path(usdPath).extension().string().starts_with(".usd"))
+    if (!std::filesystem::path(config.Path).extension().string().starts_with(".usd"))
     {
         std::cout << "Not a path to a USD file!" << std::endl;
         return;
     }
 
-    const auto importerContext = SceneLoaderUSD::Import(usdPath, sceneScale);
-    SceneLoaderUSD::Process(usdPath, importerContext, scene);
+    const auto importerContext = SceneLoaderUSD::Import(config);
+    SceneLoaderUSD::Process(config.Path, importerContext, scene);
 }
 
 void FreeScene(SceneCPU* scene)

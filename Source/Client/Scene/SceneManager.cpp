@@ -9,12 +9,13 @@
 #include "HWI/D3D.h"
 #include "HWI/Heap.h"
 #include "Scene/InstanceData.h"
+#include "SceneLoaderUSD/SceneLoaderUSD.h"
 #include "System/FileHelper.h"
 #include "System/TextureLoader.h"
 #include "Utils/D3DUtils.h"
 #include "Utils/Helper.h"
 
-typedef void (*LoadUSDFunc)(const char* usdPath, float sceneScale, SceneCPU* scene);
+typedef void (*LoadUSDFunc)(SceneLoaderConfig config, SceneCPU* scene);
 
 void SceneManager::AssignScene(const Scene& scene)
 {
@@ -73,8 +74,13 @@ void SceneManager::LoadScene(const char* filepath, const float sceneScale)
         throw std::runtime_error("Failed to find SceneLoaderUSD.dll/LoadUSD!");
     }
 
+    SceneLoaderConfig config{};
+    config.Path = fullpath.c_str();
+    config.SceneScale = sceneScale;
+    config.IsAnimationEnabled = true;
+
     CherryPrint("Loading scene...: " << fullpath);
-    LoadUSD(fullpath.c_str(), sceneScale, &m_scene.CPU);
+    LoadUSD(config, &m_scene.CPU);
     CherryPrint("Loaded scene: " << fullpath);
 
     CherryPrint("Freeing SceneLoaderUSD DLL...");

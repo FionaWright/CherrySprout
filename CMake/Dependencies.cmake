@@ -60,37 +60,64 @@ if(TARGET DirectXTex)
     add_library(DirectXTex::DirectXTex ALIAS DirectXTex)
 endif()
 
-set(FFMPEG_VERSION "8.1.2")
-set(FFMPEG_URL "https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-${FFMPEG_VERSION}-essentials_build.zip")
-
 set(FFMPEG_ROOT "${CMAKE_BINARY_DIR}/_deps/ffmpeg")
+set(FFMPEG_URL
+        "https://www.gyan.dev/ffmpeg/builds/ffmpeg-git-essentials.7z"
+)
 
-if (WIN32)
-    if (NOT EXISTS "${FFMPEG_ROOT}/ffmpeg.exe")
+if(WIN32)
+    set(FFMPEG_EXE "${FFMPEG_ROOT}/ffmpeg.exe")
+
+    if(NOT EXISTS "${FFMPEG_EXE}")
+
+        file(MAKE_DIRECTORY "${FFMPEG_ROOT}")
+
+        set(FFMPEG_ARCHIVE "${CMAKE_BINARY_DIR}/ffmpeg.zip")
 
         file(DOWNLOAD
                 "${FFMPEG_URL}"
-                "${CMAKE_BINARY_DIR}/ffmpeg.zip"
-                SHOW_PROGRESS)
+                "${FFMPEG_ARCHIVE}"
+                SHOW_PROGRESS
+                STATUS FFMPEG_DOWNLOAD_STATUS
+        )
+
+        list(GET FFMPEG_DOWNLOAD_STATUS 0 FFMPEG_DOWNLOAD_CODE)
+
+        if(NOT FFMPEG_DOWNLOAD_CODE EQUAL 0)
+            message(FATAL_ERROR
+                    "FFmpeg download failed: ${FFMPEG_DOWNLOAD_STATUS}"
+            )
+        endif()
 
         file(ARCHIVE_EXTRACT
-                INPUT "${CMAKE_BINARY_DIR}/ffmpeg.zip"
-                DESTINATION "${FFMPEG_ROOT}")
+                INPUT "${FFMPEG_ARCHIVE}"
+                DESTINATION "${FFMPEG_ROOT}"
+        )
 
-        file(GLOB FFMPEG_BIN
-                "${FFMPEG_ROOT}/*/bin/ffmpeg.exe")
+        file(GLOB_RECURSE FFMPEG_BIN
+                "${FFMPEG_ROOT}/ffmpeg-*/bin/ffmpeg.exe"
+        )
 
-        list(GET FFMPEG_BIN 0 FFMPEG_EXE)
+        if(NOT FFMPEG_BIN)
+            message(FATAL_ERROR
+                    "FFmpeg executable not found after extraction. "
+                    "Check the downloaded archive and its directory structure."
+            )
+        endif()
+
+        list(GET FFMPEG_BIN 0 FFMPEG_EXE_FOUND)
 
         file(COPY
-                "${FFMPEG_EXE}"
-                DESTINATION "${FFMPEG_ROOT}")
+                "${FFMPEG_EXE_FOUND}"
+                DESTINATION "${FFMPEG_ROOT}"
+        )
 
     endif()
 
     set(FFMPEG_EXECUTABLE
-            "${FFMPEG_ROOT}/ffmpeg.exe"
-            CACHE FILEPATH "ffmpeg executable")
+            "${FFMPEG_EXE}"
+            CACHE FILEPATH "FFmpeg executable"
+    )
 endif()
 
 FetchContent_Declare(
