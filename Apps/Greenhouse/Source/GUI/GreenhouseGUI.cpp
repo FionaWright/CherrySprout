@@ -456,6 +456,7 @@ void Greenhouse::renderGuiCore()
             {
                 GuiUtils::FwInputFloat("White Point", &m_config.RenderBackendConfig.PostProcessWhitePoint);
                 GuiUtils::FwInputFloat("Exposure##PP", &m_config.RenderBackendConfig.PostProcessExposure);
+                GuiUtils::FwInputFloat("Bloom Blend Fraction##PP", &m_config.RenderBackendConfig.PostProcessBloomBlendFraction);
             }
             ImGui::Unindent(IM_GUI_INDENTATION);
             ImGui::Spacing();

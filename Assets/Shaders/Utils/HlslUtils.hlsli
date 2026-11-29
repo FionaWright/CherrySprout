@@ -197,6 +197,45 @@ float2 ComputeMotionVectors(float4 clipPos, float4 prevClipPos)
     return ndc - ndcPrev;
 }
 
+float3 WorldSpaceToCameraSpace(float3 pos, float4x4 V)
+{
+    return mul(V, float4(pos, 1.0f)).xyz;
+}
+
+float3 CameraSpaceToUVDepth(float3 pos, float4x4 P)
+{
+    float4 proj = mul(P, float4(pos, 1.0f));
+    proj /= proj.w;
+    proj.y *= -1.0f;
+    proj.xy = proj.xy * 0.5f + 0.5f;
+    return proj.xyz;
+}
+
+float3 WorldSpaceToUVDepth(float3 pos, float4x4 V, float4x4 P)
+{
+    float4 proj = mul(V, float4(pos, 1.0f));
+    proj = mul(P, proj);
+    proj /= proj.w;
+    proj.y *= -1.0f;
+    proj.xy = proj.xy * 0.5f + 0.5f;
+    return proj.xyz;
+}
+
+float3 DepthToCamera(float2 pixelUV, float depth, float4x4 invP)
+{
+    float4 ndc = float4(
+        pixelUV * 2.0 - 1.0,
+        depth,
+        1.0
+    );
+    ndc.y = -ndc.y;
+
+    float4 viewPos = mul(invP, ndc);
+    viewPos /= viewPos.w;
+
+    return viewPos.xyz;
+}
+
 float3 DepthToWorldPos(float2 pixelUV, float depth, float4x4 invV, float4x4 invP)
 {
     float4 ndc = float4(
@@ -219,6 +258,16 @@ bool IsDepthNonLinearMax(float depthNonLinear)
     return depthNonLinear <= 0.0f;
 #else
     return depthNonLinear >= 1.0f;
+#endif
+}
+
+//returns true if d1 is closer to camera
+bool IsCloserToCamera(float d1, float d2)
+{
+#if USING_REVERSED_Z
+    return d1 > d2;
+#else
+    return d1 < d2;
 #endif
 }
 

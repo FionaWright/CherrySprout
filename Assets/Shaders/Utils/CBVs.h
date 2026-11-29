@@ -124,6 +124,7 @@ enum class ForwardFlags : hlsl::uint
     eDirectionalLight = 1 << 2,
     eShadowMaps = 1 << 3,
     eAmbient = 1 << 4,
+    eAmbientOcclusion = 1 << 5,
 };
 
 inline bool ForwardFlagGet(const ForwardFlags flags, const ForwardFlags flag)
@@ -298,7 +299,8 @@ struct CbvPostProcessing
 {
     float ToneMapWhitePoint;
     float Exposure;
-    hlsl::float2 p;
+    float BloomBlendFraction;
+    float p;
 };
 
 struct CbvSkinning
@@ -339,6 +341,8 @@ struct CbvAO
 {
     hlsl::float4x4 InvP;
     hlsl::float4x4 InvV;
+    hlsl::float4x4 P;
+    hlsl::float4x4 V;
 
     hlsl::uint NumPhiSamples;
     hlsl::uint NumHemiSamples;

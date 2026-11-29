@@ -32,7 +32,7 @@ Denoise using mild A-Trous filter, try and have some semblance of temporal accum
 ## TODO
 
 - [x] Set up deferred rendering
-- [ ] Sorting objects
+- [x] Sorting objects
 - [ ] Frustum Culling
 - [x] Bloom
 - [x] SSAO

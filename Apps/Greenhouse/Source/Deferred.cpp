@@ -148,6 +148,10 @@ void Deferred::LoadSceneData(D3D* d3d, Scene* scene, Heap* heap, UploadHeap* upl
 {
     IRenderBackend::LoadSceneData(d3d, scene, heap, uploadHeapCBV, envMap, lightImportanceSampler, gbuffer, isAnimationEnabled);
 
+    {
+        m_rtasBuilder.FlushAndBuild(d3d, scene, isAnimationEnabled);
+    }
+
     if (!envMap->GetCubemap()->IsInitialized() || m_currentPanoFilepath != envMap->GetCurrentPanoFilepath())
     {
         envMap->InitCubemap(d3d, heap);
@@ -223,6 +227,14 @@ void Deferred::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const GreenH
     cmdList->IASetIndexBuffer(&viewI);
     cmdList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
+    // Update RTAS
+    if (renderInfo.IsAnimationEnabled)
+    {
+        ComPtr<ID3D12GraphicsCommandList4> cmdList4;
+        V(cmdList->QueryInterface(IID_PPV_ARGS(&cmdList4)));
+        m_rtasBuilder.Update(cmdList4.Get(), scene);
+    }
+
     // Jitter
     XMFLOAT2 frameJitter = XMFLOAT2(0,0);
     if (false) // TODO
@@ -285,6 +297,7 @@ void Deferred::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const GreenH
     m_gbufferPrePass.Render(cmdList, scene, renderInfo);
 
     // AO Pass
+    if (renderInfo.RasterConfig->FlagEnabledAmbientOcclusion)
     {
         cmdList->SetComputeRootSignature(m_rootSigGTAO.Get());
         cmdList->SetPipelineState(m_pipelineGTAO.GetPSO());
@@ -292,6 +305,8 @@ void Deferred::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const GreenH
         CbvAO cbv{};
         XMStoreFloat4x4(&cbv.InvV, XMMatrixInverse(nullptr, renderInfo.V));
         XMStoreFloat4x4(&cbv.InvP, XMMatrixInverse(nullptr, P));
+        XMStoreFloat4x4(&cbv.V, renderInfo.V);
+        XMStoreFloat4x4(&cbv.P, P);
         cbv.NumPhiSamples = renderInfo.RasterConfig->AoPhiSamples;
         cbv.NumHemiSamples = renderInfo.RasterConfig->AoHemiSamples;
         cbv.HemiRadius = renderInfo.RasterConfig->AoHemiRadius;
@@ -342,6 +357,7 @@ void Deferred::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const GreenH
         ForwardFlagSet(settings.Flags, ForwardFlags::eDirectionalLight, renderInfo.RasterConfig->FlagEnabledDirectionalLight);
         ForwardFlagSet(settings.Flags, ForwardFlags::eShadowMaps, renderInfo.RasterConfig->FlagEnabledShadowMaps);
         ForwardFlagSet(settings.Flags, ForwardFlags::eAmbient, renderInfo.RasterConfig->FlagEnabledAmbient);
+        ForwardFlagSet(settings.Flags, ForwardFlags::eAmbientOcclusion, renderInfo.RasterConfig->FlagEnabledAmbientOcclusion);
         m_setLighting.UpdateCBV(0, 0, &settings);
 
         CbvShadowMapSample cbvShadow{};
@@ -416,10 +432,6 @@ void Deferred::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const GreenH
             DispatchOverRegion(cmdList, 16, dst.GetDesc().Width, dst.GetDesc().Height);
         }
     }
-    else
-    {
-        // Clear texBloom[0]
-    }
 
     // Post-Process
     {
@@ -440,6 +452,7 @@ void Deferred::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const GreenH
         CbvPostProcessing cbv{};
         cbv.ToneMapWhitePoint = renderInfo.BackendConfig->PostProcessWhitePoint;
         cbv.Exposure = renderInfo.BackendConfig->PostProcessExposure;
+        cbv.BloomBlendFraction = renderInfo.RasterConfig->IsBloomEnabled ? renderInfo.BackendConfig->PostProcessBloomBlendFraction : 0.0f;
         m_setPostProcess.UpdateCBV(0, 0, &cbv);
 
         m_setPostProcess.TransitionAllSRVToShaderResource(cmdList);

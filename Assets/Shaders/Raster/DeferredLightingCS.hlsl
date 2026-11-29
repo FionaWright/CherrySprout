@@ -141,12 +141,12 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
         float2 uv_brdfInt = saturate(float2(max(NdV, 0), hitInfo.Mat.Roughness));
         float2 brdfIntSample = gBrdfInt.SampleLevel(gSamplerLinearWrap, uv_brdfInt, 0).rg;
         E_ibl = envSample * (F * brdfIntSample.r + brdfIntSample.g);
-        E_ibl = max(0, E_ibl) * gAO[pixelCoord].r;
+        E_ibl = max(0, E_ibl);
 
         BxdfEval bxdfEval = BxDF::Evaluate(hitInfo, wo, wi, LobeTag::eLambertian);
         float3 irradianceIblSample = gIrradiance.SampleLevel(gSamplerLinearWrap, hitInfo.Ns_ff, 0).rgb;
         float3 diffuseIBL = bxdfEval.Radiance * irradianceIblSample;
-        E_ibl += diffuseIBL * gAO[pixelCoord].r;
+        E_ibl += diffuseIBL;
     }
 
     //gTexPrimal[pixelCoord] = float4(gAO[pixelCoord].rrr, 1);
@@ -154,7 +154,14 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
 
     float3 E_ambient = 0.0f;
     if (ForwardFlagGet(gSettings.Flags, ForwardFlags::eAmbient))
-        E_ambient = hitInfo.Mat.Albedo.rgb * 0.1f * gAO[pixelCoord].r;
+        E_ambient = hitInfo.Mat.Albedo.rgb * 0.1f;
+
+    if (ForwardFlagGet(gSettings.Flags, ForwardFlags::eAmbientOcclusion))
+    {
+        float ao = gAO[pixelCoord].r;
+        E_ambient *= ao;
+        E_ibl *= ao;
+    }
 
     float3 E = E_direct + E_ibl + E_ambient;
     //float3 E = E_direct + E_ambient;

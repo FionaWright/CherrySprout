@@ -35,6 +35,7 @@ void Deferred::GUI(GreenhouseConfig* config, bool& frameDirty)
         ImGui::Checkbox("DirectionalLight", &config->RasterConfig.FlagEnabledDirectionalLight);
         shadowMatricesDirty |= ImGui::Checkbox("ShadowMaps", &config->RasterConfig.FlagEnabledShadowMaps);
         ImGui::Checkbox("Ambient", &config->RasterConfig.FlagEnabledAmbient);
+        ImGui::Checkbox("AO", &config->RasterConfig.FlagEnabledAmbientOcclusion);
     }
     ImGui::Unindent(IM_GUI_INDENTATION);
 

@@ -3,12 +3,96 @@
 
 #include "Utils/HlslUtils.hlsli"
 #include "Utils/Random.h"
+#include "Utils/RandomDirection.h"
+#include "Utils/Math/ShadingFrame.h"
 
 // https://www.activision.com/cdn/research/PracticalRealtimeStrategiesTRfinal.pdf
+//#define RAYMARCH_AO
+
+float raymarchAo(
+    uint2 pixelCoord,
+    uint frameIdx,
+    Texture2D texDepth,
+    Texture2D texNormals,
+    float4x4 invV,
+    float4x4 invP,
+    float4x4 V,
+    float4x4 P)
+{
+#define N_SAMPLES 128
+#define N_STEPS 16
+#define RADIUS 1.0f
+#define CAMERA_SPACE
+
+    float ao = 0.0f;
+    float depthNonLinear = texDepth[pixelCoord].r;
+    float2 Ns_oct = texNormals[pixelCoord].xy;
+    float3 Ns = DecodeNormalOctahedral(Ns_oct);
+
+    uint2 dim;
+    texDepth.GetDimensions(dim.x, dim.y);
+
+    float2 pixelUV = (pixelCoord + 0.5f) / float2(dim);
+    RngInfo rngInfo = InitializeRngInfo(pixelCoord, 0, frameIdx, 919);
+
+#ifdef CAMERA_SPACE
+    float3 base_pos = DepthToCamera(pixelUV, depthNonLinear, invP);
+    float3 Ns_camSpace = mul(V, float4(Ns, 0.0f)).xyz;
+    ShadingFrame frame = CreateShadingFrame(Ns_camSpace);
+#else
+    float3 base_pos = DepthToWorldPos(pixelUV, depthNonLinear, invV, invP);
+    ShadingFrame frame = CreateShadingFrame(Ns);
+#endif
+
+    float step = RADIUS / N_STEPS;
+    for(int i = 0; i < N_SAMPLES; i++)
+    {
+        float3 dir = RandHemisphereCosineWorld(Rand01(rngInfo), Rand01(rngInfo), frame);
+        bool hit = false;
+        for(int j = 1; j <= N_STEPS; j++)
+        {
+            float3 p = base_pos + j * step * dir;
+#ifdef CAMERA_SPACE
+            float cam_depth = p.z;
+            float3 uvd = CameraSpaceToUVDepth(p, P);
+#else
+            float cam_depth = mul(V, float4(p,1.0f)).z;
+            float3 uvd = WorldSpaceToUVDepth(p, V,P);
+#endif
+
+            uvd.xy = saturate(uvd.xy);
+
+            float2 pxCoord = uvd.xy * dim;
+            float depth = texDepth[pxCoord].r;
+            if(IsCloserToCamera(depth, uvd.z))
+            {
+                hit = true;
+                break;
+            }
+
+            if(IsDepthNonLinearMax(depth))
+                continue;
+
+            float cam_depth2 = DepthToCamera(uvd.xy, depth, invP).z;
+            if(cam_depth2 < cam_depth - 0.01f)
+            {
+                hit = true;
+                break;
+            }
+        }
+
+        if(!hit)
+        {
+            ao += 1.0f / N_SAMPLES;
+        }
+    }
+    return ao;
+}
+
+//#define REL_VIEW_VECTOR
 
 void gtaoUpdateThetas(
-    inout float thetaMax,
-    inout float thetaMin,
+    inout float maxCos,
 
     Texture2D texDepth,
     float4x4 invV,
@@ -18,8 +102,7 @@ void gtaoUpdateThetas(
 
     float2 pixelUV,
     float2 dim,
-    float3 worldPos,
-    float3 Ns,
+    float3 cameraPos,
 
     float sign,
     float2 ssDir)
@@ -34,20 +117,23 @@ void gtaoUpdateThetas(
     if (IsDepthNonLinearMax(depthNonLinear))
         return;
 
-    float3 pos = DepthToWorldPos(uv, depthNonLinear, invV, invP);
-    float3 vec = normalize(pos - worldPos);
+    float3 pos = DepthToCamera(uv, depthNonLinear, invP);
+    float3 vec = normalize(pos - cameraPos);
 
-    float theta = sign * acos(dot(vec, Ns));
+#ifdef REL_VIEW_VECTOR
+    float new_cos = (dot(vec, -normalize(cameraPos)));
+#else
+    float new_cos = (-vec.z);
+#endif
 
-    if (sign == 1.0f)
-        thetaMax = min(thetaMax, theta);
-    else
-        thetaMin = max(thetaMin, theta);
+    maxCos = max(new_cos, maxCos);
 }
 
-float aoIntegral(float a, float b)
+float aoIntegral(float a, float b,float gamma)
 {
-    return 0.5 * ((cos(a) * cos(a)) - (cos(b) * cos(b)));
+    float cosG = cos(gamma);
+    float sinG = sin(gamma);
+    return 0.25 * (-cos(2.0f * a - gamma) + 2.0f * cosG + 2.0f * (a + b) * sinG - cos(2.0f * b - gamma));
 }
 
 float GTAO(
@@ -57,20 +143,27 @@ float GTAO(
     Texture2D texNormals,
     float4x4 invV,
     float4x4 invP,
+    float4x4 V,
+    float4x4 P,
     uint numPhiSamples,
     uint numHemiSamples,
     float hemiRadius)
 {
+#ifdef RAYMARCH_AO
+    return raymarchAo(pixelCoord, frameIdx, texDepth, texNormals, invV, invP, V, P);
+#else
+
     float depthNonLinear = texDepth[pixelCoord].r;
     float2 Ns_oct = texNormals[pixelCoord].xy;
     float3 Ns = DecodeNormalOctahedral(Ns_oct);
+    float3 Ns_camSpace = mul(V, float4(Ns, 0.0f)).xyz;
 
     uint2 dim;
     texDepth.GetDimensions(dim.x, dim.y);
 
     float2 pixelUV = (pixelCoord + 0.5f) / float2(dim);
 
-    float3 worldPos = DepthToWorldPos(pixelUV, depthNonLinear, invV, invP);
+    float3 cameraPos = DepthToCamera(pixelUV, depthNonLinear, invP);
 
     float AO = 0.0f;
 
@@ -84,27 +177,46 @@ float GTAO(
         float phi = randomRotation + PI * float(i) / float(numPhiSamples);
         float2 ssDir = float2(cos(phi), sin(phi));
 
-        float thetaMax = PI/2;
-        float thetaMin = -PI/2;
+        float maxCos1 = -1.0f;
+        float maxCos2 = -1.0f;
 
         // TODO: minus cache
         for (uint hemi = 1; hemi < numHemiSamples; hemi++)
         {
-            gtaoUpdateThetas(thetaMax, thetaMin, texDepth, invV, invP, hemiRadius, hemi, pixelUV, dim, worldPos, Ns, 1, ssDir);
-            gtaoUpdateThetas(thetaMax, thetaMin, texDepth, invV, invP, hemiRadius, hemi, pixelUV, dim, worldPos, Ns, -1, ssDir);
+            // TODO: Randomize range
+            gtaoUpdateThetas(maxCos1, texDepth, invV, invP, hemiRadius, hemi, pixelUV, dim, cameraPos, 1, ssDir);
+            gtaoUpdateThetas(maxCos2, texDepth, invV, invP, hemiRadius, hemi, pixelUV, dim, cameraPos, -1, ssDir);
         }
 
-        float t0 = min(0, thetaMax);
-        float t1 = max(0, thetaMin);
+        float theta1 = acos(maxCos1);
+        float theta2 = -acos(maxCos2);
 
-        if (thetaMin < 0)
-            AO -= aoIntegral(thetaMin, t0);
+        float3 searchDir = normalize(float3(ssDir.x, -ssDir.y, 0.0f));
+        float3 wo = -normalize(cameraPos);
 
-        if (thetaMax > 0)
-            AO += aoIntegral(t1, thetaMax);
+#ifdef REL_VIEW_VECTOR
+        float3 ortho = normalize(cross(wo, searchDir));
+#else
+        float3 ortho = cross(float3(0.0f, 0.0f, -1.0f), searchDir);
+#endif
+        float3 Ns_camProjected = (Ns_camSpace - ortho * dot(ortho, Ns_camSpace));
+        float lpn = length(Ns_camProjected);
+        Ns_camProjected /= lpn;
+
+#ifdef REL_VIEW_VECTOR
+        float gamma = acos(dot(wo, Ns_camProjected)) * sign(dot(Ns_camProjected, searchDir));
+#else
+        float gamma = acos(-Ns_camProjected.z) * sign(dot(Ns_camProjected, searchDir));
+#endif
+        theta1 = gamma + min(theta1 - gamma, PI * 0.5);
+        theta2 = gamma + max(theta2 - gamma, -PI * 0.5);
+
+        float a = aoIntegral(theta1,theta2,gamma);
+        AO += a * lpn;
     }
 
-    return AO / float(numPhiSamples);
+    return max(0.0f, AO / float(numPhiSamples));
+#endif
 }
 
 #endif

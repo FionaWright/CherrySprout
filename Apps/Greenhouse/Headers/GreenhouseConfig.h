@@ -206,6 +206,7 @@ struct RasterConfig
     bool FlagEnabledDirectionalLight = true;
     bool FlagEnabledShadowMaps = true;
     bool FlagEnabledAmbient = false;
+    bool FlagEnabledAmbientOcclusion = true;
 };
 
 enum class RenderBackendMode : uint32_t
@@ -225,6 +226,7 @@ struct RenderBackendConfig
 
     float PostProcessExposure = 1.0f;
     float PostProcessWhitePoint = 1.0f;
+    float PostProcessBloomBlendFraction = 0.3f;
 };
 
 struct GreenhouseConfig
