@@ -86,6 +86,7 @@ namespace SceneLoaderUSD
             obj.Indices = buffers.Indices2D[i];
             obj.MaterialIndex = buffers.MaterialIndices[i];
             obj.SkeletonIndex = skeleIdx;
+            obj.BoundingSphereRadius = buffers.BoundingSphereRadius < INFINITY ? buffers.BoundingSphereRadius : -1;
 
             for (int r = 0; r < 4; r++)
                 for (int c = 0; c < 4; c++)
@@ -144,6 +145,7 @@ namespace SceneLoaderUSD
                 obj.Vertices = buffers.Vertices;
                 obj.Indices = buffers.Indices2D[i];
                 obj.MaterialIndex = buffers.MaterialIndices[i];
+                obj.BoundingSphereRadius = buffers.BoundingSphereRadius < INFINITY ? buffers.BoundingSphereRadius : -1;
 
                 for (int r = 0; r < 4; r++)
                     for (int c = 0; c < 4; c++)

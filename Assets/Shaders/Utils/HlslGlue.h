@@ -215,6 +215,12 @@ auto normalize(T v)
     return v / mag;
 }
 
+template <typename T>
+auto length(T v)
+{
+    return sqrt(dot(v, v));
+}
+
 template <typename T, typename U>
 constexpr auto lerp(const T s0, const T s1, const U& t)
 {

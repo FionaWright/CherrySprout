@@ -144,6 +144,7 @@ namespace SceneLoaderUSD
         std::vector<std::vector<uint32_t>> Indices2D;
         std::vector<int> MaterialIndices;
         std::vector<VertexBoneWeights> BoneWeights;
+        float BoundingSphereRadius;
     };
 
     inline ExtractedBuffers ExtractGeometry(const pxr::UsdPrim& prim, const std::unordered_map<std::string, size_t>& matPathToIdxMap, const bool flip, std::string& materialDebugName)
@@ -192,6 +193,8 @@ namespace SceneLoaderUSD
             uvInterp = stPrimvar.GetInterpolation();
             hasUV = !uvs.empty();
         }
+
+        buffers.BoundingSphereRadius = -1.0f;
 
         struct PxrVertex
         {
@@ -319,6 +322,9 @@ namespace SceneLoaderUSD
                     const int ptIdx = faceVertexIndices[pvIdx];
 
                     const PxrVertex pxrv = pxrVertices.at(pvIdx);
+
+                    float radius = pxrv.Position.GetLength();
+                    buffers.BoundingSphereRadius = std::max(buffers.BoundingSphereRadius, radius);
 
                     Vertex vertex;
                     memcpy(&vertex.Position, &pxrv.Position, sizeof(float) * 3);

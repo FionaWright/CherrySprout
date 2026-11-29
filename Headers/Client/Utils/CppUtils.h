@@ -1,5 +1,6 @@
 #ifndef H_CPP_UTILS_H
 #define H_CPP_UTILS_H
+
 #include <string>
 
 inline std::string wstringToString(const std::wstring& wstr)

@@ -31,6 +31,15 @@ struct Object
 
     uint32_t MegaBufferBoneOffset{};
     uint32_t BoneCount{};
+
+    float BoundingSphereRadius;
+};
+
+struct ObjectTransform
+{
+    DirectX::XMFLOAT3 Position;
+    DirectX::XMFLOAT4 Rotation;
+    DirectX::XMFLOAT3 Scale;
 };
 
 struct SceneCPU

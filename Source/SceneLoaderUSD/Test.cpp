@@ -1,3 +1,5 @@
+#include <filesystem>
+
 #include "SceneLoaderUSD.h"
 #include "Scene/SceneCPU.h"
 
@@ -6,6 +8,7 @@
 #include <iomanip>
 
 #include <windows.h>
+
 #include "Utils/CppUtils.h"
 
 void PrintSceneDebug(const SceneCPU* scene)
@@ -171,30 +174,36 @@ void PrintSceneDebug(const SceneCPU* scene)
 
 int main(const int argc, char** argv)
 {
-    //std::string filepath = R"(C:\Users\fionawright\OneDrive\Documents\3D objects\USD\assets\full_assets\OpenChessSet\chess_set.usda)";
-    //std::string filepath = R"(C:\Users\fionawright\build\CherrySprout\Debug\Assets\Scenes\USD\OpenChessSet\chess_set.usda)";
-    //std::string filepath = R"(C:\Users\fionawright\build\CherrySprout\Release\Assets\Scenes\USD\OpenChessSet\chess_set.usda)";
-    //std::string filepath = R"(C:\Users\fionawright\build\CherrySprout\Debug\Assets\Scenes\USD\GitIgnored\CityStreet\CityStreet.usda)";
-    //std::string filepath = R"(C:\Users\fionawright\build\CherrySprout\Debug\Assets\Scenes\USD\GitIgnored\CityStreet\CityStreetMin.usda)";
-    //std::string filepath = R"(C:\Users\fionawright\build\CherrySprout\Debug\Assets\Scenes\USD\GitIgnored\Bedroom\Bedroom.usdc)";
-    //std::string filepath = R"(C:\Users\fionawright\build\CherrySprout\Debug\Assets\Scenes\USD\GradientTest\GradientTestMin.usda)";
-    //std::string filepath = R"(C:\Users\fionawright\build\CherrySprout\Debug\Assets\Scenes\USD\GradientTest\GradientTest.usda)";
-    //std::string filepath = R"(C:\Users\fionawright\build\CherrySprout\Debug\Assets\Scenes\USD\LightTest\SpotTest.usda)";
-    //std::string filepath = R"(C:\Users\fionawright\build\CherrySprout\Debug\Assets\Scenes\USD\LightTest\RestirTestGI.usda)";
-    //std::string filepath = R"(C:\Users\fiona\build\CherrySprout\Debug\Assets\Scenes\USD\Quad\Quad.usda)";
-    //std::string filepath = R"(C:\Users\fiona\build\CherrySprout\Debug\Assets\Scenes\USD\OpenChessSet\chess_set.usda)";
-    //std::string filepath = R"(C:\Users\fiona\source\repos\CherrySprout\Assets\Scenes\USD\GitIgnored\LivingRoom\Modernes Wohnzimmer.usda)";
-    //std::string filepath = R"(C:\Users\fiona\source\repos\CherrySprout\Assets\Scenes\USD\GitIgnored\Sponza\Sponza.usda)";
-    //std::string filepath = R"(C:\Users\fiona\source\repos\CherrySprout\Assets\Scenes\USD\Cornell\Cornell.usda)";
-    //std::string filepath = R"(C:\Users\fiona\source\repos\CherrySprout\Assets\Scenes\USD\GitIgnored\Bistro\Bistro.usdc)";
-    //std::string filepath = R"(C:\Users\fiona\source\repos\CherrySprout\Assets\Scenes\USD\LightTest\LightTest.usda)";
-    //std::string filepath = R"(C:\Users\fionawright\OneDrive\Documents\3D objects\USD\Cube\Cube.usda)";
-    //std::string filepath = R"(C:\Users\fionawright\build\CherrySprout\Debug\Assets\Scenes\USD\Animation\SimpleSkin\SimpleSkin.usda)";
-    //std::string filepath = R"(C:\Users\fionawright\build\CherrySprout\Debug\Assets\Scenes\USD\Animation\RiggedFigure\RiggedFigure.usda)";
-    std::string filepath = R"(C:\Users\fionawright\build\CherrySprout\Debug\Assets\Scenes\USD\Animation\CesiumMan\CesiumMan.usda)";
+    SceneLoaderConfig config{};
+    config.SceneScale = 1.0f;
+    
+    //config.Path = R"(C:\Users\fionawright\OneDrive\Documents\3D objects\USD\assets\full_assets\OpenChessSet\chess_set.usda)";
+    //config.Path = R"(C:\Users\fionawright\build\CherrySprout\Debug\Assets\Scenes\USD\OpenChessSet\chess_set.usda)";
+    //config.Path = R"(C:\Users\fionawright\build\CherrySprout\Release\Assets\Scenes\USD\OpenChessSet\chess_set.usda)";
+    //config.Path = R"(C:\Users\fionawright\build\CherrySprout\Debug\Assets\Scenes\USD\GitIgnored\CityStreet\CityStreet.usda)";
+    //config.Path = R"(C:\Users\fionawright\build\CherrySprout\Debug\Assets\Scenes\USD\GitIgnored\CityStreet\CityStreetMin.usda)";
+    //config.Path = R"(C:\Users\fionawright\build\CherrySprout\Debug\Assets\Scenes\USD\GitIgnored\Bedroom\Bedroom.usdc)";
+    //config.Path = R"(C:\Users\fionawright\build\CherrySprout\Debug\Assets\Scenes\USD\GradientTest\GradientTestMin.usda)";
+    //config.Path = R"(C:\Users\fionawright\build\CherrySprout\Debug\Assets\Scenes\USD\GradientTest\GradientTest.usda)";
+    //config.Path = R"(C:\Users\fionawright\build\CherrySprout\Debug\Assets\Scenes\USD\LightTest\SpotTest.usda)";
+    //config.Path = R"(C:\Users\fionawright\build\CherrySprout\Debug\Assets\Scenes\USD\LightTest\RestirTestGI.usda)";
+    //config.Path = R"(C:\Users\fiona\build\CherrySprout\Debug\Assets\Scenes\USD\Quad\Quad.usda)";
+    //config.Path = R"(C:\Users\fiona\build\CherrySprout\Debug\Assets\Scenes\USD\OpenChessSet\chess_set.usda)";
+    //config.Path = R"(C:\Users\fiona\source\repos\CherrySprout\Assets\Scenes\USD\GitIgnored\LivingRoom\Modernes Wohnzimmer.usda)";
+    //config.Path = R"(C:\Users\fiona\source\repos\CherrySprout\Assets\Scenes\USD\GitIgnored\Sponza\Sponza.usda)";
+    //config.Path = R"(C:\Users\fiona\source\repos\CherrySprout\Assets\Scenes\USD\Cornell\Cornell.usda)";
+    //config.Path = R"(C:\Users\fiona\source\repos\CherrySprout\Assets\Scenes\USD\GitIgnored\Bistro\Bistro.usdc)";
+    //config.Path = R"(C:\Users\fiona\source\repos\CherrySprout\Assets\Scenes\USD\LightTest\LightTest.usda)";
+    //config.Path = R"(C:\Users\fionawright\OneDrive\Documents\3D objects\USD\Cube\Cube.usda)";
+    //config.Path = R"(C:\Users\fionawright\build\CherrySprout\Debug\Assets\Scenes\USD\Animation\SimpleSkin\SimpleSkin.usda)";
+    //config.Path = R"(C:\Users\fionawright\build\CherrySprout\Debug\Assets\Scenes\USD\Animation\RiggedFigure\RiggedFigure.usda)";
+    //config.Path = R"(C:\Users\fionawright\build\CherrySprout\Debug\Assets\Scenes\USD\Animation\CesiumMan\CesiumMan.usda)";
+    config.Path = R"(C:\Users\fiona\build\CherrySprout\Debug\Assets\Scenes\USD\Animation\CesiumMan\CesiumMan.usda)";
+
+    assert(std::filesystem::exists(config.Path));
 
     SceneCPU scene;
-    LoadUSD(filepath.c_str(), 1.0f, &scene);
+    LoadUSD(config, &scene);
 
     for (size_t i = 0; i < scene.ObjectCount; ++i)
     {

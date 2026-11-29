@@ -164,6 +164,29 @@ void Greenhouse::Update(D3D* d3d, const TimeArgs timeArgs)
 
         m_renderInfo.Scene = &m_sceneManager.GetScene();
 
+        m_renderInfo.ObjectTransforms.resize(m_renderInfo.Scene->CPU.ObjectCount);
+        for (uint32_t i = 0; i < m_renderInfo.Scene->CPU.ObjectCount; ++i)
+        {
+            const Object& obj = m_renderInfo.Scene->CPU.Objects[i];
+
+            XMVECTOR scale;
+            XMVECTOR rotation;
+            XMVECTOR translation;
+
+            XMMatrixDecompose(
+                &scale,
+                &rotation,
+                &translation,
+                obj.M
+            );
+
+            ObjectTransform transform;
+            XMStoreFloat3(&transform.Position, translation);
+            XMStoreFloat4(&transform.Rotation, rotation);
+            XMStoreFloat3(&transform.Scale, scale);
+            m_renderInfo.ObjectTransforms[i] = transform;
+        }
+
 #if !NDEBUG
         m_gizmosSceneLoaded = false;
 #endif
@@ -260,6 +283,12 @@ void Greenhouse::Update(D3D* d3d, const TimeArgs timeArgs)
         m_renderInfo.V = m_cameraController.GetViewMatrix();
         m_renderInfo.InvV = XMMatrixInverse(nullptr, m_renderInfo.V);
         m_ptFrameDirty = true;
+
+        if (!m_config.RasterConfig.IsFrustumCullingFrozen)
+        {
+            const XMMATRIX VP = m_renderInfo.V * m_renderInfo.P;
+            m_cameraController.GetCamera().UpdateFrustum(VP);
+        }
     }
 
     if (m_config.RenderBackend == RenderBackendMode::ePathTracer)

@@ -75,7 +75,7 @@ void GBufferPrePass::LoadSceneData(const D3D* d3d, Scene* scene)
     m_set.SetSRV_Buffer(d3d->GetDevice(), 0, 1, &scene->GPU.MegaBufferMaterials, scene->CPU.MegaBufferMaterialsCount, sizeof(Material));
 }
 
-void GBufferPrePass::Render(ID3D12GraphicsCommandList* cmdList, Scene* scene, const GreenHouseRenderInfo& renderInfo)
+void GBufferPrePass::Render(ID3D12GraphicsCommandList* cmdList, Scene* scene, const GreenHouseRenderInfo& renderInfo, const std::vector<uint32_t>* renderOrder)
 {
     GPU_SCOPE(cmdList, "GBuffer Pre-Pass");
 
@@ -151,15 +151,38 @@ void GBufferPrePass::Render(ID3D12GraphicsCommandList* cmdList, Scene* scene, co
 
     CbvGBufferPrePass_PerInstance perInstance{};
 
-    for (int i = 0; i < scene->CPU.ObjectCount; ++i)
+    auto funcDrawObject = [&](const uint32_t idx)
     {
-        const Object& obj = scene->CPU.Objects[i];
+        const Object& obj = scene->CPU.Objects[idx];
 
-        perInstance.InstanceIdx = i;
+        if (renderInfo.RasterConfig->IsFrustumCullingEnabled)
+        {
+            const ObjectTransform& transform = renderInfo.ObjectTransforms[idx];
+            const float radius = obj.BoundingSphereRadius * std::max(transform.Scale.x, std::max(transform.Scale.y, transform.Scale.z));
+            if (!renderInfo.Camera->IsBoundingSphereWithinFrustum(transform.Position, radius))
+                return;
+        }
+
+        perInstance.InstanceIdx = idx;
         m_rootConstants.Bind_Graphics(cmdList, &perInstance);
 
         cmdList->DrawIndexedInstanced(obj.IndexCount, 1, obj.MegaBufferIndexOffset,
                                       static_cast<int>(obj.MegaBufferVertexOffset), 0);
+    };
+
+    if (renderOrder)
+    {
+        for (uint32_t i : *renderOrder)
+        {
+            funcDrawObject(i);
+        }
+    }
+    else
+    {
+        for (uint32_t i = 0; i < scene->CPU.ObjectCount; i++)
+        {
+            funcDrawObject(i);
+        }
     }
 }
 

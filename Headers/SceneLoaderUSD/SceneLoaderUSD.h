@@ -3,8 +3,15 @@
 
 #include "Scene/SceneCPU.h"
 
+struct SceneLoaderConfig
+{
+    const char* Path = nullptr;
+    float SceneScale = 1.0f;
+    bool IsAnimationEnabled = true;
+};
+
 extern "C" __declspec(dllexport)
-void LoadUSD(const char* usdPath, float sceneScale, SceneCPU* scene);
+void LoadUSD(SceneLoaderConfig config, SceneCPU* scene);
 
 extern "C" __declspec(dllexport)
 void FreeScene(SceneCPU* scene);

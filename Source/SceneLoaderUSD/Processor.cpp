@@ -112,6 +112,8 @@ void SceneLoaderUSD::Process(const char* usdPath, const ImporterContext& importe
         obj.VertexCount   = static_cast<uint32_t>(impObj.Vertices.size());
         obj.IndexCount    = static_cast<uint32_t>(impObj.Indices.size());
 
+        obj.BoundingSphereRadius = impObj.BoundingSphereRadius;
+
         Vertex* vAddr = scene->MegaBufferVertex + obj.MegaBufferVertexOffset;
         uint32_t* iAddr = scene->MegaBufferIndex + obj.MegaBufferIndexOffset;
         memcpy(vAddr, impObj.Vertices.data(), impObj.Vertices.size() * sizeof(Vertex));
