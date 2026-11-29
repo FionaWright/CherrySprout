@@ -9,6 +9,14 @@ void Deferred::GUI(GreenhouseConfig* config, bool& frameDirty)
 {
     bool shadowMatricesDirty = false;
 
+    ImGui::SeparatorText("Frustum Culling");
+    ImGui::Indent(IM_GUI_INDENTATION);
+    {
+        ImGui::Checkbox("Enabled##FrustumCullin", &config->RasterConfig.IsFrustumCullingEnabled);
+        ImGui::Checkbox("Frozen##FrustumCullin", &config->RasterConfig.IsFrustumCullingFrozen);
+    }
+    ImGui::Unindent(IM_GUI_INDENTATION);
+
     ImGui::SeparatorText("Bloom");
     ImGui::Indent(IM_GUI_INDENTATION);
     {

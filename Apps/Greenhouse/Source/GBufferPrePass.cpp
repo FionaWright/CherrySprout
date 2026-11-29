@@ -151,20 +151,38 @@ void GBufferPrePass::Render(ID3D12GraphicsCommandList* cmdList, Scene* scene, co
 
     CbvGBufferPrePass_PerInstance perInstance{};
 
-    for (uint32_t i : *renderOrder)
+    auto funcDrawObject = [&](const uint32_t idx)
     {
-        const Object& obj = scene->CPU.Objects[i];
+        const Object& obj = scene->CPU.Objects[idx];
 
-        const ObjectTransform& transform = renderInfo.ObjectTransforms[i];
-        const float radius = obj.BoundingSphereRadius * std::max(transform.Scale.x, std::max(transform.Scale.y, transform.Scale.z));
-        if (!renderInfo.Camera->IsBoundingSphereWithinFrustum(transform.Position, radius))
-            continue;
+        if (renderInfo.RasterConfig->IsFrustumCullingEnabled)
+        {
+            const ObjectTransform& transform = renderInfo.ObjectTransforms[idx];
+            const float radius = obj.BoundingSphereRadius * std::max(transform.Scale.x, std::max(transform.Scale.y, transform.Scale.z));
+            if (!renderInfo.Camera->IsBoundingSphereWithinFrustum(transform.Position, radius))
+                return;
+        }
 
-        perInstance.InstanceIdx = i;
+        perInstance.InstanceIdx = idx;
         m_rootConstants.Bind_Graphics(cmdList, &perInstance);
 
         cmdList->DrawIndexedInstanced(obj.IndexCount, 1, obj.MegaBufferIndexOffset,
                                       static_cast<int>(obj.MegaBufferVertexOffset), 0);
+    };
+
+    if (renderOrder)
+    {
+        for (uint32_t i : *renderOrder)
+        {
+            funcDrawObject(i);
+        }
+    }
+    else
+    {
+        for (uint32_t i = 0; i < scene->CPU.ObjectCount; i++)
+        {
+            funcDrawObject(i);
+        }
     }
 }
 

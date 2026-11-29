@@ -284,8 +284,11 @@ void Greenhouse::Update(D3D* d3d, const TimeArgs timeArgs)
         m_renderInfo.InvV = XMMatrixInverse(nullptr, m_renderInfo.V);
         m_ptFrameDirty = true;
 
-        const XMMATRIX VP = m_renderInfo.V * m_renderInfo.P;
-        m_cameraController.GetCamera().UpdateFrustum(VP);
+        if (!m_config.RasterConfig.IsFrustumCullingFrozen)
+        {
+            const XMMATRIX VP = m_renderInfo.V * m_renderInfo.P;
+            m_cameraController.GetCamera().UpdateFrustum(VP);
+        }
     }
 
     if (m_config.RenderBackend == RenderBackendMode::ePathTracer)
