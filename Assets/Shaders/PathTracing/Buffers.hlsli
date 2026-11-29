@@ -2,13 +2,7 @@
 #define H_BUFFERS_H
 
 #include "Utils/CBVs.h"
-#include "Scene/Vertex.h"
-#include "Scene/Material.h"
-#include "Scene/InstanceData.h"
-#include "Scene/PunctualLight.h"
 #include "PathTracing/Spaces.h"
-#include "PathTracing/ReSTIR/Structs.h"
-#include "PathTracing/NEE/LSD/Alias.h"
 
 #define PT_BUFFERS_DEFINED
 
@@ -18,13 +12,19 @@ ConstantBuffer<CbvPathTracingSettings>              gSettings               : re
 ConstantBuffer<CbvRestirSettings>                   gRestirSettings         : register(b1, SPACE_B_DEFAULT);
 
 // =================== B Registers (Debug) =======================================================================
-#if (FEAT_FLAGS_COMP_DBG != 0)
+#if defined(FEAT_FLAGS_ALL_DBG) && (FEAT_FLAGS_ALL_DBG != 0)
 
 ConstantBuffer<CbvPathTracingDebugSettings>         gDebugSettings          : register(b0, SPACE_B_DEBUG);
 
 #endif
 // ===============================================================================================================
 
+#include "Scene/Vertex.h"
+#include "Scene/Material.h"
+#include "Scene/InstanceData.h"
+#include "Scene/PunctualLight.h"
+#include "PathTracing/ReSTIR/Structs.h"
+#include "PathTracing/NEE/LSD/Alias.h"
 #include "PathTracing/FeatFlags/FeatFlags.hlsli"
 #include "Utils/Debug/DebugStructs.h"
 
@@ -83,7 +83,7 @@ RWStructuredBuffer<ContextSSPoint>                  gContextsPrimaryRay     : re
 #endif
 
 // =================== U Registers (Debug) =======================================================================
-#if (FEAT_FLAGS_COMP_DBG != 0)
+#if defined(FEAT_FLAGS_ALL_DBG) && (FEAT_FLAGS_ALL_DBG != 0)
 
 RWStructuredBuffer<DebugErrorInfo>                  gDbgBufferErrorInfo     : register(u0, SPACE_U_DEBUG);
 RWStructuredBuffer<RayDump>                         gPathDump               : register(u1, SPACE_U_DEBUG);

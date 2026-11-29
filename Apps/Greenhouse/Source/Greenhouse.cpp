@@ -56,6 +56,9 @@ void Greenhouse::Init(D3D* d3d)
         m_config.PathTracerConfig.FlagsCore = s_defaultFeatFlagsCOREQS;
         m_config.PathTracerConfig.DebugInfo.FeatFlagsCoreQS = s_defaultFeatFlagsCORE;
 
+        m_config.PathTracerConfig.FlagsAdv = s_defaultFeatFlagsADV;
+        m_config.PathTracerConfig.DebugInfo.FeatFlagsAdvQS = s_defaultFeatFlagsADV;
+
         m_config.PathTracerConfig.DebugInfo.FlagsDebug = s_defaultFeatFlagsDBGQS;
         m_config.PathTracerConfig.DebugInfo.FeatFlagsDebugQS = s_defaultFeatFlagsDBG;
     }

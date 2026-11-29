@@ -3,7 +3,6 @@
 
 #include "Utils/HlslGlue.h"
 
-#include "../PathTracing/FeatFlags/Internal/Interpretations.h"
 #include "Scene/Animation.h"
 
 struct CbvPathTracingSettings
@@ -263,10 +262,10 @@ struct CbvPathTracingDebugSettings
     float ScaleRefract;
     int ForcedLightIndex;
 
-    FeatFlagsCORE FeatFlagsCoreQS;
-    FeatFlagsDBG FeatFlagsDbgQS;
+    hlsl::uint FeatFlagsCoreQS;
+    hlsl::uint FeatFlagsAdvQS;
+    hlsl::uint FeatFlagsDbgQS;
     float FixedMisNee;
-    float p;
 };
 
 struct CbvSprJacobi

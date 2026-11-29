@@ -1,4 +1,9 @@
 #include "Utils/CBVs.h"
+
+#define BXDF_MODE BXDF_PBR
+//#define BXDF_MODE BXDF_LAMBERTIAN
+#include "BxDFs/GetBxDF.hlsli"
+
 #include "Utils/Math/Punctual.hlsli"
 #include "MicrofacetModels/MicrofacetUtils.hlsli"
 #include "Utils/SharedUtils.h"
@@ -11,10 +16,6 @@
 #include "Raster/Utils/ShadowMapPuncInfo.h"
 
 #include "PathTracing/Structs.h"
-
-#define BXDF_MODE BXDF_PBR
-//#define BXDF_MODE BXDF_LAMBERTIAN
-#include "BxDFs/GetBxDF.hlsli"
 
 ConstantBuffer<CbvForward> gSettings                          : register(b0, space0);
 ConstantBuffer<CbvShadowMapSample> gSettingsShadows           : register(b1, space0);

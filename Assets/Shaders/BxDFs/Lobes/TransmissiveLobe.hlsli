@@ -33,7 +33,9 @@ void TransmissiveLobe_Sample(
     float NdV = SSpaceCosTheta(V_s);
     float NdH = SSpaceCosTheta(H_s);
 
-    if (LdH * VdH >= 0)
+    // TODO: Use NdL * NdV instead?
+    bool sameHemisphere = LdH * VdH >= 0;
+    if (sameHemisphere)
     {
         pdf = 1;
         f = 0;
@@ -98,7 +100,8 @@ void TransmissiveLobe_Evaluate(
     float NdV = SSpaceCosTheta(V_s);
     float NdH = SSpaceCosTheta(H_s);
 
-    if (LdH * VdH >= 0)
+    bool sameHemisphere = LdH * VdH >= 0;
+    if (sameHemisphere)
     {
         pdf = 1;
         f = 0;

@@ -7,13 +7,13 @@
 
 #include "PathTracing/FeatFlags/Combinations.hlsli"
 
-#if defined(FEAT_FLAGS_COMP_CORE) && defined(FEAT_FLAGS_COMP_DBG) && defined(FEAT_FLAGS_COMP_ADV)
+#if defined(FEAT_FLAGS_ALL_CORE) || defined(FEAT_FLAGS_ALL_ADV) || defined(FEAT_FLAGS_ALL_DBG)
 
 #include "PathTracing/FeatFlags/Internal/Interpretations.h"
 
-#define FEAT_CORE_D(flag)   (FEAT_FLAGS_COMP_CORE & FEAT_FLAG_VALUE_CORE_##flag)
-#define FEAT_ADV_D(flag)    (FEAT_FLAGS_COMP_ADV & FEAT_FLAG_VALUE_ADV_##flag)
-#define FEAT_DBG_D(flag)    (FEAT_FLAGS_COMP_DBG & FEAT_FLAG_VALUE_DBG_##flag)
+#define FEAT_CORE_D(flag)   (FEAT_FLAG_ENABLED_CORE_##flag)
+#define FEAT_ADV_D(flag)    (FEAT_FLAG_ENABLED_ADV_##flag)
+#define FEAT_DBG_D(flag)    (FEAT_FLAG_ENABLED_DBG_##flag)
 
 #define CHECK_RUNTIME_FLAGS (FF_QUICK_SWITCH_ENABLED && defined(PT_BUFFERS_DEFINED))
 
