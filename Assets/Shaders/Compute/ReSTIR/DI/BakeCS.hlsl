@@ -29,13 +29,13 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
     uint reservoirIdx = GetReservoirBufferIndex_Final(pixelCoord);
     TReservoir reservoir = gReservoirBufferDI[reservoirIdx];
     hitInfo = reservoir.PreCandidate.HitInfo;
-    wo = reservoir.PreCandidate.CenterRayDirection;
+    wo = -reservoir.PreCandidate.CenterRayDirection;
     isMiss = reservoir.PreCandidate.IsMiss;
 #else
     uint contextIdx = GetContextBufferIndex(pixelCoord);
     ContextSSPoint context = gContextsPrimaryRay[contextIdx];
     hitInfo = context.HitInfo;
-    wo = context.CenterRayDirection;
+    wo = -context.CenterRayDirection;
     isMiss = context.IsMiss;
 #endif
 
@@ -48,7 +48,7 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
     CandidateDI Y;
     float lightDistance;
     float3 E_direct;
-    if (!TrySampleReservoirDI<ReservoirDI>(hitInfo, pixelCoord, wo, gSettings.DirectNumSamples, Y, lightDistance, E_direct))
+    if (!TrySampleReservoirDI<ReservoirDI>(hitInfo, pixelCoord, wo, Y, lightDistance, E_direct))
     {
         gBake[pixelCoord] = 0.0f;
         return;

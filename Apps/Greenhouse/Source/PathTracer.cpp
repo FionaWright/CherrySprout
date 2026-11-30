@@ -546,7 +546,6 @@ void PathTracer::UpdatePipeline(ID3D12Device* device,
 
     {
         std::vector<std::string> compileArgs = compileArgsCommon;
-        compileArgs.emplace_back("-DFEAT_FLAGS_ALL_DBG=0");
 
         V(m_pipelinePostProcess.InitCompute(device, "PathTracing/Entry/PostProcessCS.hlsl", m_rootSigPostProcess.Get(), compileArgs));
     }

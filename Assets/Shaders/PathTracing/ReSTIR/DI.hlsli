@@ -58,7 +58,11 @@ float Target(CandidateDI X_i, TPrimaryRayInfo primaryRayInfo)
     float3 radiance = bxdfEval.Radiance * X_i.LightEval.Radiance;
 
     float m;
-    if (FEAT_DBG(FixedMisNeeManual))
+    if (!FEAT_ADV(RestirDiMis))
+    {
+        m = 1.0f;
+    }
+    else if (FEAT_DBG(FixedMisNeeManual))
     {
         m = GetFixedMisNee();
     }
@@ -85,7 +89,6 @@ bool TrySampleReservoirDI(
     HitInfo hitInfo,
     uint2 pixelCoord,
     float3 wo,
-    uint numSamples,
     out CandidateDI Y,
     out float lightDistance,
     out float3 E_direct)
@@ -106,6 +109,7 @@ bool TrySampleReservoirDI(
         DBG_OUTPUT1(reservoir.Confidence / 30,      RESTIR_ReservoirConfidence);
         DBG_OUTPUT1(max(0, dot(wi, hitInfo.Ns_ff)), RESTIR_NdL);
         DBG_OUTPUT1(reservoir.W_Y,                  RESTIR_W_Y);
+        DBG_OUTPUT1(reservoir.PHat,                 RESTIR_PHat);
 
         DBG_OUTPUT3(wi,                             RESTIRDI_Y_Dir);
         DBG_OUTPUT3(Y.LightEval.Radiance,           RESTIRDI_Y_Radiance);
@@ -137,13 +141,17 @@ bool TrySampleReservoirDI(
     DBG_OUTPUT1(bxdfEval.PDF,      RESTIRDI_PDF);
 
     float m;
-    if (lightEval.IsDelta)
+    if (!FEAT_ADV(RestirDiMis))
+    {
+        m = 1.0f;
+    }
+    else if (lightEval.IsDelta)
     {
         m = 1.0f;
     }
     else
     {
-        m = BalanceHeuristic(lightEval.PDF, bxdfEval.PDF, numSamples, 1);
+        m = BalanceHeuristic(lightEval.PDF, bxdfEval.PDF, 1, 1);
     }
 
     E_direct = shadowFactor * radiance * m * NdL * reservoir.W_Y;
@@ -160,7 +168,6 @@ template <typename TReservoir> bool TrySampleReservoirDI(
     HitInfo hitInfo,
     uint2 pixelCoord,
     float3 wo,
-    uint numSamples,
     out CandidateDI Y,
     out float lightDistance,
     out float3 radiance) { Y = (CandidateDI)0; lightDistance = NAN; radiance = NAN; return NAN; }

@@ -251,7 +251,7 @@ BxdfEval BxDF::Evaluate(
 
             DBG_ASSERT_VALUE(f_reflect,           BxDF_PBR_GLASS_SPEC_F);
             DBG_ASSERT_VALUE(pdf_reflect,         BxDF_PBR_GLASS_SPEC_PDF);
-            DBG_OUTPUT1(f_reflect,                Eval_f_reflect);
+            DBG_OUTPUT3(f_reflect,                Eval_f_reflect);
             DBG_OUTPUT1(pdf_reflect,              Eval_PDF_reflect);
         }
 
@@ -271,14 +271,14 @@ BxdfEval BxDF::Evaluate(
 
             DBG_ASSERT_VALUE(f_refract,           BxDF_PBR_GLASS_REFRACT_F);
             DBG_ASSERT_VALUE(pdf_refract,         BxDF_PBR_GLASS_REFRACT_PDF);
-            DBG_OUTPUT1(f_refract,                Eval_f_refract);
+            DBG_OUTPUT3(f_refract,                Eval_f_refract);
             DBG_OUTPUT1(pdf_refract,              Eval_PDF_refract);
         }
 
         f_trans *= hitInfo.Mat.TransmissionFactor;
         pdf_trans *= hitInfo.Mat.TransmissionFactor;
 
-        DBG_OUTPUT1(f_trans,                Eval_f_trans);
+        DBG_OUTPUT3(f_trans,                Eval_f_trans);
         DBG_OUTPUT1(pdf_trans,              Eval_PDF_trans);
 
         eval.Radiance += f_trans;
@@ -308,7 +308,7 @@ BxdfEval BxDF::Evaluate(
 
             DBG_ASSERT_VALUE(f_spec,           BxDF_PBR_SPEC_F);
             DBG_ASSERT_VALUE(pdf_spec,         BxDF_PBR_SPEC_PDF);
-            DBG_OUTPUT1(f_spec,                Eval_f_spec);
+            DBG_OUTPUT3(f_spec,                Eval_f_spec);
             DBG_OUTPUT1(pdf_spec,              Eval_PDF_spec);
         }
 
@@ -327,7 +327,7 @@ BxdfEval BxDF::Evaluate(
 
             DBG_ASSERT_VALUE(f_diff,           BxDF_PBR_DIFF_F);
             DBG_ASSERT_VALUE(pdf_diff,         BxDF_PBR_Diff_PDF);
-            DBG_OUTPUT1(f_diff,                Eval_f_diff);
+            DBG_OUTPUT3(f_diff,                Eval_f_diff);
             DBG_OUTPUT1(pdf_diff,              Eval_PDF_diff);
         }
     }

@@ -9,6 +9,8 @@ void Deferred::GUI(GreenhouseConfig* config, bool& frameDirty)
 {
     bool shadowMatricesDirty = false;
 
+    ImGui::Checkbox("Post-Processing Enabled", &config->RasterConfig.IsPostProcessingEnabled);
+
     ImGui::SeparatorText("Frustum Culling");
     ImGui::Indent(IM_GUI_INDENTATION);
     {
@@ -44,6 +46,16 @@ void Deferred::GUI(GreenhouseConfig* config, bool& frameDirty)
         shadowMatricesDirty |= ImGui::Checkbox("ShadowMaps", &config->RasterConfig.FlagEnabledShadowMaps);
         ImGui::Checkbox("Ambient", &config->RasterConfig.FlagEnabledAmbient);
         ImGui::Checkbox("AO", &config->RasterConfig.FlagEnabledAmbientOcclusion);
+        ImGui::Checkbox("RayTraced DI", &config->RasterConfig.FlagEnabledRayTracedDI);
+    }
+    ImGui::Unindent(IM_GUI_INDENTATION);
+
+    ImGui::SeparatorText("ReSTIR");
+    ImGui::Indent(IM_GUI_INDENTATION);
+    {
+        GuiUtils::FwInputUInt("Num Candidates##ReSTIR", &config->RasterConfig.RestirNumCandidates);
+        ImGui::Checkbox("Temporal Enabled##ReSTIR", &config->RasterConfig.RestirTemporalEnabled);
+        ImGui::Checkbox("Spatial Enabled##ReSTIR", &config->RasterConfig.RestirSpatialEnabled);
     }
     ImGui::Unindent(IM_GUI_INDENTATION);
 

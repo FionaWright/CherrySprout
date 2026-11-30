@@ -1,13 +1,12 @@
 #include "Utils/CBVs.h"
 
-#define BXDF_MODE BXDF_PBR
-//#define BXDF_MODE BXDF_LAMBERTIAN
 #include "BxDFs/GetBxDF.hlsli"
 
 #include "Utils/Math/Punctual.hlsli"
 #include "MicrofacetModels/MicrofacetUtils.hlsli"
 #include "Utils/SharedUtils.h"
 #include "Utils/Math/ShadingFrame.h"
+#include "Utils/Debug/NaNTests.hlsli"
 #include "Scene/Material.h"
 #include "Utils/Debug/Palette.h"
 #include "Utils/Random.h"
@@ -51,51 +50,15 @@ SamplerState gSamplerPointClamp                               : register(s1, spa
 #include "Raster/Utils/EvaluatePunctuals.hlsli"
 #include "Raster/Utils/Shadows.hlsli"
 
-[numthreads(16, 16, 1)]
-void CSMain(uint3 DTid : SV_DispatchThreadID)
+float3 directLighting(inout RngInfo rngInfo, uint2 pixelCoord, HitInfo hitInfo, float3 wo)
 {
-    uint2 pixelCoord = DTid.xy;
-
-    gTexPrimal[pixelCoord].rgb = gRestirDiBaked[pixelCoord].rgb;
-    return;
-
-    HitInfo hitInfo;
-    bool isMiss;
-    float depthNonLinear;
-    ReconstructPrimaryRayHit(
-        gSettings.CameraPosition,
-        pixelCoord,
-        gGBufferMaterialIdx,
-        gGBufferNormalsUv,
-        gGBufferDepth,
-        gMaterials,
-        hitInfo,
-        isMiss,
-        depthNonLinear);
-
-    if (isMiss)
+    if (RasterFlagGet(gSettings.Flags, RasterFlags::eRayTracedDI))
     {
-        float3 origin;
-        float3 wi;
-
-        RngValuesPrimary rng = (RngValuesPrimary)0;
-        GetPrimaryRay(
-            rng, gSettings.CameraPosition, gSettings.TexelSize, pixelCoord,
-            gSettings.InvV, gSettings.InvP, 0.0f, 0.0f,
-            origin, wi);
-
-        float3 envSample = gSkyBox.SampleLevel(gSamplerLinearWrap, wi, 0).rgb;
-        gTexPrimal[pixelCoord] = float4(envSample, 1.0f);
-        return;
+        return gRestirDiBaked[pixelCoord].rgb;
     }
 
-    float3 wo = normalize(gSettings.CameraPosition - hitInfo.HitPos.xyz);
-
-    float NdV = saturate(dot(hitInfo.Ns_ff, wo));
-
-    RngInfo rngInfo = InitializeRngInfo(pixelCoord, 0, gSettings.FrameIdx, 12005);
-
     float3 E_direct = 0.0f;
+
     if (RasterFlagGet(gSettings.Flags, RasterFlags::eDirectionalLight))
     {
         float3 dirLightRadiance = 1.0f;
@@ -131,6 +94,13 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
         E_direct += EvaluatePunctuals(rngInfo, hitInfo, wo, hitInfo.HitPos);
     }
 
+    return E_direct;
+}
+
+float3 indirectLighting(inout RngInfo rngInfo, uint2 pixelCoord, HitInfo hitInfo, float3 wo)
+{
+    float NdV = saturate(dot(hitInfo.Ns_ff, wo));
+
     float3 E_ibl = 0.0f;
     if (RasterFlagGet(gSettings.Flags, RasterFlags::eEnvironmentMap))
     {
@@ -154,9 +124,6 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
         E_ibl += diffuseIBL;
     }
 
-    //gTexPrimal[pixelCoord] = float4(gAO[pixelCoord].rrr, 1);
-    //return;
-
     float3 E_ambient = 0.0f;
     if (RasterFlagGet(gSettings.Flags, RasterFlags::eAmbient))
         E_ambient = hitInfo.Mat.Albedo.rgb * 0.1f;
@@ -168,10 +135,61 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
         E_ibl *= ao;
     }
 
-    float3 E = E_direct + E_ibl + E_ambient;
-    //float3 E = E_direct + E_ambient;
-    //float3 E = E_direct;
-    //float3 E = E_ibl;
+    return E_ibl + E_ambient;
+}
+
+[numthreads(16, 16, 1)]
+void CSMain(uint3 DTid : SV_DispatchThreadID)
+{
+    uint2 pixelCoord = DTid.xy;
+
+    uint2 dim;
+    gTexPrimal.GetDimensions(dim.x, dim.y);
+
+    if (any(pixelCoord > dim))
+        return;
+
+    HitInfo hitInfo;
+    bool isMiss;
+    float depthNonLinear;
+    ReconstructPrimaryRayHit(
+        gSettings.CameraPosition,
+        pixelCoord,
+        gGBufferMaterialIdx,
+        gGBufferNormalsUv,
+        gGBufferDepth,
+        gMaterials,
+        hitInfo,
+        isMiss,
+        depthNonLinear);
+
+    if (isMiss)
+    {
+        float3 origin;
+        float3 wi;
+
+        RngValuesPrimary rng = (RngValuesPrimary)0;
+        GetPrimaryRay(
+            rng, gSettings.CameraPosition, gSettings.TexelSize, pixelCoord,
+            gSettings.InvV, gSettings.InvP, 0.0f, 0.0f,
+            origin, wi);
+
+        float3 envSample = gSkyBox.SampleLevel(gSamplerLinearWrap, wi, 0).rgb;
+        gTexPrimal[pixelCoord] = float4(envSample, 1.0f);
+        return;
+    }
+
+    float3 wo = normalize(gSettings.CameraPosition - hitInfo.HitPos.xyz);
+
+    RngInfo rngInfo = InitializeRngInfo(pixelCoord, 0, gSettings.FrameIdx, 12005);
+
+    float3 E_direct = directLighting(rngInfo, pixelCoord, hitInfo, wo);
+    float3 E_indirect = indirectLighting(rngInfo, pixelCoord, hitInfo, wo);
+
+    float3 E = E_direct + E_indirect;
+
+    if (IsNaN3(E))
+        E = GetNaNVisualizerColor(pixelCoord, gSettings.FrameIdx, dim);
 
     gTexPrimal[pixelCoord] = float4(E, hitInfo.Mat.Albedo.a);
 }

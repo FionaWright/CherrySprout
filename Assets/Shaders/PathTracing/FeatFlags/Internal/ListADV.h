@@ -17,3 +17,4 @@ FLAG_PROCESS(RestirGPT, true)
 FLAG_PROCESS(AreaRestir, false) // !
 
 FLAG_PROCESS(AreaRestirRobust, true)
+FLAG_PROCESS(RestirDiMis, true)

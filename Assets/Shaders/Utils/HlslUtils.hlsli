@@ -141,7 +141,7 @@ float LinearizeDepthReversedInfiniteFar(float depth, float nearPlane, float farP
 
 float LinearizeDepth(float depth, float nearPlane, float farPlane)
 {
-#if USING_REVERSED_Z
+#ifdef USING_REVERSED_Z
     return LinearizeDepthReversed(depth, nearPlane, farPlane);
 #else
     return LinearizeDepthForward(depth, nearPlane, farPlane);
@@ -160,7 +160,7 @@ float UnlinearizeDepthReversed(float depth, float nearPlane, float farPlane)
 
 float UnlinearizeDepth(float depth, float nearPlane, float farPlane)
 {
-#if USING_REVERSED_Z
+#ifdef USING_REVERSED_Z
     return UnlinearizeDepthReversed(depth, nearPlane, farPlane);
 #else
     return UnlinearizeDepthForward(depth, nearPlane, farPlane);
@@ -254,17 +254,16 @@ float3 DepthToWorldPos(float2 pixelUV, float depth, float4x4 invV, float4x4 invP
 
 bool IsDepthNonLinearMax(float depthNonLinear)
 {
-#if USING_REVERSED_Z
+#ifdef USING_REVERSED_Z
     return depthNonLinear <= 0.0f;
 #else
     return depthNonLinear >= 1.0f;
 #endif
 }
 
-//returns true if d1 is closer to camera
 bool IsCloserToCamera(float d1, float d2)
 {
-#if USING_REVERSED_Z
+#ifdef USING_REVERSED_Z
     return d1 > d2;
 #else
     return d1 < d2;

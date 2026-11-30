@@ -186,12 +186,17 @@ struct RasterConfig
     bool IsFrustumCullingFrozen = false;
 
     bool IsBloomEnabled = true;
+    bool IsPostProcessingEnabled = true;
     float BloomRadius = 0.0001;
     uint32_t BloomDownsampleCount = 3;
 
     uint32_t AoPhiSamples = 6;
     uint32_t AoHemiSamples = 10;
     float AoHemiRadius = 50.0f;
+
+    uint32_t RestirNumCandidates = 8;
+    bool RestirTemporalEnabled = false;
+    bool RestirSpatialEnabled = false;
 
     float SmWidth = 15.0f;
     float SmHeight = 15.0f;
@@ -210,6 +215,7 @@ struct RasterConfig
     bool FlagEnabledShadowMaps = true;
     bool FlagEnabledAmbient = false;
     bool FlagEnabledAmbientOcclusion = true;
+    bool FlagEnabledRayTracedDI = false;
 };
 
 enum class RenderBackendMode : uint32_t

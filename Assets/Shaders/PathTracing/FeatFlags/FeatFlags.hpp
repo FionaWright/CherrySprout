@@ -32,6 +32,7 @@ static constexpr auto s_defaultFeatFlagsADV = static_cast<FeatFlagsADV>(
         eADV_GdptShiftHalf |
         eADV_HybridShift |
         eADV_RestirDI |
+        eADV_RestirDiMis |
         //eADV_RestirGI |
         eADV_RestirTargetVisibility |
         //eADV_RestirPT |

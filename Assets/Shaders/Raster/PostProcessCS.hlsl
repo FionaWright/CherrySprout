@@ -26,7 +26,8 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
 	//float3 v = primal + bloom;
 	//float3 v = bloom;
 
-    v = PostProcess(v, gCBV.Exposure, gCBV.ToneMapWhitePoint, true);
+    if (gCBV.PostProcessingEnabled)
+        v = PostProcess(v, gCBV.Exposure, gCBV.ToneMapWhitePoint, true);
 
     gDest[pixelCoord].rgb = v;
 }

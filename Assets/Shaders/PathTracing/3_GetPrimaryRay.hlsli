@@ -55,7 +55,11 @@ void GetPrimaryRay(
 
     float2 ndc = RemapUtoS(pixelUV);
     ndc.y = -ndc.y;
+#ifdef USING_REVERSED_Z
+    float4 clip = float4(ndc, 1, 1); // z=1 for near plane
+#else
     float4 clip = float4(ndc, 0, 1); // z=0 for near plane
+#endif
     float4 view = mul(invP, clip);
     view /= view.w;
     float4 world = mul(invV, view);

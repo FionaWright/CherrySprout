@@ -3,6 +3,7 @@
 
 #include "PathTracing/Structs.h"
 #include "PathTracing/Utils.hlsli"
+#include "PathTracing/Debug/Internal/OutputColorMacros.hlsli"
 
 void ExtractVertices(RayQuery<RAY_FLAGS> q, InstanceData instance, out Vertex v0, out Vertex v1, out Vertex v2)
 {

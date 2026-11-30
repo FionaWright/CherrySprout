@@ -124,6 +124,7 @@ enum class RasterFlags : hlsl::uint
     eShadowMaps = 1 << 3,
     eAmbient = 1 << 4,
     eAmbientOcclusion = 1 << 5,
+    eRayTracedDI = 1 << 6,
 };
 
 inline bool RasterFlagGet(const RasterFlags flags, const RasterFlags flag)
@@ -299,7 +300,7 @@ struct CbvPostProcessing
     float ToneMapWhitePoint;
     float Exposure;
     float BloomBlendFraction;
-    float p;
+    hlsl::uint PostProcessingEnabled;
 };
 
 struct CbvSkinning

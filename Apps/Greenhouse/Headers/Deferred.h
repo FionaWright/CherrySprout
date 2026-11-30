@@ -100,6 +100,7 @@ private:
     ShadowMapManager m_shadowMapManager;
 
     std::vector<uint32_t> m_renderOrder;
+    std::vector<std::string> m_compileArgs;
 };
 
 
