@@ -89,10 +89,6 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
 		float3 sampleN = sampleNormal(coord);
         float3 sampleP = sampleWorldPos(coord, uv);
 
-        bool isMiss = all(abs(sampleN+1) < 1e-4);
-		if (isMiss)
-			continue;
-
         float3 tN = valN - sampleN;
         float distN2 = dot(tN, tN);
         float wN = min(1.0f, exp(-distN2 / gCBV.PhiN));

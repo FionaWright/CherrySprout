@@ -164,6 +164,7 @@ void GBufferPrePass::Render(ID3D12GraphicsCommandList* cmdList, Scene* scene, co
         }
 
         perInstance.InstanceIdx = idx;
+        perInstance.TexelSize = XMFLOAT2(1.0f / float(Config::GetSystem().RtvWidth), 1.0f / float(Config::GetSystem().RtvHeight));
         m_rootConstants.Bind_Graphics(cmdList, &perInstance);
 
         cmdList->DrawIndexedInstanced(obj.IndexCount, 1, obj.MegaBufferIndexOffset,

@@ -117,13 +117,6 @@ float3 DecodeNormalOctahedral(float2 oct_unorm)
     return n;
 }
 
-int2 MotionVectorToPixelCoord(int2 pixelCoord, float2 mv, float2 dimensions)
-{
-    float2 currUV = (float2(pixelCoord) + 0.5f) / dimensions;
-    float2 prevUV = currUV - mv;
-    return int2(floor(prevUV * dimensions));
-}
-
 float LinearizeDepthForward(float depth, float nearPlane, float farPlane)
 {
     return (nearPlane * farPlane) / (farPlane - depth * (farPlane - nearPlane));
@@ -175,26 +168,37 @@ T max3(T a, T b, T c)
 
 #define INIT0(Type) (Type)0
 
-float2 ComputeMotionVectors(float4 clipPos, float4 prevClipPos)
+float2 ComputeMotionVectors(float4 clipPos, float4 prevClipPos, float2 texelSize)
 {
-    if (abs(clipPos.w) < 1e-6f || abs(prevClipPos.w) < 1e-6f)
+    //if (clipPos.w < 1e-6f || prevClipPos.w < 1e-6f)
+    if (prevClipPos.w < 1e-6f)
     {
         return float2(MOTION_VECTOR_OFFSCREEN, MOTION_VECTOR_OFFSCREEN);
     }
 
-    float2 ndc = clipPos.xy / clipPos.w;
+    if (prevClipPos.z < 0.0f || prevClipPos.z > prevClipPos.w)
+    {
+        return float2(MOTION_VECTOR_OFFSCREEN, MOTION_VECTOR_OFFSCREEN);
+    }
+
+    //float2 ndc = clipPos.xy / clipPos.w;
+    float2 uvCurr = clipPos.xy * texelSize;
+
     float2 ndcPrev = prevClipPos.xy / prevClipPos.w;
-
-    ndc.y = -ndc.y;
     ndcPrev.y = -ndcPrev.y;
+    float2 uvPrev = RemapStoU(ndcPrev);
 
-    ndc = RemapStoU(ndc);
-    ndcPrev = RemapStoU(ndcPrev);
-
-    if (ndcPrev.x < 0.0f || ndcPrev.x > 1.0f || ndcPrev.y < 0.0f || ndcPrev.y > 1.0f)
+    if (uvPrev.x < 0.0f || uvPrev.x > 1.0f || uvPrev.y < 0.0f || uvPrev.y > 1.0f)
         return float2(MOTION_VECTOR_OFFSCREEN, MOTION_VECTOR_OFFSCREEN);
 
-    return ndc - ndcPrev;
+    return uvCurr - uvPrev;
+}
+
+int2 MotionVectorToPixelCoord(int2 pixelCoord, float2 mv, float2 dimensions)
+{
+    float2 currUV = (float2(pixelCoord) + 0.5f) / dimensions;
+    float2 prevUV = currUV - mv;
+    return int2(prevUV * dimensions);
 }
 
 float3 WorldSpaceToCameraSpace(float3 pos, float4x4 V)

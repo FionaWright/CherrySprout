@@ -14,7 +14,6 @@ struct VsOut
     float2 uv : TEXCOORD0;
     float3 normal : TEXCOORD1;
     uint materialIdx : TEXCOORD2;
-    float4 clipPos : TEXCOORD3;
     float4 prevClipPos : TEXCOORD4;
 };
 
@@ -35,7 +34,6 @@ VsOut VSMain(VsIn input)
     pos = mul(gMatricesVP.V, worldPos);
     output.position = mul(gMatricesVP.P, pos);
 
-    output.clipPos = output.position; 
     output.prevClipPos = mul(gMatricesVP.P, mul(gMatricesVP.PrevV, worldPos));
 
     output.uv = input.uv;

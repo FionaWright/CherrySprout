@@ -11,9 +11,10 @@ struct VsOut
     float2 uv : TEXCOORD0;
     float3 normal : TEXCOORD1;
     uint materialIdx : TEXCOORD2;
-    float4 clipPos : TEXCOORD3;
     float4 prevClipPos : TEXCOORD4;
 };
+
+ConstantBuffer<CbvGBufferPrePass_PerInstance> gInfo : register(b0); // Push Constants
 
 StructuredBuffer<Material> gMegaBufferMaterials : register(t1);
 
@@ -25,7 +26,7 @@ struct GBufferOut
 {
     uint   MaterialIdx1       : SV_Target0;
     float4 Normals2_UV2       : SV_Target1;
-	float4 MV2_Reserved2      : SV_Target2;
+	float2 MV2                : SV_Target2;
 };
 
 #define NORMALS_MAPS_ENABLED 1
@@ -51,12 +52,12 @@ GBufferOut PSMain(VsOut input)
         Ns = normalize(Ns);
     }
 
-    float2 mv = ComputeMotionVectors(input.clipPos, input.prevClipPos);
+    float2 mv = ComputeMotionVectors(input.position, input.prevClipPos, gInfo.TexelSize);
 
     float2 Ns_oct = EncodeNormalOctahedral(Ns);
 
     output.MaterialIdx1 = input.materialIdx + 1;
     output.Normals2_UV2 = float4(Ns_oct, uv);
-    output.MV2_Reserved2 = float4(mv, 0, 0);
+    output.MV2 = mv;
     return output;
 }

@@ -30,7 +30,7 @@ Texture2D<float> gShadowMapDir                                : register(t5, spa
 Texture2D<uint> gGBufferMaterialIdx                           : register(t6, space0);
 Texture2D<float4> gGBufferNormalsUv                           : register(t7, space0);
 Texture2D<float> gGBufferDepth                                : register(t8, space0);
-Texture2D<float4> gGBufferMv                                  : register(t9, space0);
+Texture2D<float2> gGBufferMv                                  : register(t9, space0);
 Texture2D<float> gAO                                          : register(t10, space0);
 TextureCube gIrradiance                                       : register(t11, space0);
 Texture2D<float4> gRestirDiBaked                               : register(t12, space0);
@@ -47,6 +47,7 @@ SamplerState gSamplerPointClamp                               : register(s1, spa
 #include "PathTracing/HitInfo/ApplyMaterialTextures.hlsli"
 #include "PathTracing/HitInfo/ReconstructPrimaryRay.hlsli"
 #include "PathTracing/3_GetPrimaryRay.hlsli"
+#include "PathTracing/ReSTIR/ReservoirBuffer.hlsli"
 #include "Raster/Utils/EvaluatePunctuals.hlsli"
 #include "Raster/Utils/Shadows.hlsli"
 
@@ -54,7 +55,15 @@ float3 directLighting(inout RngInfo rngInfo, uint2 pixelCoord, HitInfo hitInfo, 
 {
     if (RasterFlagGet(gSettings.Flags, RasterFlags::eRayTracedDI))
     {
-        return gRestirDiBaked[pixelCoord].rgb;
+        uint reservoirIdx = GetReservoirBufferIndex_Final(pixelCoord);
+        ReservoirDI reservoir = gReservoirBufferDI[reservoirIdx];
+
+        float3 wi = normalize(reservoir.Y.LightEval.Direction);
+        BxdfEval bxdfEval = BxDF::Evaluate(hitInfo, wo, wi, LobeTag::eAll);
+
+        float3 neeRadiance = gRestirDiBaked[pixelCoord].rgb;
+
+        return neeRadiance * bxdfEval.Radiance;
     }
 
     float3 E_direct = 0.0f;

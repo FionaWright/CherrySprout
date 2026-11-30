@@ -120,6 +120,20 @@ void Deferred::Init(D3D* d3d, Heap* heap, UploadHeap* uploadHeapCBV)
         m_texAO.Init_Tex2D("AO", d3d->GetDevice(), Config::GetSystem().RtvWidth, Config::GetSystem().RtvHeight, 1, DXGI_FORMAT_R8G8B8A8_UNORM, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
     }
 
+    // Accum
+    {
+        m_rootSigAccum.AddSrvRange(0, 3);
+        m_rootSigAccum.AddUavRange(0, 1);
+        m_rootSigAccum.Init(d3d->GetDevice());
+
+        m_setAccum.Init(heap);
+
+        V(m_pipelineAccum.InitCompute(d3d->GetDevice(), "Compute/TemporalAccumulateCS.hlsl", m_rootSigAccum.Get(), m_compileArgs));
+
+        m_texRestirDiAccumPing.Init_Tex2D("ReSTIR DI (Accum Ping)", d3d->GetDevice(), Config::GetSystem().RtvWidth, Config::GetSystem().RtvHeight, 1, DXGI_FORMAT_R16G16B16A16_FLOAT, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
+        m_texRestirDiAccumPong.Init_Tex2D("ReSTIR DI (Accum Pong)", d3d->GetDevice(), Config::GetSystem().RtvWidth, Config::GetSystem().RtvHeight, 1, DXGI_FORMAT_R16G16B16A16_FLOAT, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
+    }
+
     // A-Trous
     {
         m_rootConstantsATrous.Init(0, 0, sizeof(CbvFilterATrous));
@@ -215,25 +229,16 @@ void Deferred::LoadSceneData(D3D* d3d, Scene* scene, Heap* heap, UploadHeap* upl
 
     m_shadowMapManager.LoadSceneData(d3d, heap, scene);
 
-    m_setLighting.SetSRV_Buffer (d3d->GetDevice(), 0, 0, &scene->GPU.MegaBufferMaterials, scene->CPU.MegaBufferMaterialsCount, sizeof(Material));
-    m_setLighting.SetSRV_Buffer (d3d->GetDevice(), 0, 1, &scene->GPU.MegaBufferPunctualLights, scene->CPU.MegaBufferPunctualLightsCount, sizeof(PunctualLight));
-    m_setLighting.SetSRV_Buffer (d3d->GetDevice(), 0, 2, m_shadowMapManager.GetShadowMapPuncInfo(), scene->CPU.MegaBufferPunctualLightsCount, sizeof(ShadowMapPuncInfo));
-    m_setLighting.SetSRV_Tex2D  (d3d->GetDevice(), 0, 3, &m_brdfIntMap, m_brdfIntMap.GetDesc().Format);
-    m_setLighting.SetSRV_Cubemap(d3d->GetDevice(), 0, 4, envMap->GetCubemap(), envMap->GetCubemap()->GetDesc().Format);
-    m_setLighting.SetSRV_Tex2D  (d3d->GetDevice(), 0, 5, m_shadowMapManager.GetShadowMapDir(), SHADOW_MAP_FORMAT_DEPTH_SRV);
-    m_setLighting.SetSRV_Tex2D  (d3d->GetDevice(), 0, 6, gbuffer->GetGBufferMaterialIdx(), GBUFFER_FORMAT_MAT_IDX);
-    m_setLighting.SetSRV_Tex2D  (d3d->GetDevice(), 0, 7, gbuffer->GetGBufferNormalsUv(), GBUFFER_FORMAT_NORMALS_UV);
-    m_setLighting.SetSRV_Tex2D  (d3d->GetDevice(), 0, 8, gbuffer->GetGBufferDepth(), GBUFFER_FORMAT_DEPTH_SRV);
-    m_setLighting.SetSRV_Tex2D  (d3d->GetDevice(), 0, 9, gbuffer->GetGBufferMv(), GBUFFER_FORMAT_MV);
-    m_setLighting.SetSRV_Tex2D  (d3d->GetDevice(), 0, 10, &m_texAO, m_texAO.GetDesc().Format);
-    m_setLighting.SetSRV_Cubemap(d3d->GetDevice(), 0, 11, m_skybox.GetIrradianceMap(), m_skybox.GetIrradianceMap()->GetDesc().Format);
-    m_setLighting.SetSRV_Tex2D  (d3d->GetDevice(), 0, 12, &m_texRestirDiBake, m_texRestirDiBake.GetDesc().Format);
-
     m_setLighting.SetUAV_Tex2D  (d3d->GetDevice(), 0, 0, &m_texPrimal, m_texPrimal.GetDesc().Format);
 
     m_setGTAO.SetSRV_Tex2D(d3d->GetDevice(), 0, 0, gbuffer->GetGBufferDepth(), GBUFFER_FORMAT_DEPTH_SRV);
     m_setGTAO.SetSRV_Tex2D(d3d->GetDevice(), 0, 1, gbuffer->GetGBufferNormalsUv(), GBUFFER_FORMAT_NORMALS_UV);
     m_setGTAO.SetUAV_Tex2D(d3d->GetDevice(), 0, 0, &m_texAO, m_texAO.GetDesc().Format);
+
+    m_setAccum.SetSRV_Tex2D(d3d->GetDevice(), 0, 0, &m_texRestirDiBake, m_texRestirDiBake.GetDesc().Format);
+    m_setAccum.SetSRV_Tex2D  (d3d->GetDevice(), 0, 1, gbuffer->GetGBufferMv(), GBUFFER_FORMAT_MV);
+    m_setAccum.SetSRV_Tex2D  (d3d->GetDevice(), 0, 2, &m_texRestirDiAccumPing, m_texRestirDiAccumPing.GetDesc().Format);
+    m_setAccum.SetUAV_Tex2D  (d3d->GetDevice(), 0, 0, &m_texRestirDiAccumPong, m_texRestirDiAccumPong.GetDesc().Format);
 
     for (uint32_t i = 0; i < MAX_A_TROUS_ITERATIONS; i++)
     {
@@ -241,7 +246,7 @@ void Deferred::LoadSceneData(D3D* d3d, Scene* scene, Heap* heap, UploadHeap* upl
         D12Resource* dst = i % 2 == 0 ? &m_texPong : &m_texPing;
 
         if (i == 0)
-            src = &m_texRestirDiBake;
+            src = &m_texRestirDiAccumPong;
 
         m_setATrous[i].SetSRV_Tex2D(d3d->GetDevice(), 0, 0, src, src->GetDesc().Format);
         m_setATrous[i].SetSRV_Tex2D(d3d->GetDevice(), 0, 1, gbuffer->GetGBufferNormalsUv(), GBUFFER_FORMAT_NORMALS_UV);
@@ -291,6 +296,20 @@ void Deferred::LoadSceneData(D3D* d3d, Scene* scene, Heap* heap, UploadHeap* upl
         m_setPT.SetSRV_Tex2D(d3d->GetDevice(), SPACE_T_DEFAULT, 15, gbuffer->GetGBufferDepth(), GBUFFER_FORMAT_DEPTH_SRV);
         m_setPT.SetSRV_Tex2D(d3d->GetDevice(), SPACE_T_DEFAULT, 16, gbuffer->GetGBufferMv(), gbuffer->GetGBufferMv()->GetDesc().Format);
     }
+
+    m_setLighting.SetSRV_Buffer (d3d->GetDevice(), 0, 0, &scene->GPU.MegaBufferMaterials, scene->CPU.MegaBufferMaterialsCount, sizeof(Material));
+    m_setLighting.SetSRV_Buffer (d3d->GetDevice(), 0, 1, &scene->GPU.MegaBufferPunctualLights, scene->CPU.MegaBufferPunctualLightsCount, sizeof(PunctualLight));
+    m_setLighting.SetSRV_Buffer (d3d->GetDevice(), 0, 2, m_shadowMapManager.GetShadowMapPuncInfo(), scene->CPU.MegaBufferPunctualLightsCount, sizeof(ShadowMapPuncInfo));
+    m_setLighting.SetSRV_Tex2D  (d3d->GetDevice(), 0, 3, &m_brdfIntMap, m_brdfIntMap.GetDesc().Format);
+    m_setLighting.SetSRV_Cubemap(d3d->GetDevice(), 0, 4, envMap->GetCubemap(), envMap->GetCubemap()->GetDesc().Format);
+    m_setLighting.SetSRV_Tex2D  (d3d->GetDevice(), 0, 5, m_shadowMapManager.GetShadowMapDir(), SHADOW_MAP_FORMAT_DEPTH_SRV);
+    m_setLighting.SetSRV_Tex2D  (d3d->GetDevice(), 0, 6, gbuffer->GetGBufferMaterialIdx(), GBUFFER_FORMAT_MAT_IDX);
+    m_setLighting.SetSRV_Tex2D  (d3d->GetDevice(), 0, 7, gbuffer->GetGBufferNormalsUv(), GBUFFER_FORMAT_NORMALS_UV);
+    m_setLighting.SetSRV_Tex2D  (d3d->GetDevice(), 0, 8, gbuffer->GetGBufferDepth(), GBUFFER_FORMAT_DEPTH_SRV);
+    m_setLighting.SetSRV_Tex2D  (d3d->GetDevice(), 0, 9, gbuffer->GetGBufferMv(), GBUFFER_FORMAT_MV);
+    m_setLighting.SetSRV_Tex2D  (d3d->GetDevice(), 0, 10, &m_texAO, m_texAO.GetDesc().Format);
+    m_setLighting.SetSRV_Cubemap(d3d->GetDevice(), 0, 11, m_skybox.GetIrradianceMap(), m_skybox.GetIrradianceMap()->GetDesc().Format);
+    m_setLighting.SetSRV_Tex2D  (d3d->GetDevice(), 0, 12, &m_texRestirDiAccumPong, m_texRestirDiAccumPong.GetDesc().Format);
 }
 
 void Deferred::Update(D3D* d3d, Heap* heap, TimeArgs timeArgs)
@@ -425,8 +444,8 @@ void Deferred::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const GreenH
     {
         RestirConfig config{};
         config.EnabledDI = true;
-        config.EnabledSpatial = true;
-        config.EnabledTemporal = true;
+        config.EnabledSpatial = renderInfo.RasterConfig->RestirTemporalEnabled;
+        config.EnabledTemporal = renderInfo.RasterConfig->RestirSpatialEnabled;
 
         if (m_restirDirty)
         {
@@ -519,6 +538,27 @@ void Deferred::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const GreenH
         m_restirManager.Bake(d3d, cmdList, config);
     }
 
+    // Accumulation Pass
+    if (renderInfo.RasterConfig->FlagEnabledRayTracedDI)
+    {
+        cmdList->SetComputeRootSignature(m_rootSigAccum.Get());
+        cmdList->SetPipelineState(m_pipelineAccum.GetPSO());
+
+        m_texRestirDiAccumPong.Transition(cmdList, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+
+        m_setAccum.TransitionAllSRVToShaderResource(cmdList);
+        m_setAccum.SetDescriptorTables_Compute(cmdList);
+
+        DispatchOverRegion(cmdList, 16, Config::GetSystem().RtvWidth, Config::GetSystem().RtvHeight);
+
+        // Copy accum (TODO: Do properly)
+        {
+            m_texRestirDiAccumPing.Transition(cmdList, D3D12_RESOURCE_STATE_COPY_DEST);
+            m_texRestirDiAccumPong.Transition(cmdList, D3D12_RESOURCE_STATE_COPY_SOURCE);
+            m_texRestirDiAccumPing.CopyTextureInto(cmdList, m_texRestirDiAccumPong.GetResource());
+        }
+    }
+
     // Denoising Pass
     if (renderInfo.RasterConfig->FlagEnabledRayTracedDI &&
         renderInfo.RasterConfig->ATrousNumIterations > 0 &&
@@ -554,9 +594,9 @@ void Deferred::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const GreenH
 
         if (dst)
         {
-            m_texRestirDiBake.Transition(cmdList, D3D12_RESOURCE_STATE_COPY_DEST);
+            m_texRestirDiAccumPong.Transition(cmdList, D3D12_RESOURCE_STATE_COPY_DEST);
             dst->Transition(cmdList, D3D12_RESOURCE_STATE_COPY_SOURCE);
-            m_texRestirDiBake.CopyTextureInto(cmdList, dst->GetResource());
+            m_texRestirDiAccumPong.CopyTextureInto(cmdList, dst->GetResource());
         }
     }
 

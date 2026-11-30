@@ -73,6 +73,10 @@ private:
     RootConstants m_rootConstantsATrous;
     DescriptorSet m_setATrous[MAX_A_TROUS_ITERATIONS];
 
+    Pipeline m_pipelineAccum;
+    RootSig m_rootSigAccum;
+    DescriptorSet m_setAccum;
+
     Pipeline m_pipelinePostProcess;
     RootSig m_rootSigPostProcess;
     DescriptorSet m_setPostProcess;
@@ -82,6 +86,8 @@ private:
     D12Resource m_texPong;
     D12Resource m_texAO;
     D12Resource m_texRestirDiBake;
+    D12Resource m_texRestirDiAccumPing;
+    D12Resource m_texRestirDiAccumPong;
     D12Resource m_texBloom[MAX_BLOOM_DEPTH];
     D12Resource m_texOutputRgba8Unorm;
     D12Resource m_texDummy;

@@ -55,7 +55,7 @@ StructuredBuffer<ProbabilityDistributionSample>     gLightCDF               : re
 Texture2D<uint>                                     gGBufferMaterialIdx     : register(t13, SPACE_T_DEFAULT);
 Texture2D<float4>                                   gGBufferNormalsUv       : register(t14, SPACE_T_DEFAULT);
 Texture2D<float>                                    gGBufferDepth           : register(t15, SPACE_T_DEFAULT);
-Texture2D<float4>                                   gGBufferMv              : register(t16, SPACE_T_DEFAULT);
+Texture2D<float2>                                   gGBufferMv              : register(t16, SPACE_T_DEFAULT);
 
 // =================== T Registers (Scene Textures) ==============================================================
 
