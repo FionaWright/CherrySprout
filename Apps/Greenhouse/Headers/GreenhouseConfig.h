@@ -198,6 +198,12 @@ struct RasterConfig
     bool RestirTemporalEnabled = false;
     bool RestirSpatialEnabled = false;
 
+    bool IsATrousEnabled = true;
+    uint32_t ATrousNumIterations = 5;
+    float ATrousPhiC = 50.0f;
+    float ATrousPhiN = 0.1f;
+    float ATrousPhiP = 0.1f;
+
     float SmWidth = 15.0f;
     float SmHeight = 15.0f;
     float SmNear = 0.01f;

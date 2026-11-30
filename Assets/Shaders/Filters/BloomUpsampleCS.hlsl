@@ -11,7 +11,7 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
     uint2 dim;
     gDest.GetDimensions(dim.x, dim.y);
 
-    if (any(pixelCoord > dim))
+    if (any(pixelCoord >= dim))
         return;
 
     float2 texelSize = 1.0f / (float2) dim;

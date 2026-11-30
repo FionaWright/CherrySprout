@@ -68,6 +68,11 @@ private:
     RootSig m_rootSigGTAO;
     DescriptorSet m_setGTAO;
 
+    Pipeline m_pipelineATrous;
+    RootSig m_rootSigATrous;
+    RootConstants m_rootConstantsATrous;
+    DescriptorSet m_setATrous[MAX_A_TROUS_ITERATIONS];
+
     Pipeline m_pipelinePostProcess;
     RootSig m_rootSigPostProcess;
     DescriptorSet m_setPostProcess;

@@ -32,9 +32,9 @@ float3 SampleDirectLighting(
     {
         CandidateDI lightSE;
 #if FEAT_ADV_D(AreaRestir)
-        bool validReservoir = TrySampleReservoirDI<ReservoirDI_Area>(hitInfo, pixelCoord, wo, lightSE, lightDistance, radiance);
+        bool validReservoir = TrySampleReservoirDI<ReservoirDI_Area>(hitInfo, pixelCoord, wo, true, lightSE, lightDistance, radiance);
 #else
-        bool validReservoir = TrySampleReservoirDI<ReservoirDI>(hitInfo, pixelCoord, wo, lightSE, lightDistance, radiance);
+        bool validReservoir = TrySampleReservoirDI<ReservoirDI>(hitInfo, pixelCoord, wo, true, lightSE, lightDistance, radiance);
 #endif
 
         DBG_OUTPUT1(validReservoir, RESTIRDI_ValidReservoir);

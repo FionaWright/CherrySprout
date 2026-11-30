@@ -320,15 +320,13 @@ struct CbvFilterBoxAndGauss
 
 struct CbvFilterATrous
 {
-    hlsl::float4x4 InvVP;
+    hlsl::float4x4 InvV;
+    hlsl::float4x4 InvP;
 
     hlsl::uint StepWidth;
-    hlsl::float2 TexelSize;
-    float phiC;
-
-    float phiN;
-    float phiP;
-    hlsl::float2 p;
+    float PhiC;
+    float PhiN;
+    float PhiP;
 };
 
 struct CbvFilterBloom

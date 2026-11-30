@@ -34,6 +34,8 @@
 
 #define MAX_DIRECT_SAMPLES (4)
 
+#define MAX_A_TROUS_ITERATIONS 10
+
 // ============ PHYSICS ========
 
 #define IOR_N_AIR                                   1.0f

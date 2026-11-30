@@ -48,7 +48,7 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
     CandidateDI Y;
     float lightDistance;
     float3 E_direct;
-    if (!TrySampleReservoirDI<ReservoirDI>(hitInfo, pixelCoord, wo, Y, lightDistance, E_direct))
+    if (!TrySampleReservoirDI<ReservoirDI>(hitInfo, pixelCoord, wo, false, Y, lightDistance, E_direct))
     {
         gBake[pixelCoord] = 0.0f;
         return;

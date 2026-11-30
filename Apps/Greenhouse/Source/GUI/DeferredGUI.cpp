@@ -37,6 +37,17 @@ void Deferred::GUI(GreenhouseConfig* config, bool& frameDirty)
     }
     ImGui::Unindent(IM_GUI_INDENTATION);
 
+    ImGui::SeparatorText("Denoising");
+    ImGui::Indent(IM_GUI_INDENTATION);
+    {
+        ImGui::Checkbox("Enabled##ATrous", &config->RasterConfig.IsATrousEnabled);
+        GuiUtils::FwInputUInt("Num Iterations##ATrous", &config->RasterConfig.ATrousNumIterations);
+        GuiUtils::FwInputFloat("Phi Color##ATrous", &config->RasterConfig.ATrousPhiC);
+        GuiUtils::FwInputFloat("Phi Normals##ATrous", &config->RasterConfig.ATrousPhiN);
+        GuiUtils::FwInputFloat("Phi Position##ATrous", &config->RasterConfig.ATrousPhiP);
+    }
+    ImGui::Unindent(IM_GUI_INDENTATION);
+
     ImGui::SeparatorText("Flags");
     ImGui::Indent(IM_GUI_INDENTATION);
     {

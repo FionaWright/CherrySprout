@@ -89,6 +89,8 @@ bool TrySampleReservoirDI(
     HitInfo hitInfo,
     uint2 pixelCoord,
     float3 wo,
+    bool includeBxdf,
+
     out CandidateDI Y,
     out float lightDistance,
     out float3 E_direct)
@@ -135,7 +137,11 @@ bool TrySampleReservoirDI(
         return false;
 
     BxdfEval bxdfEval = BxDF::Evaluate(hitInfo, wo, wi, LobeTag::eAll);
-    float3 radiance = bxdfEval.Radiance * lightEval.Radiance;
+
+    float3 radiance = lightEval.Radiance;
+
+    if (includeBxdf)
+        radiance *= bxdfEval.Radiance;
 
     DBG_OUTPUT3(bxdfEval.Radiance, RESTIRDI_Bxdf);
     DBG_OUTPUT1(bxdfEval.PDF,      RESTIRDI_PDF);
@@ -168,6 +174,8 @@ template <typename TReservoir> bool TrySampleReservoirDI(
     HitInfo hitInfo,
     uint2 pixelCoord,
     float3 wo,
+    bool includeBxdf,
+
     out CandidateDI Y,
     out float lightDistance,
     out float3 radiance) { Y = (CandidateDI)0; lightDistance = NAN; radiance = NAN; return NAN; }
