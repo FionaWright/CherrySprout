@@ -21,7 +21,7 @@ void TryPreserveReservoirTemporal(RWStructuredBuffer<TReservoir> buffer, TReserv
     if (gRestirSettings.SpatialEnabled) // Wait until after spatial pass
         return;
 
-    uint idx = GetReservoirBufferIndex_Previous(pixelCoord);
+    uint idx = GetReservoirBufferIndex_Previous(gSettings.FrameDimensions, pixelCoord);
     buffer[idx] = reservoir;
 }
 
@@ -31,7 +31,7 @@ void TryPreserveReservoirSpatial(RWStructuredBuffer<TReservoir> buffer, TReservo
     if (!gRestirSettings.TemporalEnabled)
         return;
 
-    uint idx = GetReservoirBufferIndex_Previous(pixelCoord);
+    uint idx = GetReservoirBufferIndex_Previous(gSettings.FrameDimensions, pixelCoord);
     buffer[idx] = reservoir;
 }
 

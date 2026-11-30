@@ -26,13 +26,13 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
     bool isMiss;
 
 #if FEAT_ADV_D(AreaRestir)
-    uint reservoirIdx = GetReservoirBufferIndex_Final(pixelCoord);
+    uint reservoirIdx = GetReservoirBufferIndex_Final(gSettings.FrameDimensions, pixelCoord, gRestirSettings.TemporalEnabled, gRestirSettings.SpatialEnabled);
     TReservoir reservoir = gReservoirBufferDI[reservoirIdx];
     hitInfo = reservoir.PreCandidate.HitInfo;
     wo = -reservoir.PreCandidate.CenterRayDirection;
     isMiss = reservoir.PreCandidate.IsMiss;
 #else
-    uint contextIdx = GetContextBufferIndex(pixelCoord);
+    uint contextIdx = GetContextBufferIndex(gSettings.FrameDimensions, pixelCoord);
     ContextSSPoint context = gContextsPrimaryRay[contextIdx];
     hitInfo = context.HitInfo;
     wo = -context.CenterRayDirection;
@@ -48,7 +48,7 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
     CandidateDI Y;
     float lightDistance;
     float3 E_direct;
-    if (!TrySampleReservoirDI<ReservoirDI>(hitInfo, pixelCoord, wo, false, Y, lightDistance, E_direct))
+    if (!TrySampleReservoirDI<ReservoirDI>(hitInfo, pixelCoord, wo, true, Y, lightDistance, E_direct))
     {
         gBake[pixelCoord] = 0.0f;
         return;

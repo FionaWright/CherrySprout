@@ -41,11 +41,4 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
     float alpha = 0.05f;
 
     gAccum[pixelCoord].rgb = lerp(accum, src, alpha);
-    //gAccum[pixelCoord].rgb = accum;
-    //gAccum[pixelCoord].rgb = float3((pixelCoord - prevCoord) / float2(dim), 0);
-    //gAccum[pixelCoord].rgb = float3((pixelCoord - prevCoord) == 0, 0);
-    //gAccum[pixelCoord].rgb = float3(abs(mv) * 10, 0);
-    //gAccum[pixelCoord].rgb = float3(mv == 0, 0);
-    //gAccum[pixelCoord].rgb = float3((prevCoord) / float2(dim), 0);
-    //gAccum[pixelCoord].rgb = float3((pixelCoord) / float2(dim), 0);
 }

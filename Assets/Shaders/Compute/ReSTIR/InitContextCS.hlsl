@@ -2,6 +2,7 @@
 #include "Utils/CBVs.h"
 #include "PathTracing/Structs.h"
 
+#include "PathTracing/Buffers.hlsli"
 #include "PathTracing/ReSTIR/ReservoirBuffer.hlsli"
 
 #include "Compute/ReSTIR/Contexts/SSPoint.hlsli"
@@ -17,6 +18,6 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
     ContextSSPoint context;
     InitContext(pixelCoord, context);
 
-    uint contextIdx = GetContextBufferIndex(pixelCoord);
+    uint contextIdx = GetContextBufferIndex(gSettings.FrameDimensions, pixelCoord);
     gContextsPrimaryRay[contextIdx] = context;
 }

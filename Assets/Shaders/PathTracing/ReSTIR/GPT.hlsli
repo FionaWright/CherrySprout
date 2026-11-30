@@ -137,7 +137,7 @@ bool TrySampleReservoirPT(
     out CandidateGPT Y,
     out float3 Lo)
 {
-    uint reservoirIdx = GetReservoirBufferIndex_Final(pixelCoord);
+    uint reservoirIdx = GetReservoirBufferIndex_Final(gSettings.FrameDimensions, pixelCoord, gRestirSettings.TemporalEnabled, gRestirSettings.SpatialEnabled);
     ReservoirPT reservoir = gReservoirBufferPT[reservoirIdx];
     Y = reservoir.Y;
 
@@ -185,7 +185,7 @@ bool TrySampleReservoirPT(
 
 float3 SampleRestirPT(uint2 pixelCoord)
 {
-    uint contextIdx = GetContextBufferIndex(pixelCoord);
+    uint contextIdx = GetContextBufferIndex(gSettings.FrameDimensions, pixelCoord);
     ContextSSPoint context = gContextsPrimaryRay[contextIdx];
     if (context.IsMiss)
     {

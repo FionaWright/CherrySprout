@@ -61,7 +61,7 @@ void InitContext(uint2 pixelCoord, out ContextSSPoint context)
 template <typename TReservoir>
 void GenerateCandidates(RWStructuredBuffer< TReservoir > buffer, uint2 pixelCoord, uint seedDecorrelator)
 {
-    uint contextIdx = GetContextBufferIndex(pixelCoord);
+    uint contextIdx = GetContextBufferIndex(gSettings.FrameDimensions, pixelCoord);
     ContextSSPoint context = gContextsPrimaryRay[contextIdx];
     if (context.IsMiss)
         return;
@@ -74,18 +74,18 @@ void GenerateCandidates(RWStructuredBuffer< TReservoir > buffer, uint2 pixelCoor
     TReservoir reservoir = INIT0(TReservoir);
     WRS(rngInfo, reservoir, pixelCoord, gRestirSettings.GenCandidatesCount, context);
 
-    uint reservoirIdxOut = GetReservoirBufferIndex_InitialCandidatesOutput(pixelCoord);
+    uint reservoirIdxOut = GetReservoirBufferIndex_InitialCandidatesOutput(gSettings.FrameDimensions, pixelCoord);
     buffer[reservoirIdxOut] = reservoir;
 }
 
 template <typename TReservoir>
 void TemporalReuse(RWStructuredBuffer< TReservoir > buffer, uint2 pixelCoord, uint seedDecorrelator)
 {
-    uint contextIdx = GetContextBufferIndex(pixelCoord);
+    uint contextIdx = GetContextBufferIndex(gSettings.FrameDimensions, pixelCoord);
     ContextSSPoint context = gContextsPrimaryRay[contextIdx];
 
-    uint reservoirIdxIn = GetReservoirBufferIndex_TemporalInput(pixelCoord);
-    uint reservoirIdxOut = GetReservoirBufferIndex_TemporalOutput(pixelCoord);
+    uint reservoirIdxIn = GetReservoirBufferIndex_TemporalInput(gSettings.FrameDimensions, pixelCoord);
+    uint reservoirIdxOut = GetReservoirBufferIndex_TemporalOutput(gSettings.FrameDimensions, pixelCoord);
 
     TReservoir reservoir = buffer[reservoirIdxIn];
 
@@ -113,7 +113,7 @@ void TemporalReuse(RWStructuredBuffer< TReservoir > buffer, uint2 pixelCoord, ui
         return;
 	}
 
-    uint contextIdxOther = GetContextBufferIndex_Prev(prevPixelCoord);
+    uint contextIdxOther = GetContextBufferIndex_Prev(gSettings.FrameDimensions, prevPixelCoord);
     ContextSSPoint contextOther = gContextsPrimaryRay[contextIdxOther];
 
     float3 normalMain = context.HitInfo.Ns_ff;
@@ -148,11 +148,11 @@ void TemporalReuse(RWStructuredBuffer< TReservoir > buffer, uint2 pixelCoord, ui
 template <typename TReservoir>
 void SpatialReuse(RWStructuredBuffer< TReservoir > buffer, uint2 pixelCoord, uint seedDecorrelator)
 {
-    uint reservoirIdxIn = GetReservoirBufferIndex_SpatialInput(pixelCoord);
-    uint reservoirIdxOut = GetReservoirBufferIndex_SpatialOutput(pixelCoord);
+    uint reservoirIdxIn = GetReservoirBufferIndex_SpatialInput(gSettings.FrameDimensions, pixelCoord, gRestirSettings.TemporalEnabled);
+    uint reservoirIdxOut = GetReservoirBufferIndex_SpatialOutput(gSettings.FrameDimensions, pixelCoord, gRestirSettings.TemporalEnabled);
     TReservoir reservoir = buffer[reservoirIdxIn];
 
-    uint contextIdx = GetContextBufferIndex(pixelCoord);
+    uint contextIdx = GetContextBufferIndex(gSettings.FrameDimensions, pixelCoord);
     ContextSSPoint context = gContextsPrimaryRay[contextIdx];
     if (context.IsMiss)
     {
@@ -182,7 +182,7 @@ void SpatialReuse(RWStructuredBuffer< TReservoir > buffer, uint2 pixelCoord, uin
 
         ContextSSPoint contextOther;
         {
-            uint contextIdxOther = GetContextBufferIndex(coord);
+            uint contextIdxOther = GetContextBufferIndex(gSettings.FrameDimensions, coord);
             contextOther = gContextsPrimaryRay[contextIdxOther];
             if (contextOther.IsMiss)
                 continue;
@@ -196,7 +196,7 @@ void SpatialReuse(RWStructuredBuffer< TReservoir > buffer, uint2 pixelCoord, uin
         if (!PassDepthThreshold(depthMain, depthOther, gRestirSettings.SpatialDepthDivThreshold))
             continue;
 
-        uint idx = GetReservoirBufferIndex_SpatialInput(coord);
+        uint idx = GetReservoirBufferIndex_SpatialInput(gSettings.FrameDimensions, coord, gRestirSettings.TemporalEnabled);
         TReservoir reservoirNeighbour = buffer[idx];
 
         if (reservoirNeighbour.W_Y <= 0.0f || reservoirNeighbour.Confidence <= 0.0f)

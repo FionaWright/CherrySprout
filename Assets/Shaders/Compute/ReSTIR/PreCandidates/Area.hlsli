@@ -104,7 +104,7 @@ bool TryFindTemporalReservoir(
         if (!validPrevPixel)
             return false;
 
-        uint reservoirIdxPrevIn = GetReservoirBufferIndex_Previous(selectedPixelCoord);
+        uint reservoirIdxPrevIn = GetReservoirBufferIndex_Previous(gSettings.FrameDimensions, selectedPixelCoord);
         selectedReservoir = buffer[reservoirIdxPrevIn];
         return true;
     }
@@ -144,7 +144,7 @@ bool TryFindTemporalReservoir(
     for (uint i = 0; i < 4; i++)
     {
         uint2 coord = uint2(pixel2x2Base) + OFFSETS[i];
-        uint reservoirIdx = GetReservoirBufferIndex_Previous(coord);
+        uint reservoirIdx = GetReservoirBufferIndex_Previous(gSettings.FrameDimensions, coord);
         reservoirs[i] = buffer[reservoirIdx];
 
         sourcePixelCoords[i] = coord;

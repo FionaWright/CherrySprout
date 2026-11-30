@@ -199,7 +199,7 @@ bool TrySampleReservoirPT(
     out CandidatePT Y,
     out float3 Lo)
 {
-    uint reservoirIdx = GetReservoirBufferIndex_Final(pixelCoord);
+    uint reservoirIdx = GetReservoirBufferIndex_Final(gSettings.FrameDimensions, pixelCoord, gRestirSettings.TemporalEnabled, gRestirSettings.SpatialEnabled);
     TReservoir reservoir = gReservoirBufferPT[reservoirIdx];
     Y = reservoir.Y;
 
@@ -248,7 +248,7 @@ bool TrySampleReservoirPT(
 float3 SampleRestirPT(uint2 pixelCoord)
 {
 #if FEAT_ADV_D(AreaRestir)
-    uint reservoirIdx = GetReservoirBufferIndex_Final(pixelCoord);
+    uint reservoirIdx = GetReservoirBufferIndex_Final(gSettings.FrameDimensions, pixelCoord, gRestirSettings.TemporalEnabled, gRestirSettings.SpatialEnabled);
     ReservoirPT_Area reservoir = gReservoirBufferPT[reservoirIdx];
     if (reservoir.PreCandidate.IsMiss)
     {
@@ -261,7 +261,7 @@ float3 SampleRestirPT(uint2 pixelCoord)
     float3 Lo;
     bool found = TrySampleReservoirPT<ReservoirPT_Area>(pixelCoord, Y, Lo);
 #else
-    uint contextIdx = GetContextBufferIndex(pixelCoord);
+    uint contextIdx = GetContextBufferIndex(gSettings.FrameDimensions, pixelCoord);
     ContextSSPoint context = gContextsPrimaryRay[contextIdx];
     if (context.IsMiss)
     {

@@ -97,7 +97,7 @@ bool TrySampleReservoirDI(
 {
     E_direct = 0.0f;
 
-    uint reservoirIdx = GetReservoirBufferIndex_Final(pixelCoord);
+    uint reservoirIdx = GetReservoirBufferIndex_Final(gSettings.FrameDimensions, pixelCoord, gRestirSettings.TemporalEnabled, gRestirSettings.SpatialEnabled);
     TReservoir reservoir = gReservoirBufferDI[reservoirIdx];
 
     Y = reservoir.Y;

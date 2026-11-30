@@ -27,7 +27,7 @@ void GenerateCandidates(RWStructuredBuffer< TReservoir > buffer, uint2 pixelCoor
     TReservoir reservoir = INIT0(TReservoir);
     WRS(rngInfo, reservoir, pixelCoord, gRestirSettings.GenCandidatesCount, context);
 
-    uint reservoirIdxOut = GetReservoirBufferIndex_InitialCandidatesOutput(pixelCoord);
+    uint reservoirIdxOut = GetReservoirBufferIndex_InitialCandidatesOutput(gSettings.FrameDimensions, pixelCoord);
     buffer[reservoirIdxOut] = reservoir;
 }
 
@@ -36,8 +36,8 @@ void TemporalReuse(RWStructuredBuffer< TReservoir > buffer, uint2 pixelCoord, ui
 {
     ContextSSArea context;
 
-    uint reservoirIdxIn = GetReservoirBufferIndex_TemporalInput(pixelCoord);
-    uint reservoirIdxOut = GetReservoirBufferIndex_TemporalOutput(pixelCoord);
+    uint reservoirIdxIn = GetReservoirBufferIndex_TemporalInput(gSettings.FrameDimensions, pixelCoord);
+    uint reservoirIdxOut = GetReservoirBufferIndex_TemporalOutput(gSettings.FrameDimensions, pixelCoord);
 
     TReservoir reservoir = buffer[reservoirIdxIn];
 
@@ -97,8 +97,8 @@ void TemporalReuse(RWStructuredBuffer< TReservoir > buffer, uint2 pixelCoord, ui
 template <typename TReservoir>
 void SpatialReuse(RWStructuredBuffer< TReservoir > buffer, uint2 pixelCoord, uint seedDecorrelator)
 {
-    uint reservoirIdxIn = GetReservoirBufferIndex_SpatialInput(pixelCoord);
-    uint reservoirIdxOut = GetReservoirBufferIndex_SpatialOutput(pixelCoord);
+    uint reservoirIdxIn = GetReservoirBufferIndex_SpatialInput(gSettings.FrameDimensions, pixelCoord, gRestirSettings.TemporalEnabled);
+    uint reservoirIdxOut = GetReservoirBufferIndex_SpatialOutput(gSettings.FrameDimensions, pixelCoord, gRestirSettings.TemporalEnabled);
     TReservoir reservoir = buffer[reservoirIdxIn];
 
     PreCandidateArea preCandidateContext = reservoir.PreCandidate;
@@ -125,7 +125,7 @@ void SpatialReuse(RWStructuredBuffer< TReservoir > buffer, uint2 pixelCoord, uin
                 continue;
         }
 
-        uint idx = GetReservoirBufferIndex_SpatialInput(coord);
+        uint idx = GetReservoirBufferIndex_SpatialInput(gSettings.FrameDimensions, coord, gRestirSettings.TemporalEnabled);
         TReservoir reservoirNeighbour = buffer[idx];
 
         if (reservoirNeighbour.W_Y <= 0.0f || reservoirNeighbour.Confidence <= 0.0f)

@@ -26,7 +26,7 @@ bool TryFindTemporalReservoir(
     if (!validPrevPixel)
         return false;
 
-    uint reservoirIdxPrevIn = GetReservoirBufferIndex_Previous(selectedPixelCoord);
+    uint reservoirIdxPrevIn = GetReservoirBufferIndex_Previous(gSettings.FrameDimensions, selectedPixelCoord);
     selectedReservoir = buffer[reservoirIdxPrevIn];
     return true;
 }

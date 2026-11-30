@@ -33,7 +33,7 @@ Texture2D<float> gGBufferDepth                                : register(t8, spa
 Texture2D<float2> gGBufferMv                                  : register(t9, space0);
 Texture2D<float> gAO                                          : register(t10, space0);
 TextureCube gIrradiance                                       : register(t11, space0);
-Texture2D<float4> gRestirDiBaked                               : register(t12, space0);
+Texture2D<float4> gRestirDiBaked                              : register(t12, space0);
 
 Texture2D<float4> gSceneTextures[]                            : register(t0, space1);
 TextureCube<float> gShadowMapsPoint[]                         : register(t0, space2);
@@ -47,23 +47,14 @@ SamplerState gSamplerPointClamp                               : register(s1, spa
 #include "PathTracing/HitInfo/ApplyMaterialTextures.hlsli"
 #include "PathTracing/HitInfo/ReconstructPrimaryRay.hlsli"
 #include "PathTracing/3_GetPrimaryRay.hlsli"
-#include "PathTracing/ReSTIR/ReservoirBuffer.hlsli"
 #include "Raster/Utils/EvaluatePunctuals.hlsli"
 #include "Raster/Utils/Shadows.hlsli"
 
-float3 directLighting(inout RngInfo rngInfo, uint2 pixelCoord, HitInfo hitInfo, float3 wo)
+float3 directLighting(inout RngInfo rngInfo, uint2 dim, uint2 pixelCoord, HitInfo hitInfo, float3 wo)
 {
     if (RasterFlagGet(gSettings.Flags, RasterFlags::eRayTracedDI))
     {
-        uint reservoirIdx = GetReservoirBufferIndex_Final(pixelCoord);
-        ReservoirDI reservoir = gReservoirBufferDI[reservoirIdx];
-
-        float3 wi = normalize(reservoir.Y.LightEval.Direction);
-        BxdfEval bxdfEval = BxDF::Evaluate(hitInfo, wo, wi, LobeTag::eAll);
-
-        float3 neeRadiance = gRestirDiBaked[pixelCoord].rgb;
-
-        return neeRadiance * bxdfEval.Radiance;
+        return gRestirDiBaked[pixelCoord].rgb;
     }
 
     float3 E_direct = 0.0f;
@@ -192,7 +183,7 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
 
     RngInfo rngInfo = InitializeRngInfo(pixelCoord, 0, gSettings.FrameIdx, 12005);
 
-    float3 E_direct = directLighting(rngInfo, pixelCoord, hitInfo, wo);
+    float3 E_direct = directLighting(rngInfo, dim, pixelCoord, hitInfo, wo);
     float3 E_indirect = indirectLighting(rngInfo, pixelCoord, hitInfo, wo);
 
     float3 E = E_direct + E_indirect;
