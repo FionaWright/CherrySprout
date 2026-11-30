@@ -41,7 +41,7 @@ void GBufferPrePass::Init(const D3D* d3d, Heap* heap, UploadHeap* uploadHeapCBV)
     m_heapIdxDepth = CreateDSV(d3d->GetDevice(), &m_heapDSV, &m_gbufferTexDepth, GBUFFER_FORMAT_DEPTH);
 
     D3D12_STATIC_SAMPLER_DESC sampler = {};
-    InitializeSamplerLinearClamp(&sampler);
+    InitializeSamplerLinearWrap(&sampler);
 
     m_rootConstants.Init(0, 0, sizeof(CbvGBufferPrePass_PerInstance));
     m_rootSig.AddRootConstants(&m_rootConstants);

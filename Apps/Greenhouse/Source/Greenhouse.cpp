@@ -73,6 +73,7 @@ void Greenhouse::Init(D3D* d3d)
     m_renderInfo.RasterConfig = &m_config.RasterConfig;
     m_renderInfo.EnvironmentMap = &m_envMap;
     m_renderInfo.LightImportanceSampler = &m_lightImportanceSampler;
+    m_renderInfo.GBufferPrePass = &m_gbufferPrePass;
 
     if (!d3d->GetRayTracingSupported())
     {

@@ -32,6 +32,7 @@ struct GreenHouseRenderInfo
 
     EnvironmentMap* EnvironmentMap;
     LightImportanceSampler* LightImportanceSampler;
+    GBufferPrePass* GBufferPrePass;
     
     std::vector<ObjectTransform> ObjectTransforms;
 

@@ -91,6 +91,8 @@ private:
     D12Resource m_texBloom[MAX_BLOOM_DEPTH];
     D12Resource m_texOutputRgba8Unorm;
     D12Resource m_texDummy;
+    D12Resource m_texGBufferMatIdxPrev;
+    D12Resource m_texGBufferDepthPrev;
 
     RtasBuilder m_rtasBuilder;
     RestirManager m_restirManager;

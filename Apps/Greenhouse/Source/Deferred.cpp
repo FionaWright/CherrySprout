@@ -122,7 +122,7 @@ void Deferred::Init(D3D* d3d, Heap* heap, UploadHeap* uploadHeapCBV)
 
     // Accum
     {
-        m_rootSigAccum.AddSrvRange(0, 3);
+        m_rootSigAccum.AddSrvRange(0, 7);
         m_rootSigAccum.AddUavRange(0, 1);
         m_rootSigAccum.Init(d3d->GetDevice());
 
@@ -132,6 +132,8 @@ void Deferred::Init(D3D* d3d, Heap* heap, UploadHeap* uploadHeapCBV)
 
         m_texRestirDiAccumPing.Init_Tex2D("ReSTIR DI (Accum Ping)", d3d->GetDevice(), Config::GetSystem().RtvWidth, Config::GetSystem().RtvHeight, 1, DXGI_FORMAT_R16G16B16A16_FLOAT, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
         m_texRestirDiAccumPong.Init_Tex2D("ReSTIR DI (Accum Pong)", d3d->GetDevice(), Config::GetSystem().RtvWidth, Config::GetSystem().RtvHeight, 1, DXGI_FORMAT_R16G16B16A16_FLOAT, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
+        m_texGBufferMatIdxPrev.Init_Tex2D("GBuffer Material Idx (Prev)", d3d->GetDevice(), Config::GetSystem().RtvWidth, Config::GetSystem().RtvHeight, 1, GBUFFER_FORMAT_MAT_IDX);
+        m_texGBufferDepthPrev.Init_Tex2D("GBuffer Depth (Prev)", d3d->GetDevice(), Config::GetSystem().RtvWidth, Config::GetSystem().RtvHeight, 1, GBUFFER_FORMAT_DEPTH_SRV);
     }
 
     // A-Trous
@@ -237,7 +239,12 @@ void Deferred::LoadSceneData(D3D* d3d, Scene* scene, Heap* heap, UploadHeap* upl
 
     m_setAccum.SetSRV_Tex2D(d3d->GetDevice(), 0, 0, &m_texRestirDiBake, m_texRestirDiBake.GetDesc().Format);
     m_setAccum.SetSRV_Tex2D  (d3d->GetDevice(), 0, 1, gbuffer->GetGBufferMv(), GBUFFER_FORMAT_MV);
-    m_setAccum.SetSRV_Tex2D  (d3d->GetDevice(), 0, 2, &m_texRestirDiAccumPing, m_texRestirDiAccumPing.GetDesc().Format);
+    m_setAccum.SetSRV_Tex2D  (d3d->GetDevice(), 0, 2, gbuffer->GetGBufferMaterialIdx(), GBUFFER_FORMAT_MAT_IDX);
+    m_setAccum.SetSRV_Tex2D  (d3d->GetDevice(), 0, 3, &m_texGBufferMatIdxPrev, m_texGBufferMatIdxPrev.GetDesc().Format);
+    m_setAccum.SetSRV_Tex2D  (d3d->GetDevice(), 0, 4, gbuffer->GetGBufferDepth(), GBUFFER_FORMAT_DEPTH_SRV);
+    m_setAccum.SetSRV_Tex2D  (d3d->GetDevice(), 0, 5, &m_texGBufferDepthPrev, m_texGBufferDepthPrev.GetDesc().Format);
+    m_setAccum.SetSRV_Tex2D  (d3d->GetDevice(), 0, 6, &m_texRestirDiAccumPing, m_texRestirDiAccumPing.GetDesc().Format);
+
     m_setAccum.SetUAV_Tex2D  (d3d->GetDevice(), 0, 0, &m_texRestirDiAccumPong, m_texRestirDiAccumPong.GetDesc().Format);
 
     for (uint32_t i = 0; i < MAX_A_TROUS_ITERATIONS; i++)
@@ -556,6 +563,14 @@ void Deferred::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const GreenH
             m_texRestirDiAccumPing.Transition(cmdList, D3D12_RESOURCE_STATE_COPY_DEST);
             m_texRestirDiAccumPong.Transition(cmdList, D3D12_RESOURCE_STATE_COPY_SOURCE);
             m_texRestirDiAccumPing.CopyTextureInto(cmdList, m_texRestirDiAccumPong.GetResource());
+
+            m_texGBufferMatIdxPrev.Transition(cmdList, D3D12_RESOURCE_STATE_COPY_DEST);
+            renderInfo.GBufferPrePass->GetGBufferMaterialIdx()->Transition(cmdList, D3D12_RESOURCE_STATE_COPY_SOURCE);
+            m_texGBufferMatIdxPrev.CopyTextureInto(cmdList, renderInfo.GBufferPrePass->GetGBufferMaterialIdx()->GetResource());
+
+            m_texGBufferDepthPrev.Transition(cmdList, D3D12_RESOURCE_STATE_COPY_DEST);
+            renderInfo.GBufferPrePass->GetGBufferDepth()->Transition(cmdList, D3D12_RESOURCE_STATE_COPY_SOURCE);
+            m_texGBufferDepthPrev.CopyTextureInto(cmdList, renderInfo.GBufferPrePass->GetGBufferDepth()->GetResource());
         }
     }
 
