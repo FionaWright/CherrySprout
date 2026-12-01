@@ -197,12 +197,17 @@ struct RasterConfig
     uint32_t RestirNumCandidates = 8;
     bool RestirTemporalEnabled = false;
     bool RestirSpatialEnabled = false;
+    bool RestirClearBuffers = true;
 
     bool IsATrousEnabled = true;
-    uint32_t ATrousNumIterations = 2;
-    float ATrousPhiC = 3.0f;
-    float ATrousPhiN = 0.1f;
-    float ATrousPhiP = 0.1f;
+    uint32_t ATrousNumIterationsDI = 2;
+    float ATrousPhiCDI = 3.0f;
+    float ATrousPhiNDI = 0.1f;
+    float ATrousPhiPDI = 0.1f;
+    uint32_t ATrousNumIterationsGI = 2;
+    float ATrousPhiCGI = 3.0f;
+    float ATrousPhiNGI = 0.1f;
+    float ATrousPhiPGI = 0.1f;
 
     float SmWidth = 15.0f;
     float SmHeight = 15.0f;
@@ -222,6 +227,7 @@ struct RasterConfig
     bool FlagEnabledAmbient = false;
     bool FlagEnabledAmbientOcclusion = true;
     bool FlagEnabledRayTracedDI = false;
+    bool FlagEnabledRayTracedGI = false;
 };
 
 enum class RenderBackendMode : uint32_t

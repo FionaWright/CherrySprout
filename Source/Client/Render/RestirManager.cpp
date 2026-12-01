@@ -212,14 +212,9 @@ void RestirManager::PrePasses(D3D* d3d, ID3D12GraphicsCommandList* cmdList, cons
 void RestirManager::Bake(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const RestirConfig& config)
 {
     if (config.EnabledDI)
-        m_reservoirBufferDi.Transition(cmdList, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-    if (config.EnabledGI)
-        m_reservoirBufferGi.Transition(cmdList, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-    if (config.EnabledPT)
-        m_reservoirBufferPt.Transition(cmdList, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-
-    if (config.EnabledDI)
     {
+        m_reservoirBufferDi.Transition(cmdList, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+
         if (!m_pipelineDiBake.GetPSO() || m_pipelinesDirty)
         {
             d3d->Flush();
@@ -227,6 +222,20 @@ void RestirManager::Bake(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const Res
         }
 
         cmdList->SetPipelineState(m_pipelineDiBake.GetPSO());
+        DispatchOverRegion(cmdList, 16, Config::GetSystem().RtvWidth, Config::GetSystem().RtvHeight);
+    }
+
+    if (config.EnabledGI)
+    {
+        m_reservoirBufferGi.Transition(cmdList, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+
+        if (!m_pipelineGiBake.GetPSO() || m_pipelinesDirty)
+        {
+            d3d->Flush();
+            V(m_pipelineGiBake.InitCompute(d3d->GetDevice(), "Compute/ReSTIR/GI/BakeCS.hlsl", m_rootSigCached->Get(), m_compileArgsCached));
+        }
+
+        cmdList->SetPipelineState(m_pipelineGiBake.GetPSO());
         DispatchOverRegion(cmdList, 16, Config::GetSystem().RtvWidth, Config::GetSystem().RtvHeight);
     }
 }

@@ -34,6 +34,7 @@ Texture2D<float2> gGBufferMv                                  : register(t9, spa
 Texture2D<float> gAO                                          : register(t10, space0);
 TextureCube gIrradiance                                       : register(t11, space0);
 Texture2D<float4> gRestirDiBaked                              : register(t12, space0);
+Texture2D<float4> gRestirGiBaked                              : register(t13, space0);
 
 Texture2D<float4> gSceneTextures[]                            : register(t0, space1);
 TextureCube<float> gShadowMapsPoint[]                         : register(t0, space2);
@@ -99,6 +100,11 @@ float3 directLighting(inout RngInfo rngInfo, uint2 dim, uint2 pixelCoord, HitInf
 
 float3 indirectLighting(inout RngInfo rngInfo, uint2 pixelCoord, HitInfo hitInfo, float3 wo)
 {
+    if (RasterFlagGet(gSettings.Flags, RasterFlags::eRayTracedGI))
+    {
+        return gRestirGiBaked[pixelCoord].rgb;
+    }
+
     float NdV = saturate(dot(hitInfo.Ns_ff, wo));
 
     float3 E_ibl = 0.0f;

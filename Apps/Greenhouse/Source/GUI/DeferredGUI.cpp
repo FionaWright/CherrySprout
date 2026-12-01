@@ -41,10 +41,14 @@ void Deferred::GUI(GreenhouseConfig* config, bool& frameDirty)
     ImGui::Indent(IM_GUI_INDENTATION);
     {
         ImGui::Checkbox("Enabled##ATrous", &config->RasterConfig.IsATrousEnabled);
-        GuiUtils::FwInputUInt("Num Iterations##ATrous", &config->RasterConfig.ATrousNumIterations);
-        GuiUtils::FwInputFloat("Phi Color##ATrous", &config->RasterConfig.ATrousPhiC);
-        GuiUtils::FwInputFloat("Phi Normals##ATrous", &config->RasterConfig.ATrousPhiN);
-        GuiUtils::FwInputFloat("Phi Position##ATrous", &config->RasterConfig.ATrousPhiP);
+        GuiUtils::FwInputUInt("Num Iterations (DI)##ATrous", &config->RasterConfig.ATrousNumIterationsDI);
+        GuiUtils::FwInputFloat("Phi Color (DI)##ATrous", &config->RasterConfig.ATrousPhiCDI);
+        GuiUtils::FwInputFloat("Phi Normals (DI)##ATrous", &config->RasterConfig.ATrousPhiNDI);
+        GuiUtils::FwInputFloat("Phi Position (DI)##ATrous", &config->RasterConfig.ATrousPhiPDI);
+        GuiUtils::FwInputUInt("Num Iterations (GI)##ATrous", &config->RasterConfig.ATrousNumIterationsGI);
+        GuiUtils::FwInputFloat("Phi Color (GI)##ATrous", &config->RasterConfig.ATrousPhiCGI);
+        GuiUtils::FwInputFloat("Phi Normals (GI)##ATrous", &config->RasterConfig.ATrousPhiNGI);
+        GuiUtils::FwInputFloat("Phi Position (GI)##ATrous", &config->RasterConfig.ATrousPhiPGI);
     }
     ImGui::Unindent(IM_GUI_INDENTATION);
 
@@ -58,6 +62,7 @@ void Deferred::GUI(GreenhouseConfig* config, bool& frameDirty)
         ImGui::Checkbox("Ambient", &config->RasterConfig.FlagEnabledAmbient);
         ImGui::Checkbox("AO", &config->RasterConfig.FlagEnabledAmbientOcclusion);
         ImGui::Checkbox("RayTraced DI", &config->RasterConfig.FlagEnabledRayTracedDI);
+        ImGui::Checkbox("RayTraced GI", &config->RasterConfig.FlagEnabledRayTracedGI);
     }
     ImGui::Unindent(IM_GUI_INDENTATION);
 
@@ -67,6 +72,7 @@ void Deferred::GUI(GreenhouseConfig* config, bool& frameDirty)
         GuiUtils::FwInputUInt("Num Candidates##ReSTIR", &config->RasterConfig.RestirNumCandidates);
         ImGui::Checkbox("Temporal Enabled##ReSTIR", &config->RasterConfig.RestirTemporalEnabled);
         ImGui::Checkbox("Spatial Enabled##ReSTIR", &config->RasterConfig.RestirSpatialEnabled);
+        config->RasterConfig.RestirClearBuffers |= ImGui::Button("Clear Buffers##ReSTIR");
     }
     ImGui::Unindent(IM_GUI_INDENTATION);
 

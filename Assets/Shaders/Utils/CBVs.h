@@ -125,6 +125,7 @@ enum class RasterFlags : hlsl::uint
     eAmbient = 1 << 4,
     eAmbientOcclusion = 1 << 5,
     eRayTracedDI = 1 << 6,
+    eRayTracedGI = 1 << 7,
 };
 
 inline bool RasterFlagGet(const RasterFlags flags, const RasterFlags flag)

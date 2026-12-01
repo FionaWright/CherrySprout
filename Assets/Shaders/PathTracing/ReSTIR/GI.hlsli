@@ -72,7 +72,8 @@ void Generate(inout RngInfo rngInfo, TPrimaryRayInfo primaryRayInfo, out Candida
     {
         float mis, _;
         E_direct = Miss(bxdfSample.Wi, bxdfEval.PDF, false, bxdfSample.IsDirac, mis, _);
-        E_direct *= mis;
+        if (FEAT_ADV(RestirMis))
+            E_direct *= mis;
     }
     else if (FEAT_CORE(NEE))
     {
@@ -82,7 +83,9 @@ void Generate(inout RngInfo rngInfo, TPrimaryRayInfo primaryRayInfo, out Candida
         float pdf, _;
         float mis;
         float3 radiance = SampleNEE(rngNEE, secondaryHitInfo, 1, wo, pdf, _, mis);
-        E_direct = mis * radiance / max(1e-6f, pdf);
+        E_direct = radiance / max(1e-6f, pdf);
+        if (FEAT_ADV(RestirMis))
+            E_direct *= mis;
     }
 
     X_i.SourcePositionBiased = primaryRayInfo.HitInfo.HitPosBiased;

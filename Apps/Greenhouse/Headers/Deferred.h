@@ -71,11 +71,14 @@ private:
     Pipeline m_pipelineATrous;
     RootSig m_rootSigATrous;
     RootConstants m_rootConstantsATrous;
-    DescriptorSet m_setATrous[MAX_A_TROUS_ITERATIONS];
+    DescriptorSet m_setATrousFirstDI;
+    DescriptorSet m_setATrousFirstGI;
+    DescriptorSet m_setATrousAncillary[MAX_A_TROUS_ITERATIONS];
 
     Pipeline m_pipelineAccum;
     RootSig m_rootSigAccum;
-    DescriptorSet m_setAccum;
+    DescriptorSet m_setAccumDI;
+    DescriptorSet m_setAccumGI;
 
     Pipeline m_pipelinePostProcess;
     RootSig m_rootSigPostProcess;
@@ -86,8 +89,11 @@ private:
     D12Resource m_texPong;
     D12Resource m_texAO;
     D12Resource m_texRestirDiBake;
-    D12Resource m_texRestirDiAccumPing;
-    D12Resource m_texRestirDiAccumPong;
+    D12Resource m_texRestirDiAccumPrev;
+    D12Resource m_texRestirDiAccum;
+    D12Resource m_texRestirGiBake;
+    D12Resource m_texRestirGiAccumPrev;
+    D12Resource m_texRestirGiAccum;
     D12Resource m_texBloom[MAX_BLOOM_DEPTH];
     D12Resource m_texOutputRgba8Unorm;
     D12Resource m_texDummy;
@@ -100,7 +106,9 @@ private:
     DescriptorSet m_setPT;
     RootSig m_rootSigPT;
 
-    bool m_restirDirty = true;
+    bool m_prevRestirDiEnabled = false;
+    bool m_prevRestirGiEnabled = false;
+    bool m_restirBuffersDirty = true;
 
     FeatFlagsCORE m_featFlagsCore = eCORE_None;
     FeatFlagsADV m_featFlagsAdv = eADV_None;

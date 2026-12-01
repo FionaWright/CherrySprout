@@ -31,9 +31,9 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
     if (pixelCoord.x > gSettings.FrameDimensions.x || pixelCoord.y > gSettings.FrameDimensions.y)
         return;
 
-    uint reservoirIdxPing = GetReservoirBufferIndex_Ping(pixelCoord);
-    uint reservoirIdxPong = GetReservoirBufferIndex_Pong(pixelCoord);
-    uint reservoirIdxPrev = GetReservoirBufferIndex_Previous(pixelCoord);
+    uint reservoirIdxPing = GetReservoirBufferIndex_Ping(gSettings.FrameDimensions, pixelCoord);
+    uint reservoirIdxPong = GetReservoirBufferIndex_Pong(gSettings.FrameDimensions, pixelCoord);
+    uint reservoirIdxPrev = GetReservoirBufferIndex_Previous(gSettings.FrameDimensions, pixelCoord);
 
     if (FEAT_ADV(RestirDI))
     {

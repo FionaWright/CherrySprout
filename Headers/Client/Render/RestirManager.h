@@ -74,6 +74,7 @@ private:
     Pipeline m_pipelineGiGen;
     Pipeline m_pipelineGiTemporal;
     Pipeline m_pipelineGiSpatio;
+    Pipeline m_pipelineGiBake;
 
     Pipeline m_pipelinePtGen;
     Pipeline m_pipelinePtTemporal;

@@ -58,7 +58,7 @@ float Target(CandidateDI X_i, TPrimaryRayInfo primaryRayInfo)
     float3 radiance = bxdfEval.Radiance * X_i.LightEval.Radiance;
 
     float m;
-    if (!FEAT_ADV(RestirDiMis))
+    if (!FEAT_ADV(RestirMis))
     {
         m = 1.0f;
     }
@@ -147,7 +147,7 @@ bool TrySampleReservoirDI(
     DBG_OUTPUT1(bxdfEval.PDF,      RESTIRDI_PDF);
 
     float m;
-    if (!FEAT_ADV(RestirDiMis))
+    if (!FEAT_ADV(RestirMis))
     {
         m = 1.0f;
     }
