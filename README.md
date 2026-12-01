@@ -21,13 +21,11 @@ Using CMAKE, C++, HLSL and Python
 - Scene Config System
 - Engine built as library which applications can use
 - Window Resizing
-- MSAA
 - Mip Map Support
 - Forward/Reverse Z Depth Buffer Options
 - Environment Map Switching
 - 6 Tone-mapping Operators for each RGB/Luminance/Jodie
 - Blend Skinning Animation (LBS and DQS)
-- Shadow mapping for directional lights and point lights with stochastic PCF
 
 ### Path-Tracer
 
@@ -55,7 +53,6 @@ Using CMAKE, C++, HLSL and Python
 
 ### Debug Tools
 
-- Forward Render Backend
 - Snapshot Tool With Clipboard Pasting
 - Shader Assertion System
 - Output Color System + Remaps
@@ -69,6 +66,17 @@ Using CMAKE, C++, HLSL and Python
 - Python Plotting using Bokeh
 - Screen-Space Gradients for GDPT debugging
 - Feature flag "Quick-Switch" mode for fast runtime use
+
+### Raster
+
+- Forward and Deferred render backends
+- Shadow mapping for directional lights and point lights with stochastic PCF
+- Ground-Truth Ambient Occlusion
+- Bloom using Kuwahara filter
+- ReSTIR DI + GI integration with temporal accumulation
+- A-Trous denoising (Also box, mean, median)
+- MSAA
+- Frustum Culling
 
 ## Third Party Dependencies 
 
