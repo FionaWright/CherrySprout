@@ -487,8 +487,8 @@ void Deferred::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const GreenH
         RestirConfig config{};
         config.EnabledDI = isRayTracingEnabledDI;
         config.EnabledGI = isRayTracingEnabledGI;
-        config.EnabledSpatial = renderInfo.RasterConfig->RestirTemporalEnabled;
-        config.EnabledTemporal = renderInfo.RasterConfig->RestirSpatialEnabled;
+        config.EnabledSpatial = renderInfo.RasterConfig->RestirSpatialEnabled;
+        config.EnabledTemporal = renderInfo.RasterConfig->RestirTemporalEnabled;
         config.ClearBuffers = renderInfo.RasterConfig->RestirClearBuffers;
 
         renderInfo.RasterConfig->RestirClearBuffers = false;

@@ -1,5 +1,5 @@
-#ifndef H_TARGET_H
-#define H_TARGET_H
+#ifndef H_RESTIR_DI_H
+#define H_RESTIR_DI_H
 
 #include "BxDFs/GetBxDF.hlsli"
 

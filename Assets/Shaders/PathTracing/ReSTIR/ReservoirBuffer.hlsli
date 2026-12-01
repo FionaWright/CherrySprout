@@ -146,10 +146,10 @@ uint GetReservoirBufferIndex_InitialCandidatesOutput(uint2 dim, uint2 pixelCoord
 uint GetReservoirBufferIndex_TemporalInput(uint2 dim, uint2 pixelCoord) { return 0; }
 uint GetReservoirBufferIndex_TemporalOutput(uint2 dim, uint2 pixelCoord) { return 0; }
 
-uint GetReservoirBufferIndex_SpatialInput(uint2 dim, uint2 pixelCoord) { return 0; }
-uint GetReservoirBufferIndex_SpatialOutput(uint2 dim, uint2 pixelCoord) { return 0; }
+uint GetReservoirBufferIndex_SpatialInput(uint2 dim, uint2 pixelCoord, bool temporalEnabled) { return 0; }
+uint GetReservoirBufferIndex_SpatialOutput(uint2 dim, uint2 pixelCoord, bool temporalEnabled) { return 0; }
 
-uint GetReservoirBufferIndex_Final(uint2 dim, uint2 pixelCoord) { return 0; }
+uint GetReservoirBufferIndex_Final(uint2 dim, uint2 pixelCoord, bool temporalEnabled, bool spatialEnabled) { return 0; }
 
 uint GetContextBufferBase_Ping(uint2 dim) { return 0; }
 uint GetContextBufferBase_Pong(uint2 dim) { return 0; }
