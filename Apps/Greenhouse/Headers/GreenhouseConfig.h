@@ -82,11 +82,14 @@ struct PathTracerConfig
     uint32_t RussianRouletteMinBounces = 1;
     uint32_t DirectNumSamples = 1;
 
-    uint32_t RestirGenConfidenceCap = 30; // TODO: Unused?
-    uint32_t RestirTemporalConfidenceCap = 30;
-    uint32_t RestirSpatialConfidenceCap = 30;
+    uint32_t RestirTemporalConfidenceCapDI = 30;
+    uint32_t RestirTemporalConfidenceCapGI = 30;
+    uint32_t RestirTemporalConfidenceCapPT = 30;
+    uint32_t RestirSpatialConfidenceCapDI = 30;
+    uint32_t RestirSpatialConfidenceCapGI = 30;
+    uint32_t RestirSpatialConfidenceCapPT = 30;
     uint32_t RestirGenCandidatesCount = 8;
-    uint32_t RestirSpatialNumSamples = 4;
+    uint32_t RestirSpatialNumSamples = 5;
 
     uint32_t TransientRenderNumSamples = 1000;
     uint32_t TransientRenderNumFrames = 60;
@@ -205,8 +208,8 @@ struct RasterConfig
     float ATrousPhiNDI = 0.1f;
     float ATrousPhiPDI = 0.1f;
     uint32_t ATrousNumIterationsGI = 2;
-    float ATrousPhiCGI = 3.0f;
-    float ATrousPhiNGI = 0.1f;
+    float ATrousPhiCGI = 0.5f;
+    float ATrousPhiNGI = 0.01f;
     float ATrousPhiPGI = 0.1f;
 
     float SmWidth = 15.0f;

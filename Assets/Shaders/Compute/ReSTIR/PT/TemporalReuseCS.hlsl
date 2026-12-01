@@ -21,5 +21,5 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
 
     DBG_SET_PIXEL_INFO(pixelCoord, gSettings.FrameIdx);
 
-    TemporalReuse(gReservoirBufferPT, pixelCoord, SEED_DECORRELATOR_PT_TEMPORAL);
+    TemporalReuse(gReservoirBufferPT, pixelCoord, SEED_DECORRELATOR_PT_TEMPORAL, gRestirSettings.TemporalConfidenceCapPT);
 }

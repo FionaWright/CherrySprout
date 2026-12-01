@@ -50,20 +50,26 @@ struct CbvPathTracingSettings
 
 struct CbvRestirSettings
 {
-    hlsl::uint GenConfidenceCap;
-    hlsl::uint TemporalConfidenceCap;
+    hlsl::uint SpatialEnabled;
     hlsl::uint GenCandidatesCount;
     hlsl::uint SpatialNumSamples;
+    float SpatialRadius;
+
+    hlsl::uint TemporalConfidenceCapDI;
+    hlsl::uint TemporalConfidenceCapGI;
+    hlsl::uint TemporalConfidenceCapPT;
+
+    hlsl::uint SpatialConfidenceCapDI;
+    hlsl::uint SpatialConfidenceCapGI;
+    hlsl::uint SpatialConfidenceCapPT;
 
     float TemporalNormalDivThreshold;
     float SpatialNormalDivThreshold;
     float TemporalDepthDivThreshold;
     float SpatialDepthDivThreshold;
 
-    hlsl::uint SpatialConfidenceCap;
-    float SpatialRadius;
     hlsl::uint TemporalEnabled; // TODO: Could be flags
-    hlsl::uint SpatialEnabled;
+    hlsl::float3 p;
 };
 
 struct CbvPanoToEA

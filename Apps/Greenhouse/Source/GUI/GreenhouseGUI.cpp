@@ -474,9 +474,12 @@ void Greenhouse::renderGuiCore()
                 m_ptFrameDirty |= ImGui::Checkbox("Spatial", &m_config.PathTracerConfig.RestirSpatialEnabled);
                 m_ptFrameDirty |= GuiUtils::FwInputUInt("Num Candidates", &m_config.PathTracerConfig.RestirGenCandidatesCount);
                 m_ptFrameDirty |= GuiUtils::FwInputUInt("Num Spatial Samples", &m_config.PathTracerConfig.RestirSpatialNumSamples);
-                m_ptFrameDirty |= GuiUtils::FwInputUInt("Confidence Cap (Gen)", &m_config.PathTracerConfig.RestirGenConfidenceCap);
-                m_ptFrameDirty |= GuiUtils::FwInputUInt("Confidence Cap (Temporal)", &m_config.PathTracerConfig.RestirTemporalConfidenceCap);
-                m_ptFrameDirty |= GuiUtils::FwInputUInt("Confidence Cap (Spatial)", &m_config.PathTracerConfig.RestirSpatialConfidenceCap);
+                m_ptFrameDirty |= GuiUtils::FwInputUInt("Confidence Cap (Temporal, DI)", &m_config.PathTracerConfig.RestirTemporalConfidenceCapDI);
+                m_ptFrameDirty |= GuiUtils::FwInputUInt("Confidence Cap (Temporal, GI)", &m_config.PathTracerConfig.RestirTemporalConfidenceCapGI);
+                m_ptFrameDirty |= GuiUtils::FwInputUInt("Confidence Cap (Temporal, PT)", &m_config.PathTracerConfig.RestirTemporalConfidenceCapPT);
+                m_ptFrameDirty |= GuiUtils::FwInputUInt("Confidence Cap (Spatial, DI)", &m_config.PathTracerConfig.RestirSpatialConfidenceCapDI);
+                m_ptFrameDirty |= GuiUtils::FwInputUInt("Confidence Cap (Spatial, GI)", &m_config.PathTracerConfig.RestirSpatialConfidenceCapGI);
+                m_ptFrameDirty |= GuiUtils::FwInputUInt("Confidence Cap (Spatial, PT)", &m_config.PathTracerConfig.RestirSpatialConfidenceCapPT);
                 m_ptFrameDirty |= GuiUtils::FwInputFloat("Normal Div Threshold (Temporal)", &m_config.PathTracerConfig.RestirTemporalNormalDivThreshold);
                 m_ptFrameDirty |= GuiUtils::FwInputFloat("Depth Div Threshold (Temporal)", &m_config.PathTracerConfig.RestirTemporalDepthDivThreshold);
                 m_ptFrameDirty |= GuiUtils::FwInputFloat("Normal Div Threshold (Spatial)", &m_config.PathTracerConfig.RestirSpatialNormalDivThreshold);

@@ -372,15 +372,18 @@ void PathTracer::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const Gree
         {
             {
                 CbvRestirSettings settings{};
-                settings.GenConfidenceCap = renderInfo.PathTracerConfig->RestirGenConfidenceCap;
-                settings.TemporalConfidenceCap = renderInfo.PathTracerConfig->RestirTemporalConfidenceCap;
+                settings.TemporalConfidenceCapDI = renderInfo.PathTracerConfig->RestirTemporalConfidenceCapDI;
+                settings.TemporalConfidenceCapGI = renderInfo.PathTracerConfig->RestirTemporalConfidenceCapGI;
+                settings.TemporalConfidenceCapPT = renderInfo.PathTracerConfig->RestirTemporalConfidenceCapPT;
                 settings.GenCandidatesCount = renderInfo.PathTracerConfig->RestirGenCandidatesCount;
                 settings.TemporalNormalDivThreshold = renderInfo.PathTracerConfig->RestirTemporalNormalDivThreshold;
                 settings.TemporalDepthDivThreshold = renderInfo.PathTracerConfig->RestirTemporalDepthDivThreshold;
                 settings.SpatialNormalDivThreshold = renderInfo.PathTracerConfig->RestirSpatialNormalDivThreshold;
                 settings.SpatialDepthDivThreshold = renderInfo.PathTracerConfig->RestirSpatialDepthDivThreshold;
                 settings.SpatialNumSamples = renderInfo.PathTracerConfig->RestirSpatialNumSamples;
-                settings.SpatialConfidenceCap = renderInfo.PathTracerConfig->RestirSpatialConfidenceCap;
+                settings.SpatialConfidenceCapDI = renderInfo.PathTracerConfig->RestirSpatialConfidenceCapDI;
+                settings.SpatialConfidenceCapGI = renderInfo.PathTracerConfig->RestirSpatialConfidenceCapGI;
+                settings.SpatialConfidenceCapPT = renderInfo.PathTracerConfig->RestirSpatialConfidenceCapPT;
                 settings.SpatialRadius = renderInfo.PathTracerConfig->RestirSpatialRadius;
                 settings.TemporalEnabled = renderInfo.PathTracerConfig->RestirTemporalEnabled;
                 settings.SpatialEnabled = renderInfo.PathTracerConfig->RestirSpatialEnabled;

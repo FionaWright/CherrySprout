@@ -21,5 +21,5 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
 
     DBG_SET_PIXEL_INFO(pixelCoord, gSettings.FrameIdx);
 
-    SpatialReuse(gReservoirBufferDI, pixelCoord, SEED_DECORRELATOR_DI_SPATIAL);
+    SpatialReuse(gReservoirBufferDI, pixelCoord, SEED_DECORRELATOR_DI_SPATIAL, gRestirSettings.SpatialConfidenceCapDI);
 }
