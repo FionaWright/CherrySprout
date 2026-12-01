@@ -77,6 +77,7 @@ Using CMAKE, C++, HLSL and Python
 - A-Trous denoising (Also box, mean, median)
 - MSAA
 - Frustum Culling
+- IBL for diffuse and specular lobes
 
 ## Third Party Dependencies 
 
