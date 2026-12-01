@@ -687,7 +687,6 @@ void Deferred::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const GreenH
         }
     }
 
-    // TODO: Separate params
     // Denoising Pass (GI)
     if (isRayTracingEnabledGI &&
         renderInfo.RasterConfig->ATrousNumIterationsGI > 0 &&
