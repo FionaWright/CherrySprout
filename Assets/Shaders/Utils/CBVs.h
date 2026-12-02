@@ -223,8 +223,11 @@ struct CbvShadowMapSample
 
 struct CbvGBufferPrePass_PerInstance
 {
-    hlsl::uint InstanceIdx;
+    hlsl::float4x4 M;
+    hlsl::float4x4 MTI;
+
     hlsl::float2 TexelSize;
+    hlsl::uint MaterialIdx;
     float p;
 };
 

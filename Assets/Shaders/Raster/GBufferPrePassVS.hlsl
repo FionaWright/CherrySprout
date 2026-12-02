@@ -20,16 +20,12 @@ struct VsOut
 ConstantBuffer<CbvGBufferPrePass_PerInstance> gInfo : register(b0); // Push Constants
 ConstantBuffer<CbvMatrices_VP> gMatricesVP : register(b1);
 
-StructuredBuffer<InstanceData> gMegaBufferInstanceData : register(t0);
-
 VsOut VSMain(VsIn input)
 {
     VsOut output;
 
-    InstanceData instanceData = gMegaBufferInstanceData[gInfo.InstanceIdx];
-
     float4 pos = float4(input.position, 1.0f);
-    float4 worldPos = mul(instanceData.M, pos);
+    float4 worldPos = mul(gInfo.M, pos);
 
     pos = mul(gMatricesVP.V, worldPos);
     output.position = mul(gMatricesVP.P, pos);
@@ -37,9 +33,9 @@ VsOut VSMain(VsIn input)
     output.prevClipPos = mul(gMatricesVP.P, mul(gMatricesVP.PrevV, worldPos));
 
     output.uv = input.uv;
-    output.normal = normalize(mul((float3x3)instanceData.MTI, input.normal));
+    output.normal = normalize(mul((float3x3)gInfo.MTI, input.normal));
 
-    output.materialIdx = instanceData.MaterialIndex;
+    output.materialIdx = gInfo.MaterialIdx;
 
     return output;
 }

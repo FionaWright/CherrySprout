@@ -16,7 +16,7 @@ struct VsOut
 
 ConstantBuffer<CbvGBufferPrePass_PerInstance> gInfo : register(b0); // Push Constants
 
-StructuredBuffer<Material> gMegaBufferMaterials : register(t1);
+StructuredBuffer<Material> gMegaBufferMaterials : register(t0);
 
 Texture2D<float4> gSceneTextures[] : register(t0, space1);
 

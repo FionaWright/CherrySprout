@@ -33,6 +33,98 @@ struct SceneConfig
     float SceneScale = 1.0f;
 };
 
+void TcdProject::instantiatePrefab(const Prefab& prefab, const XMFLOAT3 translation, const float rotation, std::vector<uint32_t>& instanceIndices)
+{
+    const float rotationRadians = rotation * 2 * PI / 360.0f;
+    const XMMATRIX translationMat = XMMatrixTranslation(translation.x, translation.y, translation.z);
+    const XMMATRIX rotationMat = XMMatrixRotationRollPitchYaw(0.0f, rotationRadians, 0.0f);
+    const XMMATRIX instanceMat = rotationMat * translationMat;
+
+    for (uint32_t i = 0; i < prefab.ObjectIndices.size(); ++i)
+    {
+        ObjectInstance instance;
+        instance.ObjectIndex = i;
+        instance.M = m_sceneManager.GetScene().CPU.Objects[i].M * instanceMat;
+        instance.MTI = XMMatrixTranspose(XMMatrixInverse(nullptr, instance.M));
+
+        // Set Transform
+        {
+            XMVECTOR S;
+            XMVECTOR R;
+            XMVECTOR T;
+
+            XMMatrixDecompose(
+                &S,
+                &R,
+                &T,
+                instance.M
+            );
+
+            XMStoreFloat3(&instance.Transform.Position, T);
+            XMStoreFloat4(&instance.Transform.Rotation, R);
+            XMStoreFloat3(&instance.Transform.Scale, S);
+        }
+
+        if (m_objectInstanceTombstones.size() > 0)
+        {
+            const uint32_t tombstone = m_objectInstanceTombstones.back();
+            m_objectInstanceTombstones.pop();
+
+            instanceIndices.emplace_back(tombstone);
+
+            m_objectInstances[tombstone] = instance;
+            m_objectInstanceIsTombstoned[tombstone] = false;
+        }
+        else
+        {
+            instanceIndices.emplace_back(static_cast<uint32_t>(m_objectInstances.size()));
+
+            m_objectInstances.emplace_back(instance);
+            m_objectInstanceIsTombstoned.emplace_back(false);
+        }
+    }
+}
+
+void TcdProject::loadChunk(const uint32_t x, const uint32_t y, const Prefab& prefab)
+{
+    Chunk chunk;
+    chunk.X = x;
+    chunk.Y = y;
+
+    const float xBase = (static_cast<float>(x) - MAX_WORLD_CHUNK_COUNT / 2.0f) * CHUNK_SIZE;
+    const float yBase = (static_cast<float>(y) - MAX_WORLD_CHUNK_COUNT / 2.0f) * CHUNK_SIZE;
+
+    auto funcLoadRoom = [&](const uint32_t offsetX, const uint32_t offsetY)
+    {
+        const float xPos = xBase + ROOM_SIZE * offsetX;
+        const float yPos = yBase + ROOM_SIZE * offsetY;
+        const float randRotation = (std::rand() % 4) * 90.0f;
+        instantiatePrefab(prefab, XMFLOAT3(xPos, 0.0f, yPos), randRotation, chunk.ObjectInstanceIndices);
+    };
+
+    funcLoadRoom(0,0);
+    funcLoadRoom(0,1);
+    funcLoadRoom(1,0);
+    funcLoadRoom(1,1);
+
+    m_worldChunks[x][y] = static_cast<uint16_t>(m_chunks.size());
+    m_chunks.emplace_back(chunk);
+}
+
+void TcdProject::unloadChunk(const uint32_t chunkIdx)
+{
+    const Chunk& chunk = m_chunks[chunkIdx];
+    for (uint32_t i = 0; i < chunk.ObjectInstanceIndices.size(); ++i)
+    {
+        m_objectInstanceIsTombstoned[i] = true;
+        m_objectInstanceTombstones.push(i);
+    }
+
+    m_worldChunks[chunk.X][chunk.Y] = UINT16_MAX;
+
+    m_chunks.erase(m_chunks.begin() + chunkIdx);
+}
+
 void TcdProject::Init(D3D* d3d)
 {
     App::Init(d3d);
@@ -83,27 +175,26 @@ void TcdProject::Init(D3D* d3d)
         m_sceneManager.AddSceneTexturesToHeap(d3d, &m_heap);
     }
 
-    m_objectTransforms.resize(m_sceneManager.GetScene().CPU.ObjectCount);
-    for (uint32_t i = 0; i < m_sceneManager.GetScene().CPU.ObjectCount; ++i)
+    // Initialize World
     {
-        const Object& obj = m_sceneManager.GetScene().CPU.Objects[i];
+        for (uint32_t x = 0; x < MAX_WORLD_CHUNK_COUNT; x++)
+            for (uint32_t y = 0; y < MAX_WORLD_CHUNK_COUNT; y++)
+                m_worldChunks[x][y] = UINT16_MAX;
+    }
 
-        XMVECTOR scale;
-        XMVECTOR rotation;
-        XMVECTOR translation;
+    // Init all prefabs
+    Prefab chessboard;
+    {
+        for (uint32_t i = 0; i < m_sceneManager.GetScene().CPU.ObjectCount; ++i)
+            chessboard.ObjectIndices.emplace_back(i);
+    }
 
-        XMMatrixDecompose(
-            &scale,
-            &rotation,
-            &translation,
-            obj.M
-        );
-
-        ObjectTransform transform;
-        XMStoreFloat3(&transform.Position, translation);
-        XMStoreFloat4(&transform.Rotation, rotation);
-        XMStoreFloat3(&transform.Scale, scale);
-        m_objectTransforms[i] = transform;
+    // Instantiate prefab
+    {
+        loadChunk(99, 99, chessboard);
+        loadChunk(100, 100, chessboard);
+        loadChunk(101, 100, chessboard);
+        loadChunk(100, 101, chessboard);
     }
 
     // RTAS
@@ -552,9 +643,9 @@ void TcdProject::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList)
 
     // Sort objects
     {
-        if (m_renderOrder.size() == 0)
+        if (m_renderOrder.size() != m_objectInstances.size())
         {
-            m_renderOrder.resize(m_sceneManager.GetScene().CPU.ObjectCount);
+            m_renderOrder.resize(m_objectInstances.size());
             std::iota(m_renderOrder.begin(), m_renderOrder.end(), 0);
         }
 
@@ -563,8 +654,8 @@ void TcdProject::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList)
         std::ranges::sort(m_renderOrder,
                           [&](const int a, const int b)
                           {
-                              const XMFLOAT3& pa = m_objectTransforms[a].Position;
-                              const XMFLOAT3& pb = m_objectTransforms[b].Position;
+                              const XMFLOAT3& pa = m_objectInstances[a].Transform.Position;
+                              const XMFLOAT3& pb = m_objectInstances[b].Transform.Position;
 
                               const XMFLOAT3 da = {
                                   pa.x - cameraPos.x,
@@ -595,9 +686,9 @@ void TcdProject::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList)
         config.Camera = &m_cameraController.GetCamera();
         config.P = m_P;
         config.V = m_V;
-        config.ObjectTransforms = m_objectTransforms;
+        config.ObjectInstances = m_objectInstances;
 
-        m_gbufferPrePass.Render(cmdList, &m_heap, &m_sceneManager.GetScene(), config);
+        m_gbufferPrePass.Render(cmdList, &m_heap, &m_sceneManager.GetScene(), config, &m_renderOrder);
     }
 
     // Shadow Map

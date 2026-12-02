@@ -35,7 +35,7 @@ struct GBufferPrePassConfig
     DirectX::XMMATRIX V;
     DirectX::XMMATRIX P;
 
-    std::vector<ObjectTransform> ObjectTransforms;
+    std::vector<ObjectInstance> ObjectInstances;
 
     uint32_t FrameIndex = 0;
 };

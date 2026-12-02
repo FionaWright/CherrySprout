@@ -42,6 +42,15 @@ struct ObjectTransform
     DirectX::XMFLOAT3 Scale;
 };
 
+struct ObjectInstance
+{
+    uint32_t ObjectIndex{};
+    XMMATRIX M{};
+    XMMATRIX MTI{};
+
+    ObjectTransform Transform{};
+};
+
 struct SceneCPU
 {
     // Filled by Scene Loader:

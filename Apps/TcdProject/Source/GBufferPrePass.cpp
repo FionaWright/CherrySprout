@@ -45,7 +45,7 @@ void GBufferPrePass::Init(const D3D* d3d, Heap* heap, UploadHeap* uploadHeapCBV)
     m_rootConstants.Init(0, 0, sizeof(CbvGBufferPrePass_PerInstance));
     m_rootSig.AddRootConstants(&m_rootConstants);
     m_rootSig.AddCbvRange(0, 1);
-    m_rootSig.AddSrvRange(0, 2);
+    m_rootSig.AddSrvRange(0, 1);
     m_rootSig.AddSrvRangeBindless(1);
     m_rootSig.Init(d3d->GetDevice(), &sampler, 1);
 
@@ -67,11 +67,9 @@ void GBufferPrePass::LoadSceneData(const D3D* d3d, Scene* scene)
 {
     CherryPrint("GBufferPrePass: LoadSceneData");
 
-    CherryAssert(scene->GPU.MegaBufferInstanceData.GetResource());
     CherryAssert(scene->GPU.MegaBufferMaterials.GetResource());
 
-    m_set.SetSRV_Buffer(d3d->GetDevice(), 0, 0, &scene->GPU.MegaBufferInstanceData, scene->CPU.ObjectCount, sizeof(InstanceData));
-    m_set.SetSRV_Buffer(d3d->GetDevice(), 0, 1, &scene->GPU.MegaBufferMaterials, scene->CPU.MegaBufferMaterialsCount, sizeof(Material));
+    m_set.SetSRV_Buffer(d3d->GetDevice(), 0, 0, &scene->GPU.MegaBufferMaterials, scene->CPU.MegaBufferMaterialsCount, sizeof(Material));
 }
 
 void GBufferPrePass::Render(ID3D12GraphicsCommandList* cmdList, Heap* heap, Scene* scene, const GBufferPrePassConfig& config, const std::vector<uint32_t>* renderOrder)
@@ -113,7 +111,6 @@ void GBufferPrePass::Render(ID3D12GraphicsCommandList* cmdList, Heap* heap, Scen
         cmdList->ClearDepthStencilView(dsvHandle, D3D12_CLEAR_FLAG_DEPTH, depthClearValue, 0, 0, nullptr);
     }
 
-    scene->GPU.MegaBufferInstanceData.Transition(cmdList, D3D12_RESOURCE_STATE_ALL_SHADER_RESOURCE);
     scene->GPU.MegaBufferMaterials.Transition(cmdList, D3D12_RESOURCE_STATE_ALL_SHADER_RESOURCE);
 
     {
@@ -150,21 +147,23 @@ void GBufferPrePass::Render(ID3D12GraphicsCommandList* cmdList, Heap* heap, Scen
 
     CbvGBufferPrePass_PerInstance perInstance{};
 
-    auto funcDrawObject = [&](const uint32_t idx)
+    auto funcDrawObject = [&](const uint32_t instanceIdx)
     {
-        const Object& obj = scene->CPU.Objects[idx];
+        const ObjectInstance& instance = config.ObjectInstances[instanceIdx];
+        const Object& obj = scene->CPU.Objects[instance.ObjectIndex];
+        const ObjectTransform& transform = instance.Transform;
 
-        const ObjectTransform& transform = config.ObjectTransforms[idx];
         const float radius = obj.BoundingSphereRadius * std::max(transform.Scale.x, std::max(transform.Scale.y, transform.Scale.z));
         if (!config.Camera->IsBoundingSphereWithinFrustum(transform.Position, radius))
             return;
 
-        perInstance.InstanceIdx = idx;
+        XMStoreFloat4x4(&perInstance.M, config.ObjectInstances[instanceIdx].M);
+        XMStoreFloat4x4(&perInstance.MTI, config.ObjectInstances[instanceIdx].MTI);
+        perInstance.MaterialIdx = obj.MaterialIndex;
         perInstance.TexelSize = XMFLOAT2(1.0f / float(Config::GetSystem().RtvWidth), 1.0f / float(Config::GetSystem().RtvHeight));
         m_rootConstants.Bind_Graphics(cmdList, &perInstance);
 
-        cmdList->DrawIndexedInstanced(obj.IndexCount, 1, obj.MegaBufferIndexOffset,
-                                      static_cast<int>(obj.MegaBufferVertexOffset), 0);
+        cmdList->DrawIndexedInstanced(obj.IndexCount, 1, obj.MegaBufferIndexOffset, static_cast<int>(obj.MegaBufferVertexOffset), 0);
     };
 
     if (renderOrder)
@@ -176,7 +175,7 @@ void GBufferPrePass::Render(ID3D12GraphicsCommandList* cmdList, Heap* heap, Scen
     }
     else
     {
-        for (uint32_t i = 0; i < scene->CPU.ObjectCount; i++)
+        for (uint32_t i = 0; i < config.ObjectInstances.size(); i++)
         {
             funcDrawObject(i);
         }

@@ -117,6 +117,20 @@ struct PathTracerConfig
     FeatFlagsADV               FlagsAdv            = s_defaultFeatFlagsADV;
 };
 
+#define MAX_WORLD_CHUNK_COUNT 200
+#define ROOM_SIZE 3.0f
+#define CHUNK_SIZE (ROOM_SIZE * 2.0f)
+struct Chunk
+{
+    uint32_t X, Y;
+    std::vector<uint32_t> ObjectInstanceIndices;
+};
+
+struct Prefab
+{
+    std::vector<uint32_t> ObjectIndices;
+};
+
 class TcdProject final : public App
 {
 public:
@@ -127,9 +141,13 @@ public:
     void RenderGUI() override;
     void OnResize(uint32_t width, uint32_t height) override;
 
-    [[nodiscard]] const char* GetName() const override { return "TCD TcdProject"; }
+    [[nodiscard]] const char* GetName() const override { return "TCD Project"; }
 
 private:
+    void instantiatePrefab(const Prefab& prefab, XMFLOAT3 translation, float rotation, std::vector<uint32_t>& instanceIndices);
+    void loadChunk(uint32_t x, uint32_t y, const Prefab& prefab);
+    void unloadChunk(uint32_t chunkIdx);
+
     float m_aspectRatio = 0.0f;
 
     Pipeline m_pipelineLighting;
@@ -229,7 +247,12 @@ private:
     Heap m_heap;
     UploadHeap m_uploadHeapCBV;
 
-    std::vector<ObjectTransform> m_objectTransforms;
+    std::vector<ObjectInstance> m_objectInstances;
+    std::vector<bool> m_objectInstanceIsTombstoned;
+    std::queue<uint32_t> m_objectInstanceTombstones;
+
+    std::vector<Chunk> m_chunks;
+    uint16_t m_worldChunks[MAX_WORLD_CHUNK_COUNT][MAX_WORLD_CHUNK_COUNT]{};
 
     DirectX::XMFLOAT3 m_dirLightDir = DirectX::XMFLOAT3(-1,-1,-0.5);
 
