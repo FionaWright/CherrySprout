@@ -22,6 +22,7 @@ public:
     void GetBasis(XMFLOAT3& right, XMFLOAT3& up, XMFLOAT3& forward) const;
     void UpdateFrustum(const XMMATRIX& VP);
     bool IsBoundingSphereWithinFrustum(XMFLOAT3 pos, float radius, float nearPercent = 0.0f, float farPercent = 1.0f) const;
+    void GetCameraCorners(XMFLOAT3* frustumCorners, float nearPercent, float farPercent) const;
 
     [[nodiscard]] XMFLOAT3 GetPosition() const { return m_pos; }
     [[nodiscard]] float GetPitch() const { return m_pitch; }

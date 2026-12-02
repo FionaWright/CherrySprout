@@ -40,7 +40,7 @@ struct SettingsRender
 
     float FoV = 60.0f;
     float NearPlane = 0.01f;
-    float FarPlane = 500.0f;
+    float FarPlane = 100.0f;
     DepthBufferType DepthBufferType = DepthBufferType::eReversed;
 };
 

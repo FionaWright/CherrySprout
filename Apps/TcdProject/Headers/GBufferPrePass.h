@@ -46,7 +46,7 @@ public:
     void Init(const D3D* d3d, Heap* heap, UploadHeap* uploadHeapCBV);
     void LoadSceneData(const D3D* d3d, Scene* scene);
     void Render(ID3D12GraphicsCommandList* cmdList, Heap* heap, Scene* scene, const GBufferPrePassConfig& config, const std::vector<
-                uint32_t>* renderOrder = nullptr);
+                uint32_t>* renderOrder = nullptr, const std::vector<bool>* tombstones = nullptr);
     void UnreserveData();
 
     [[nodiscard]] D12Resource* GetGBufferMaterialIdx() { return &m_gbufferTexMaterialIdx; }

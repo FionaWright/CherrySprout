@@ -42,9 +42,11 @@ void TcdProject::instantiatePrefab(const Prefab& prefab, const XMFLOAT3 translat
 
     for (uint32_t i = 0; i < prefab.ObjectIndices.size(); ++i)
     {
+        const uint32_t objectIndex = prefab.ObjectIndices[i];
+
         ObjectInstance instance;
-        instance.ObjectIndex = i;
-        instance.M = m_sceneManager.GetScene().CPU.Objects[i].M * instanceMat;
+        instance.ObjectIndex = objectIndex;
+        instance.M = m_sceneManager.GetScene().CPU.Objects[objectIndex].M * instanceMat;
         instance.MTI = XMMatrixTranspose(XMMatrixInverse(nullptr, instance.M));
 
         // Set Transform
@@ -67,7 +69,7 @@ void TcdProject::instantiatePrefab(const Prefab& prefab, const XMFLOAT3 translat
 
         if (m_objectInstanceTombstones.size() > 0)
         {
-            const uint32_t tombstone = m_objectInstanceTombstones.back();
+            const uint32_t tombstone = m_objectInstanceTombstones.front();
             m_objectInstanceTombstones.pop();
 
             instanceIndices.emplace_back(tombstone);
@@ -90,6 +92,7 @@ void TcdProject::loadChunk(const uint32_t x, const uint32_t y, const Prefab& pre
     Chunk chunk;
     chunk.X = x;
     chunk.Y = y;
+    chunk.IsTombstoned = false;
 
     const float xBase = (static_cast<float>(x) - MAX_WORLD_CHUNK_COUNT / 2.0f) * CHUNK_SIZE;
     const float yBase = (static_cast<float>(y) - MAX_WORLD_CHUNK_COUNT / 2.0f) * CHUNK_SIZE;
@@ -107,22 +110,73 @@ void TcdProject::loadChunk(const uint32_t x, const uint32_t y, const Prefab& pre
     funcLoadRoom(1,0);
     funcLoadRoom(1,1);
 
-    m_worldChunks[x][y] = static_cast<uint16_t>(m_chunks.size());
-    m_chunks.emplace_back(chunk);
+    CherryAssert(chunk.ObjectInstanceIndices[0] != chunk.ObjectInstanceIndices[1]);
+
+    if (m_chunkTombstones.size() > 0)
+    {
+        const uint32_t tombstone = m_chunkTombstones.front();
+        m_chunkTombstones.pop();
+
+        m_worldChunks[x][y] = static_cast<uint16_t>(tombstone);
+        m_chunks[tombstone] = chunk;
+    }
+    else
+    {
+        m_worldChunks[x][y] = static_cast<uint16_t>(m_chunks.size());
+        m_chunks.emplace_back(chunk);
+    }
 }
 
 void TcdProject::unloadChunk(const uint32_t chunkIdx)
 {
     const Chunk& chunk = m_chunks[chunkIdx];
+    CherryAssert(!chunk.IsTombstoned);
+
     for (uint32_t i = 0; i < chunk.ObjectInstanceIndices.size(); ++i)
     {
-        m_objectInstanceIsTombstoned[i] = true;
-        m_objectInstanceTombstones.push(i);
+        const uint32_t instanceIdx = chunk.ObjectInstanceIndices[i];
+
+        CherryAssert(!m_objectInstanceIsTombstoned[instanceIdx]);
+
+        m_objectInstanceIsTombstoned[instanceIdx] = true;
+        m_objectInstanceTombstones.push(instanceIdx);
     }
 
     m_worldChunks[chunk.X][chunk.Y] = UINT16_MAX;
 
-    m_chunks.erase(m_chunks.begin() + chunkIdx);
+    m_chunks[chunkIdx].IsTombstoned = true;
+    m_chunkTombstones.emplace(chunkIdx);
+}
+
+void TcdProject::loadChunksInCameraRange(const Camera* camera)
+{
+    const XMFLOAT3 camPos = camera->GetPosition();
+    const float camX = (camPos.x / CHUNK_SIZE) + MAX_WORLD_CHUNK_COUNT / 2;
+    const float camZ = (camPos.z / CHUNK_SIZE) + MAX_WORLD_CHUNK_COUNT / 2;
+
+#define LOADED_CHUNK_RANGE 4
+#define UNLOADED_CHUNK_RANGE 7
+    for (int32_t xOffset = -UNLOADED_CHUNK_RANGE; xOffset <= UNLOADED_CHUNK_RANGE; ++xOffset)
+        for (int32_t zOffset = -UNLOADED_CHUNK_RANGE; zOffset <= UNLOADED_CHUNK_RANGE; ++zOffset)
+        {
+            const int32_t x = camX + xOffset;
+            const int32_t z = camZ + zOffset;
+
+            if (x < 0 || z < 0 || x >= MAX_WORLD_CHUNK_COUNT || z >= MAX_WORLD_CHUNK_COUNT)
+                continue;
+
+            const uint32_t chunkIdx = m_worldChunks[x][z];
+
+            const bool requireLoading = std::abs(xOffset) <= LOADED_CHUNK_RANGE && std::abs(zOffset) <= LOADED_CHUNK_RANGE;
+            const bool isLoaded = chunkIdx != UINT16_MAX;
+            if (requireLoading == isLoaded)
+                continue;
+
+            if (requireLoading)
+                loadChunk(x, z, m_prefabs["Chessboard"]); // TODO
+            else
+                unloadChunk(chunkIdx);
+        }
 }
 
 void TcdProject::Init(D3D* d3d)
@@ -185,9 +239,12 @@ void TcdProject::Init(D3D* d3d)
     // Init all prefabs
     Prefab chessboard;
     {
-        for (uint32_t i = 0; i < m_sceneManager.GetScene().CPU.ObjectCount; ++i)
-            chessboard.ObjectIndices.emplace_back(i);
+        //for (uint32_t i = 0; i < m_sceneManager.GetScene().CPU.ObjectCount; ++i)
+        //    chessboard.ObjectIndices.emplace_back(i);
+        chessboard.ObjectIndices.emplace_back(0);
     }
+
+    m_prefabs.insert({std::string("Chessboard"), chessboard});
 
     // Instantiate prefab
     {
@@ -560,6 +617,9 @@ void TcdProject::Update(D3D* d3d, TimeArgs timeArgs)
         m_cameraController.GetCamera().UpdateFrustum(VP);
     }
 
+    if (!m_chunkLoadingFrozen)
+        loadChunksInCameraRange(&m_cameraController.GetCamera());
+
     if (!m_lightImportanceSampler.IsInitialized() || m_lsdDirty)
     {
         float envMapScale = 1.0f;
@@ -688,7 +748,7 @@ void TcdProject::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList)
         config.V = m_V;
         config.ObjectInstances = m_objectInstances;
 
-        m_gbufferPrePass.Render(cmdList, &m_heap, &m_sceneManager.GetScene(), config, &m_renderOrder);
+        m_gbufferPrePass.Render(cmdList, &m_heap, &m_sceneManager.GetScene(), config, &m_renderOrder, &m_objectInstanceIsTombstoned);
     }
 
     // Shadow Map
@@ -1125,6 +1185,12 @@ void TcdProject::PostUpdate(D3D* d3d)
 void TcdProject::RenderGUI()
 {
     Gui::BeginWindow("TcdProject", ImVec2(0, 0), ImVec2(Config::GetSystem().WindowAppGuiWidth, Config::GetSystem().RtvHeight));
+
+    ImGui::Checkbox("Chunk Loading Frozen", &m_chunkLoadingFrozen);
+
+    ImGui::Text("Number of Instances: %zu", m_objectInstances.size());
+    ImGui::Text("Number of Tombstones: %zu", m_objectInstanceTombstones.size());
+    ImGui::Text("Number of Chunks: %zu", m_chunks.size());
 
     ImGui::InputFloat3("Dir Light Dir", reinterpret_cast<float*>(&m_dirLightDir));
 

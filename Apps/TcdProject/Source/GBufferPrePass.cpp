@@ -72,7 +72,7 @@ void GBufferPrePass::LoadSceneData(const D3D* d3d, Scene* scene)
     m_set.SetSRV_Buffer(d3d->GetDevice(), 0, 0, &scene->GPU.MegaBufferMaterials, scene->CPU.MegaBufferMaterialsCount, sizeof(Material));
 }
 
-void GBufferPrePass::Render(ID3D12GraphicsCommandList* cmdList, Heap* heap, Scene* scene, const GBufferPrePassConfig& config, const std::vector<uint32_t>* renderOrder)
+void GBufferPrePass::Render(ID3D12GraphicsCommandList* cmdList, Heap* heap, Scene* scene, const GBufferPrePassConfig& config, const std::vector<uint32_t>* renderOrder, const std::vector<bool>* tombstones)
 {
     GPU_SCOPE(cmdList, "GBuffer Pre-Pass");
 
@@ -170,6 +170,9 @@ void GBufferPrePass::Render(ID3D12GraphicsCommandList* cmdList, Heap* heap, Scen
     {
         for (uint32_t i : *renderOrder)
         {
+            if (tombstones && tombstones->at(i))
+                continue;
+
             funcDrawObject(i);
         }
     }
@@ -177,6 +180,9 @@ void GBufferPrePass::Render(ID3D12GraphicsCommandList* cmdList, Heap* heap, Scen
     {
         for (uint32_t i = 0; i < config.ObjectInstances.size(); i++)
         {
+            if (tombstones && tombstones->at(i))
+                continue;
+            
             funcDrawObject(i);
         }
     }

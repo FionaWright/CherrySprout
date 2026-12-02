@@ -4,6 +4,9 @@
 
 #include "System/pch.h"
 #include "Render/Camera.h"
+
+#include "System/Config.h"
+#include "Utils/MathUtils.h"
 #include "Utils/SharedUtils.h"
 
 void Camera::Init(const XMFLOAT3 pos, const float pitch, const float yaw)
@@ -148,23 +151,21 @@ bool Camera::IsBoundingSphereWithinFrustum(const XMFLOAT3 pos, const float radiu
     return true;
 }
 
-/*
-void Camera::GetCameraCorners(XMFLOAT3* frustumCorners, float nearPercent, float farPercent)
+void Camera::GetCameraCorners(XMFLOAT3* frustumCorners, const float nearPercent, const float farPercent) const
 {
-    auto Intersection = [](const CameraPlane& p1, const CameraPlane& p2, const CameraPlane& p3, float& nearFarOffset) -> XMFLOAT3
-        {
-            XMFLOAT3 u = Cross(p2.Normal, p3.Normal);
-            float denom = Dot(p1.Normal, u);
-            XMFLOAT3 point = Divide(
-                Add(Mult(Cross(p2.Normal, p3.Normal), p1.Distance),
-                    Add(Mult(Cross(p3.Normal, p1.Normal), p2.Distance),
-                        Mult(Cross(p1.Normal, p2.Normal), p3.Distance + nearFarOffset))), denom);
-            return point;
-        };
+    auto Intersection = [](const FrustumPlane& p1, const FrustumPlane& p2, const FrustumPlane& p3, const float nearFarOffset) -> XMFLOAT3
+    {
+        const XMFLOAT3 u = Cross(p2.Normal, p3.Normal);
+        const float denom = dot(p1.Normal, u);
 
-    float nearFarDist = SettingsManager::ms_Dynamic.FarPlane - SettingsManager::ms_Dynamic.NearPlane;
-    float nearOffset = nearFarDist * nearPercent;
-    float farOffset = -nearFarDist * (1 - farPercent);
+        return (Cross(p2.Normal, p3.Normal) * (-p1.Distance) +
+                Cross(p3.Normal, p1.Normal) * (-p2.Distance) +
+                Cross(p1.Normal, p2.Normal) * (-p3.Distance + nearFarOffset)) / denom;
+    };
+
+    const float nearFarDist = Config::GetRender().FarPlane - Config::GetRender().NearPlane;
+    const float nearOffset = nearFarDist * nearPercent;
+    const float farOffset = -nearFarDist * (1 - farPercent);
 
     frustumCorners[0] = Intersection(m_frustumPlanes[0], m_frustumPlanes[2], m_frustumPlanes[4], nearOffset); // Left, Top, Near
     frustumCorners[1] = Intersection(m_frustumPlanes[0], m_frustumPlanes[3], m_frustumPlanes[4], nearOffset); // Left, Bottom, Near
@@ -177,6 +178,7 @@ void Camera::GetCameraCorners(XMFLOAT3* frustumCorners, float nearPercent, float
     frustumCorners[7] = Intersection(m_frustumPlanes[1], m_frustumPlanes[3], m_frustumPlanes[5], farOffset); // Right, Bottom, Far
 }
 
+/*
 void Camera::GetBoundingBoxFromDir(const XMFLOAT3& origin, const XMFLOAT3& dir, float nearPercent, float farPercent, float& width, float& height, float& nearDist, float& farDist)
 {   
     XMFLOAT3 frustumCorners[8];

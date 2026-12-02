@@ -122,6 +122,8 @@ struct PathTracerConfig
 #define CHUNK_SIZE (ROOM_SIZE * 2.0f)
 struct Chunk
 {
+    bool IsTombstoned;
+
     uint32_t X, Y;
     std::vector<uint32_t> ObjectInstanceIndices;
 };
@@ -147,6 +149,7 @@ private:
     void instantiatePrefab(const Prefab& prefab, XMFLOAT3 translation, float rotation, std::vector<uint32_t>& instanceIndices);
     void loadChunk(uint32_t x, uint32_t y, const Prefab& prefab);
     void unloadChunk(uint32_t chunkIdx);
+    void loadChunksInCameraRange(const Camera* camera);
 
     float m_aspectRatio = 0.0f;
 
@@ -241,6 +244,8 @@ private:
     bool m_dirLightEnabled = true;
     bool m_animationEnabled = true;
 
+    bool m_chunkLoadingFrozen = false;
+
     RasterConfig m_rasterConfig;
     PathTracerConfig m_pathTracerConfig;
 
@@ -251,7 +256,10 @@ private:
     std::vector<bool> m_objectInstanceIsTombstoned;
     std::queue<uint32_t> m_objectInstanceTombstones;
 
+    std::unordered_map<std::string, Prefab> m_prefabs;
+
     std::vector<Chunk> m_chunks;
+    std::queue<uint32_t> m_chunkTombstones;
     uint16_t m_worldChunks[MAX_WORLD_CHUNK_COUNT][MAX_WORLD_CHUNK_COUNT]{};
 
     DirectX::XMFLOAT3 m_dirLightDir = DirectX::XMFLOAT3(-1,-1,-0.5);
