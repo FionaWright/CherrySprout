@@ -86,10 +86,10 @@ struct PathTracerConfig
     uint32_t DirectNumSamples = 1;
 
     uint32_t RestirTemporalConfidenceCapDI = 30;
-    uint32_t RestirTemporalConfidenceCapGI = 30;
+    uint32_t RestirTemporalConfidenceCapGI = 200;
     uint32_t RestirTemporalConfidenceCapPT = 30;
     uint32_t RestirSpatialConfidenceCapDI = 30;
-    uint32_t RestirSpatialConfidenceCapGI = 30;
+    uint32_t RestirSpatialConfidenceCapGI = 200;
     uint32_t RestirSpatialConfidenceCapPT = 30;
     uint32_t RestirGenCandidatesCount = 8;
     uint32_t RestirSpatialNumSamples = 5;

@@ -279,7 +279,9 @@ void TcdProject::Init(D3D* d3d)
         m_prefabRoomA = funcLoadPrefab("RoomA", {"Floor", "Wall1", "Wall2", "Wall3", "Wall4", "Door1", "Door2", "Door3", "Door4"});
         m_prefabRoomB = funcLoadPrefab("RoomB", {"Floor", "Wall1B", "Wall2B", "Wall3B", "Wall4B"});
         m_prefabs.emplace_back(funcLoadPrefab("Sphere Room", {"Sphere"}));
-        m_prefabs.emplace_back(funcLoadPrefab("Monkey Room", {"Monkey1", "Monkey2", "Monkey3"}));
+        m_prefabs.emplace_back(funcLoadPrefab("Monkey Room", {"FloorShiny", "Monkey1", "Monkey2", "Monkey3"}));
+        m_prefabs.emplace_back(funcLoadPrefab("Elephant Room", {"Elefant1", "Monochord"}));
+        m_prefabs.emplace_back(funcLoadPrefab("Cesium Room", {"FloorShiny", "Ceiling", "Cesium"}));
     }
 
     // Load starting room
@@ -460,7 +462,7 @@ void TcdProject::Init(D3D* d3d)
     // Light Sampling Distribution
     {
         float envMapScale = 1.0f;
-        float emissionScale = 1.0f;
+        float emissionScale = 0.0f; // TODO
         float punctualsScale = 1.0f;
 
         LsdConfig lsdConfig;
