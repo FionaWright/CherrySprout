@@ -25,14 +25,14 @@ struct BlasEntry
 class RtasBuilder
 {
 public:
-    void FlushAndBuild(D3D* d3d, Scene* scene, bool isAnimationEnabled);
-    void Build(ID3D12Device5* device, ID3D12GraphicsCommandList4* cmdList, Scene* scene, bool isAnimationEnabled);
+    void FlushAndBuild(D3D* d3d, Scene* scene, bool isAnimationEnabled, const std::vector<ObjectInstance>& objectInstances);
+    void Build(ID3D12Device5* device, ID3D12GraphicsCommandList4* cmdList, Scene* scene, bool isAnimationEnabled, const std::vector<ObjectInstance>& objectInstances);
     void Update(ID3D12GraphicsCommandList4* cmdList, Scene* scene);
 
     D12Resource* GetRtasResource() { return &m_tlasResult; }
 
 private:
-    void buildBlas(ID3D12Device5* device, ID3D12GraphicsCommandList4* cmdList, ID3D12Resource* vertexBuffer, ID3D12Resource* indexBuffer, Object
+    void buildBlas(ID3D12Device5* device, ID3D12GraphicsCommandList4* cmdList, ID3D12Resource* vertexBuffer, ID3D12Resource* indexBuffer, const Object
                    * object, bool isAnimationEnabled);
     void buildTlas(ID3D12Device5* device, ID3D12GraphicsCommandList4* cmdList,
                    const std::vector<D3D12_RAYTRACING_INSTANCE_DESC>& blasInstances);

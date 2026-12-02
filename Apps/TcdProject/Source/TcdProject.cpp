@@ -170,8 +170,6 @@ bool TcdProject::loadChunksInCameraRange(const Camera* camera)
 
     bool loadedChunk = false;
 
-#define LOADED_CHUNK_RANGE 2
-#define UNLOADED_CHUNK_RANGE 5
     for (int32_t xOffset = -UNLOADED_CHUNK_RANGE; xOffset <= UNLOADED_CHUNK_RANGE; ++xOffset)
         for (int32_t zOffset = -UNLOADED_CHUNK_RANGE; zOffset <= UNLOADED_CHUNK_RANGE; ++zOffset)
         {
@@ -279,7 +277,6 @@ void TcdProject::Init(D3D* d3d)
         };
 
         m_prefabRoomA = funcLoadPrefab("RoomA", {"Floor", "Wall1", "Wall2", "Wall3", "Wall4", "Door1", "Door2", "Door3", "Door4"});
-        //m_prefabRoomB = funcLoadPrefab("RoomB", {"Floor", "Wall1B", "Wall2B", "Wall3B", "Wall4B", "Door1B", "Door2B", "Door3B", "Door4B"});
         m_prefabRoomB = funcLoadPrefab("RoomB", {"Floor", "Wall1B", "Wall2B", "Wall3B", "Wall4B"});
         m_prefabs.emplace_back(funcLoadPrefab("Sphere Room", {"Sphere"}));
         m_prefabs.emplace_back(funcLoadPrefab("Monkey Room", {"Monkey1", "Monkey2", "Monkey3"}));
@@ -293,7 +290,7 @@ void TcdProject::Init(D3D* d3d)
     // RTAS
     if (d3d->GetRayTracingSupported())
     {
-        m_rtasBuilder.FlushAndBuild(d3d, &m_sceneManager.GetScene(), true);
+        m_rtasBuilder.FlushAndBuild(d3d, &m_sceneManager.GetScene(), true, m_objectInstances);
     }
 
     // Skybox
@@ -658,6 +655,15 @@ void TcdProject::Update(D3D* d3d, TimeArgs timeArgs)
         if (loadChunksInCameraRange(&m_cameraController.GetCamera()))
         {
             m_shadowMapManager.MarkMatricesDirty();
+
+            if (d3d->GetRayTracingSupported())
+            {
+                m_sceneManager.UpdateInstanceData(d3d, m_objectInstances);
+                m_rtasBuilder.FlushAndBuild(d3d, &m_sceneManager.GetScene(), true, m_objectInstances);
+
+                m_setPT.SetSRV_RTAS  (d3d->GetDevice(), SPACE_T_DEFAULT, 0, m_rtasBuilder.GetRtasResource());
+                m_setPT.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 3, &m_sceneManager.GetScene().GPU.MegaBufferInstanceData, m_objectInstances.size(), sizeof(InstanceData));
+            }
         }
     }
 

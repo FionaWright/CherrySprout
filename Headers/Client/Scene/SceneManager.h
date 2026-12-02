@@ -21,6 +21,7 @@ public:
     void LoadScene(const char* filepath, float sceneScale);
 
     void UploadScene(D3D* d3d, bool tryOverloadDDS = true);
+    void UpdateInstanceData(D3D* d3d, const std::vector<ObjectInstance>& objectInstances);
     void GenerateMipMaps(D3D* d3d, Heap* heap);
     void AddSceneTexturesToHeap(const D3D* d3d, Heap* heap) const;
 

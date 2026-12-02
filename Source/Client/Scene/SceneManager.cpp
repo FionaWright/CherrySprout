@@ -238,6 +238,44 @@ void SceneManager::UploadScene(D3D* d3d, const bool tryOverloadDDS)
     CherryPrint("Scene Uploaded");
 }
 
+void SceneManager::UpdateInstanceData(D3D* d3d, const std::vector<ObjectInstance>& objectInstances)
+{
+    std::vector<InstanceData> instanceDataList;
+
+    for (uint32_t i = 0; i < objectInstances.size(); i++)
+    {
+        const Object& obj = m_scene.CPU.Objects[objectInstances[i].ObjectIndex];
+
+        InstanceData instanceData{};
+        XMStoreFloat4x4(&instanceData.M, objectInstances[i].M);
+        XMStoreFloat4x4(&instanceData.MTI, objectInstances[i].MTI);
+        instanceData.MegaBufferOffsetVertex = obj.MegaBufferVertexOffset;
+        instanceData.MegaBufferOffsetIndex = obj.MegaBufferIndexOffset;
+        instanceData.MegaBufferCountIndex = obj.IndexCount;
+        instanceData.MaterialIndex = obj.MaterialIndex;
+        instanceDataList.emplace_back(instanceData);
+    }
+
+    const size_t instanceDataBytes = instanceDataList.size() * sizeof(InstanceData);
+    const size_t uploadHeapRequiredSize = Align(instanceDataBytes, 512);
+
+    d3d->Flush();
+    m_scene.GPU.MegaBufferInstanceData.Reset();
+    m_scene.GPU.MegaBufferInstanceData.Init_Buffer("Instance Data", d3d->GetDevice(), instanceDataBytes);
+
+    UploadHeap uploadHeap;
+    uploadHeap.Init(d3d->GetDevice(), uploadHeapRequiredSize);
+
+    {
+        const auto cmdListPtr = d3d->GetAvailableCmdList(D3D12_COMMAND_LIST_TYPE_DIRECT);
+        const auto cmdList = cmdListPtr.Get();
+        m_scene.GPU.MegaBufferInstanceData.UploadBuffer(cmdList, &uploadHeap, instanceDataList.data(), instanceDataBytes);
+        V(cmdList->Close());
+        d3d->ExecuteCommandList(cmdList);
+        d3d->Flush();
+    }
+}
+
 void SceneManager::GenerateMipMaps(D3D* d3d, Heap* heap)
 {
     if (!m_pipelineMipMaps.GetPSO())

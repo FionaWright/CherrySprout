@@ -120,6 +120,9 @@ struct PathTracerConfig
 #define MAX_WORLD_CHUNK_COUNT 200
 #define ROOM_SIZE 8.1f
 #define CHUNK_SIZE (ROOM_SIZE * 2.0f)
+#define LOADED_CHUNK_RANGE 1
+#define UNLOADED_CHUNK_RANGE 4
+
 struct Chunk
 {
     bool IsTombstoned;

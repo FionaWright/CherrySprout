@@ -10,7 +10,7 @@
 #include "Utils/D3DUtils.h"
 #include "Utils/Helper.h"
 
-void RtasBuilder::FlushAndBuild(D3D* d3d, Scene* scene, const bool isAnimationEnabled)
+void RtasBuilder::FlushAndBuild(D3D* d3d, Scene* scene, const bool isAnimationEnabled, const std::vector<ObjectInstance>& objectInstances)
 {
     // Note: Direct queue is required as you can't transition from D3D12_RESOURCE_STATE_INDEX_BUFFER in a compute queue. Buffer may be left in that state from previous rasterization passes
     d3d->Flush();
@@ -22,14 +22,14 @@ void RtasBuilder::FlushAndBuild(D3D* d3d, Scene* scene, const bool isAnimationEn
         ComPtr<ID3D12GraphicsCommandList4> cmdList4;
         V(cmdList->QueryInterface(IID_PPV_ARGS(&cmdList4)));
 
-        Build(device5.Get(), cmdList4.Get(), scene, isAnimationEnabled);
+        Build(device5.Get(), cmdList4.Get(), scene, isAnimationEnabled, objectInstances);
     }
     V(cmdList->Close());
     d3d->ExecuteCommandList(cmdList);
     d3d->Flush();
 }
 
-void RtasBuilder::Build(ID3D12Device5* device, ID3D12GraphicsCommandList4* cmdList, Scene* scene, const bool isAnimationEnabled)
+void RtasBuilder::Build(ID3D12Device5* device, ID3D12GraphicsCommandList4* cmdList, Scene* scene, const bool isAnimationEnabled, const std::vector<ObjectInstance>& objectInstances)
 {
     CherryPrint("Building RTAS...");
 
@@ -41,22 +41,24 @@ void RtasBuilder::Build(ID3D12Device5* device, ID3D12GraphicsCommandList4* cmdLi
     m_blasList.clear();
 
     m_uploadHeap = {};
-    const size_t instanceSizeInternal = sizeof(D3D12_RAYTRACING_INSTANCE_DESC) * scene->CPU.ObjectCount;
+    const size_t instanceSizeInternal = sizeof(D3D12_RAYTRACING_INSTANCE_DESC) * objectInstances.size();
     m_uploadHeap.Init(device, Align(instanceSizeInternal, 512));
 
     for (int i = 0; i < scene->CPU.ObjectCount; i++)
     {
-        buildBlas(device, cmdList, vertexBuffer->GetResource(), scene->GPU.MegaBufferIndex.GetResource(), &scene->CPU.Objects[i], isAnimationEnabled);
+        const Object& obj = scene->CPU.Objects[i];
+        buildBlas(device, cmdList, vertexBuffer->GetResource(), scene->GPU.MegaBufferIndex.GetResource(), &obj, isAnimationEnabled);
     }
 
     std::vector<D3D12_RAYTRACING_INSTANCE_DESC> blasInstances;
-    for (int i = 0; i < m_blasList.size(); i++)
+    for (int i = 0; i < objectInstances.size(); i++)
     {
-        const Object& obj = scene->CPU.Objects[i];
-        const D12Resource& blasResult = m_blasList[i].Result;
+        const uint32_t objIdx = objectInstances[i].ObjectIndex;
+        CherryAssert(objIdx < m_blasList.size());
+        const D12Resource& blasResult = m_blasList[objIdx].Result;
 
         XMFLOAT3X4 M3x4{};
-        XMStoreFloat3x4(&M3x4, obj.M);
+        XMStoreFloat3x4(&M3x4, objectInstances[i].M);
 
         D3D12_RAYTRACING_INSTANCE_DESC blasInstance = {};
         for (int c = 0; c < 3; c++)
@@ -75,7 +77,7 @@ void RtasBuilder::Build(ID3D12Device5* device, ID3D12GraphicsCommandList4* cmdLi
     CherryPrint("RTAS Built.");
 }
 
-void RtasBuilder::buildBlas(ID3D12Device5* device, ID3D12GraphicsCommandList4* cmdList, ID3D12Resource* vertexBuffer, ID3D12Resource* indexBuffer, Object* object, bool isAnimationEnabled)
+void RtasBuilder::buildBlas(ID3D12Device5* device, ID3D12GraphicsCommandList4* cmdList, ID3D12Resource* vertexBuffer, ID3D12Resource* indexBuffer, const Object* object, bool isAnimationEnabled)
 {
     BlasEntry entry = {};
     entry.GeomDesc = {};
