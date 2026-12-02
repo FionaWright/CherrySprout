@@ -182,7 +182,7 @@ void GBufferPrePass::Render(ID3D12GraphicsCommandList* cmdList, Heap* heap, Scen
         {
             if (tombstones && tombstones->at(i))
                 continue;
-            
+
             funcDrawObject(i);
         }
     }

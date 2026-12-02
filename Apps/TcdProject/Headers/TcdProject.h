@@ -118,7 +118,7 @@ struct PathTracerConfig
 };
 
 #define MAX_WORLD_CHUNK_COUNT 200
-#define ROOM_SIZE 3.0f
+#define ROOM_SIZE 8.1f
 #define CHUNK_SIZE (ROOM_SIZE * 2.0f)
 struct Chunk
 {
@@ -147,7 +147,7 @@ public:
 
 private:
     void instantiatePrefab(const Prefab& prefab, XMFLOAT3 translation, float rotation, std::vector<uint32_t>& instanceIndices);
-    void loadChunk(uint32_t x, uint32_t y, const Prefab& prefab);
+    void loadChunk(uint32_t x, uint32_t y);
     void unloadChunk(uint32_t chunkIdx);
     void loadChunksInCameraRange(const Camera* camera);
 
@@ -256,7 +256,10 @@ private:
     std::vector<bool> m_objectInstanceIsTombstoned;
     std::queue<uint32_t> m_objectInstanceTombstones;
 
-    std::unordered_map<std::string, Prefab> m_prefabs;
+    Prefab m_prefabRoomA;
+    Prefab m_prefabRoomB;
+    std::vector<Prefab> m_prefabs;
+    std::unordered_map<std::string, uint32_t> m_prefabMap;
 
     std::vector<Chunk> m_chunks;
     std::queue<uint32_t> m_chunkTombstones;

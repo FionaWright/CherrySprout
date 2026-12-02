@@ -83,10 +83,7 @@ void PrintSceneDebug(const SceneCPU* scene)
         const Object& obj = scene->Objects[i];
 
         std::cout << "[" << i << "] ";
-
-#if !NDEBUG
-        std::cout << "\"" << obj.DebugName << "\" ";
-#endif
+        std::cout << "\"" << obj.Name << "\" ";
 
         std::cout
             << "Material=" << obj.MaterialIndex
@@ -198,7 +195,8 @@ int main(const int argc, char** argv)
     //config.Path = R"(C:\Users\fionawright\build\CherrySprout\Debug\Assets\Scenes\USD\Animation\SimpleSkin\SimpleSkin.usda)";
     //config.Path = R"(C:\Users\fionawright\build\CherrySprout\Debug\Assets\Scenes\USD\Animation\RiggedFigure\RiggedFigure.usda)";
     //config.Path = R"(C:\Users\fionawright\build\CherrySprout\Debug\Assets\Scenes\USD\Animation\CesiumMan\CesiumMan.usda)";
-    config.Path = R"(C:\Users\fiona\build\CherrySprout\Debug\Assets\Scenes\USD\Animation\CesiumMan\CesiumMan.usda)";
+    //config.Path = R"(C:\Users\fiona\build\CherrySprout\Debug\Assets\Scenes\USD\Animation\CesiumMan\CesiumMan.usda)";
+    config.Path = R"(C:\Users\fionawright\build\CherrySprout\Debug\Assets\Scenes\USD\TCD\AllPrefabs.usdc)";
 
     assert(std::filesystem::exists(config.Path));
 

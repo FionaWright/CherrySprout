@@ -12,9 +12,7 @@
 
 struct Object
 {
-#if !NDEBUG
-    char* DebugName = nullptr;
-#endif
+    char* Name = nullptr;
 
     DirectX::XMMATRIX M{};
     uint32_t MaterialIndex{};
@@ -45,8 +43,8 @@ struct ObjectTransform
 struct ObjectInstance
 {
     uint32_t ObjectIndex{};
-    XMMATRIX M{};
-    XMMATRIX MTI{};
+    DirectX::XMMATRIX M{};
+    DirectX::XMMATRIX MTI{};
 
     ObjectTransform Transform{};
 };

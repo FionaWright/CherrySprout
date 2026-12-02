@@ -33,17 +33,17 @@ struct SceneConfig
     float SceneScale = 1.0f;
 };
 
+#define RANDOM_ROTATION_ENABLED 1
+
 void TcdProject::instantiatePrefab(const Prefab& prefab, const XMFLOAT3 translation, const float rotation, std::vector<uint32_t>& instanceIndices)
 {
-    const float rotationRadians = rotation * 2 * PI / 360.0f;
+    const float rotationRadians = rotation * 2.0f * PI / 360.0f;
     const XMMATRIX translationMat = XMMatrixTranslation(translation.x, translation.y, translation.z);
     const XMMATRIX rotationMat = XMMatrixRotationRollPitchYaw(0.0f, rotationRadians, 0.0f);
     const XMMATRIX instanceMat = rotationMat * translationMat;
 
-    for (uint32_t i = 0; i < prefab.ObjectIndices.size(); ++i)
+    for (unsigned int objectIndex : prefab.ObjectIndices)
     {
-        const uint32_t objectIndex = prefab.ObjectIndices[i];
-
         ObjectInstance instance;
         instance.ObjectIndex = objectIndex;
         instance.M = m_sceneManager.GetScene().CPU.Objects[objectIndex].M * instanceMat;
@@ -67,7 +67,7 @@ void TcdProject::instantiatePrefab(const Prefab& prefab, const XMFLOAT3 translat
             XMStoreFloat3(&instance.Transform.Scale, S);
         }
 
-        if (m_objectInstanceTombstones.size() > 0)
+        if (!m_objectInstanceTombstones.empty())
         {
             const uint32_t tombstone = m_objectInstanceTombstones.front();
             m_objectInstanceTombstones.pop();
@@ -87,7 +87,7 @@ void TcdProject::instantiatePrefab(const Prefab& prefab, const XMFLOAT3 translat
     }
 }
 
-void TcdProject::loadChunk(const uint32_t x, const uint32_t y, const Prefab& prefab)
+void TcdProject::loadChunk(const uint32_t x, const uint32_t y)
 {
     Chunk chunk;
     chunk.X = x;
@@ -97,12 +97,28 @@ void TcdProject::loadChunk(const uint32_t x, const uint32_t y, const Prefab& pre
     const float xBase = (static_cast<float>(x) - MAX_WORLD_CHUNK_COUNT / 2.0f) * CHUNK_SIZE;
     const float yBase = (static_cast<float>(y) - MAX_WORLD_CHUNK_COUNT / 2.0f) * CHUNK_SIZE;
 
-    auto funcLoadRoom = [&](const uint32_t offsetX, const uint32_t offsetY)
+    auto funcLoadRoom = [&](const float offsetX, const float offsetY)
     {
+        const Prefab& randPrefab = m_prefabs.at(std::rand() % m_prefabs.size());
+#if RANDOM_ROTATION_ENABLED
+        const float randRotation = static_cast<float>(std::rand() % 4) * 90.0f;
+#else
+        const float randRotation = 0.0f;
+#endif
+
+        const bool flipX = static_cast<uint32_t>(offsetX) % 2 == 0;
+        const bool flipY = static_cast<uint32_t>(offsetY) % 2 == 0;
+        const bool useFlippedRoom = flipX ^ flipY;
+
         const float xPos = xBase + ROOM_SIZE * offsetX;
         const float yPos = yBase + ROOM_SIZE * offsetY;
-        const float randRotation = (std::rand() % 4) * 90.0f;
-        instantiatePrefab(prefab, XMFLOAT3(xPos, 0.0f, yPos), randRotation, chunk.ObjectInstanceIndices);
+
+        if (useFlippedRoom)
+            instantiatePrefab(m_prefabRoomB, XMFLOAT3(xPos, 0.0f, yPos), 0.0f, chunk.ObjectInstanceIndices);
+        else
+            instantiatePrefab(m_prefabRoomA, XMFLOAT3(xPos, 0.0f, yPos), 0.0f, chunk.ObjectInstanceIndices);
+
+        instantiatePrefab(randPrefab, XMFLOAT3(xPos, 0.0f, yPos), randRotation, chunk.ObjectInstanceIndices);
     };
 
     funcLoadRoom(0,0);
@@ -112,7 +128,7 @@ void TcdProject::loadChunk(const uint32_t x, const uint32_t y, const Prefab& pre
 
     CherryAssert(chunk.ObjectInstanceIndices[0] != chunk.ObjectInstanceIndices[1]);
 
-    if (m_chunkTombstones.size() > 0)
+    if (!m_chunkTombstones.empty())
     {
         const uint32_t tombstone = m_chunkTombstones.front();
         m_chunkTombstones.pop();
@@ -132,10 +148,8 @@ void TcdProject::unloadChunk(const uint32_t chunkIdx)
     const Chunk& chunk = m_chunks[chunkIdx];
     CherryAssert(!chunk.IsTombstoned);
 
-    for (uint32_t i = 0; i < chunk.ObjectInstanceIndices.size(); ++i)
+    for (unsigned int instanceIdx : chunk.ObjectInstanceIndices)
     {
-        const uint32_t instanceIdx = chunk.ObjectInstanceIndices[i];
-
         CherryAssert(!m_objectInstanceIsTombstoned[instanceIdx]);
 
         m_objectInstanceIsTombstoned[instanceIdx] = true;
@@ -151,16 +165,16 @@ void TcdProject::unloadChunk(const uint32_t chunkIdx)
 void TcdProject::loadChunksInCameraRange(const Camera* camera)
 {
     const XMFLOAT3 camPos = camera->GetPosition();
-    const float camX = (camPos.x / CHUNK_SIZE) + MAX_WORLD_CHUNK_COUNT / 2;
-    const float camZ = (camPos.z / CHUNK_SIZE) + MAX_WORLD_CHUNK_COUNT / 2;
+    const float camX = (camPos.x / CHUNK_SIZE) + MAX_WORLD_CHUNK_COUNT / 2.0f;
+    const float camZ = (camPos.z / CHUNK_SIZE) + MAX_WORLD_CHUNK_COUNT / 2.0f;
 
 #define LOADED_CHUNK_RANGE 4
 #define UNLOADED_CHUNK_RANGE 7
     for (int32_t xOffset = -UNLOADED_CHUNK_RANGE; xOffset <= UNLOADED_CHUNK_RANGE; ++xOffset)
         for (int32_t zOffset = -UNLOADED_CHUNK_RANGE; zOffset <= UNLOADED_CHUNK_RANGE; ++zOffset)
         {
-            const int32_t x = camX + xOffset;
-            const int32_t z = camZ + zOffset;
+            const int32_t x = static_cast<int32_t>(camX) + xOffset;
+            const int32_t z = static_cast<int32_t>(camZ) + zOffset;
 
             if (x < 0 || z < 0 || x >= MAX_WORLD_CHUNK_COUNT || z >= MAX_WORLD_CHUNK_COUNT)
                 continue;
@@ -173,7 +187,7 @@ void TcdProject::loadChunksInCameraRange(const Camera* camera)
                 continue;
 
             if (requireLoading)
-                loadChunk(x, z, m_prefabs["Chessboard"]); // TODO
+                loadChunk(x, z);
             else
                 unloadChunk(chunkIdx);
         }
@@ -214,14 +228,13 @@ void TcdProject::Init(D3D* d3d)
 
     // Scene
     {
-        SceneConfig sceneConfigChess = {
-            .Name = "Chess",
-            .Filepath = "Scenes/USD/OpenChessSet/chess_set.usda",
+        SceneConfig sceneConfig = {
+            .Name = "AllPrefabs",
+            .Filepath = "Scenes/USD/TCD/AllPrefabs.usdc",
             .CameraPosition = {-0.276719, 0.445731, -0.879961},
             .CameraPitchYaw = {0.261301, 0.215631},
-            .SceneScale = 3.0f
+            .SceneScale = 1.0f
         };
-        SceneConfig sceneConfig = sceneConfigChess;
 
         m_sceneManager.LoadScene(sceneConfig.Filepath.c_str(), sceneConfig.SceneScale);
         m_sceneManager.UploadScene(d3d, true);
@@ -237,21 +250,37 @@ void TcdProject::Init(D3D* d3d)
     }
 
     // Init all prefabs
-    Prefab chessboard;
     {
-        //for (uint32_t i = 0; i < m_sceneManager.GetScene().CPU.ObjectCount; ++i)
-        //    chessboard.ObjectIndices.emplace_back(i);
-        chessboard.ObjectIndices.emplace_back(0);
+        std::unordered_map<std::string, uint32_t> objectMap;
+
+        for (uint32_t i = 0; i < m_sceneManager.GetScene().CPU.ObjectCount; i++)
+        {
+            std::string name = m_sceneManager.GetScene().CPU.Objects[i].Name;
+            name = name.substr(0, name.find_first_of('_'));
+            objectMap.insert({name, i});
+        }
+
+        auto funcLoadPrefab = [&](const std::string& name, const std::vector<std::string>& objects)
+        {
+            Prefab prefab;
+
+            for (const auto & objName : objects)
+                prefab.ObjectIndices.emplace_back(objectMap[objName]);
+
+            m_prefabMap.insert({name, m_prefabs.size()});
+            return std::move(prefab);
+        };
+
+        m_prefabRoomA = funcLoadPrefab("RoomA", {"Floor", "Wall1", "Wall2", "Wall3", "Wall4", "Door1", "Door2", "Door3", "Door4"});
+        //m_prefabRoomB = funcLoadPrefab("RoomB", {"Floor", "Wall1B", "Wall2B", "Wall3B", "Wall4B", "Door1B", "Door2B", "Door3B", "Door4B"});
+        m_prefabRoomB = funcLoadPrefab("RoomB", {"Floor", "Wall1B", "Wall2B", "Wall3B", "Wall4B"});
+        m_prefabs.emplace_back(funcLoadPrefab("Sphere Room", {"Sphere"}));
+        m_prefabs.emplace_back(funcLoadPrefab("Monkey Room", {"Monkey1", "Monkey2", "Monkey3"}));
     }
 
-    m_prefabs.insert({std::string("Chessboard"), chessboard});
-
-    // Instantiate prefab
+    // Load starting room
     {
-        loadChunk(99, 99, chessboard);
-        loadChunk(100, 100, chessboard);
-        loadChunk(101, 100, chessboard);
-        loadChunk(100, 101, chessboard);
+        loadChunk(MAX_WORLD_CHUNK_COUNT/2, MAX_WORLD_CHUNK_COUNT/2);
     }
 
     // RTAS
@@ -561,7 +590,7 @@ void TcdProject::Init(D3D* d3d)
             m_setPT.SetUAV_Tex2D(d3d->GetDevice(), SPACE_U_RESTIR_BAKE, 0, &m_texRestirDiBake, m_texRestirDiBake.GetDesc().Format);
             m_setPT.SetUAV_Tex2D(d3d->GetDevice(), SPACE_U_RESTIR_BAKE, 1, &m_texRestirGiBake, m_texRestirGiBake.GetDesc().Format);
 
-            D12Resource* vertexBuffer = m_animationEnabled ? &m_sceneManager.GetScene().GPU.MegaBufferVertexSkinned : &m_sceneManager.GetScene().GPU.MegaBufferVertexBind;
+            D12Resource* vertexBuffer = m_sceneManager.GetScene().CPU.IsAnimationInScene && m_animationEnabled ? &m_sceneManager.GetScene().GPU.MegaBufferVertexSkinned : &m_sceneManager.GetScene().GPU.MegaBufferVertexBind;
 
             m_setPT.SetSRV_RTAS  (d3d->GetDevice(), SPACE_T_DEFAULT, 0, m_rtasBuilder.GetRtasResource());
             m_setPT.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 1, vertexBuffer, m_sceneManager.GetScene().CPU.MegaBufferVertexCount, sizeof(Vertex));
@@ -664,7 +693,7 @@ void TcdProject::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList)
 
     XMMATRIX P = m_P;
 
-    D12Resource* vertexBuffer = m_animationEnabled ? &m_sceneManager.GetScene().GPU.MegaBufferVertexSkinned : &m_sceneManager.GetScene().GPU.MegaBufferVertexBind;
+    D12Resource* vertexBuffer = m_sceneManager.GetScene().CPU.IsAnimationInScene && m_animationEnabled ? &m_sceneManager.GetScene().GPU.MegaBufferVertexSkinned : &m_sceneManager.GetScene().GPU.MegaBufferVertexBind;
 
     D3D12_VERTEX_BUFFER_VIEW viewV;
     D3D12_INDEX_BUFFER_VIEW viewI;
@@ -684,7 +713,7 @@ void TcdProject::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList)
     const bool isRayTracingEnabled = isRayTracingEnabledDI || isRayTracingEnabledGI;
 
     // Update RTAS
-    if (m_animationEnabled)
+    if (m_sceneManager.GetScene().CPU.IsAnimationInScene && m_animationEnabled)
     {
         ComPtr<ID3D12GraphicsCommandList4> cmdList4;
         V(cmdList->QueryInterface(IID_PPV_ARGS(&cmdList4)));
@@ -741,7 +770,7 @@ void TcdProject::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList)
         GBufferPrePassConfig config{};
         config.FrameIndex = m_frameIdx;
         config.IsJitterEnabled = false;
-        config.IsAnimationEnabled = m_animationEnabled;
+        config.IsAnimationEnabled = m_sceneManager.GetScene().CPU.IsAnimationInScene && m_animationEnabled;
         config.JitterSeed = 1205;
         config.Camera = &m_cameraController.GetCamera();
         config.P = m_P;
@@ -762,7 +791,7 @@ void TcdProject::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList)
         config.Far = m_rasterConfig.SmFar;
         config.DirDist = m_rasterConfig.SmDirDist;
         config.DirLightDir = m_dirLightDir;
-        config.IsAnimationEnabled = m_animationEnabled;
+        config.IsAnimationEnabled = m_sceneManager.GetScene().CPU.IsAnimationInScene && m_animationEnabled;
         m_shadowMapManager.Render(d3d, cmdList, &m_heap, &m_sceneManager.GetScene(), config);
     }
 

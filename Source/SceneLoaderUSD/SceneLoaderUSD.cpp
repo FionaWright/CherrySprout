@@ -34,10 +34,8 @@ void FreeScene(SceneCPU* scene)
 
     for (int i = 0; i < scene->ObjectCount; i++)
     {
-#if !NDEBUG
-        free(scene->Objects[i].DebugName);
-        scene->Objects[i].DebugName = nullptr;
-#endif
+        free(scene->Objects[i].Name);
+        scene->Objects[i].Name = nullptr;
     }
 
     free(scene->Objects);

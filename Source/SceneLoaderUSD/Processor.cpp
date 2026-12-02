@@ -103,9 +103,7 @@ void SceneLoaderUSD::Process(const char* usdPath, const ImporterContext& importe
         const ImporterObject& impObj = importerContext.Objects[i];
         Object obj{};
 
-#if !NDEBUG
-        obj.DebugName = _strdup(impObj.Name.c_str());
-#endif
+        obj.Name = _strdup(impObj.Name.c_str());
 
         obj.MegaBufferVertexOffset  = static_cast<uint32_t>(scene->MegaBufferVertexCount);
         obj.MegaBufferIndexOffset   = static_cast<uint32_t>(scene->MegaBufferIndexCount);
