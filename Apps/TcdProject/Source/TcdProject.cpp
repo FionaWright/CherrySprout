@@ -162,11 +162,13 @@ void TcdProject::unloadChunk(const uint32_t chunkIdx)
     m_chunkTombstones.emplace(chunkIdx);
 }
 
-void TcdProject::loadChunksInCameraRange(const Camera* camera)
+bool TcdProject::loadChunksInCameraRange(const Camera* camera)
 {
     const XMFLOAT3 camPos = camera->GetPosition();
     const float camX = (camPos.x / CHUNK_SIZE) + MAX_WORLD_CHUNK_COUNT / 2.0f;
     const float camZ = (camPos.z / CHUNK_SIZE) + MAX_WORLD_CHUNK_COUNT / 2.0f;
+
+    bool loadedChunk = false;
 
 #define LOADED_CHUNK_RANGE 4
 #define UNLOADED_CHUNK_RANGE 7
@@ -187,10 +189,15 @@ void TcdProject::loadChunksInCameraRange(const Camera* camera)
                 continue;
 
             if (requireLoading)
+            {
                 loadChunk(x, z);
+                loadedChunk = true;
+            }
             else
                 unloadChunk(chunkIdx);
         }
+
+    return loadedChunk;
 }
 
 void TcdProject::Init(D3D* d3d)
@@ -647,7 +654,12 @@ void TcdProject::Update(D3D* d3d, TimeArgs timeArgs)
     }
 
     if (!m_chunkLoadingFrozen)
-        loadChunksInCameraRange(&m_cameraController.GetCamera());
+    {
+        if (loadChunksInCameraRange(&m_cameraController.GetCamera()))
+        {
+            m_shadowMapManager.MarkMatricesDirty();
+        }
+    }
 
     if (!m_lightImportanceSampler.IsInitialized() || m_lsdDirty)
     {
@@ -792,6 +804,10 @@ void TcdProject::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList)
         config.DirDist = m_rasterConfig.SmDirDist;
         config.DirLightDir = m_dirLightDir;
         config.IsAnimationEnabled = m_sceneManager.GetScene().CPU.IsAnimationInScene && m_animationEnabled;
+        config.Camera = &m_cameraController.GetCamera();
+        config.RenderOrder = m_renderOrder;
+        config.ObjectInstances = m_objectInstances;
+        config.Tombstones = m_objectInstanceIsTombstoned;
         m_shadowMapManager.Render(d3d, cmdList, &m_heap, &m_sceneManager.GetScene(), config);
     }
 

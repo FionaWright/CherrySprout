@@ -95,12 +95,12 @@ void ShadowMapManager::LoadSceneData(D3D* d3d, Heap* heap, Scene* scene)
     m_matricesDirty = true;
 }
 
-XMMATRIX ShadowMapManager::getViewMatrixDistant(const XMFLOAT3 direction, const float distance) const
+XMMATRIX ShadowMapManager::getViewMatrixDistant(const XMFLOAT3 direction, const float distance, const XMFLOAT3 center) const
 {
     const XMFLOAT3 dirLightDir = normalize(direction);
     const XMVECTOR L = XMLoadFloat3(&dirLightDir);
 
-    const XMVECTOR sceneCenter = XMVectorSet(0, 0, 0, 1);
+    const XMVECTOR sceneCenter = XMVectorSet(center.x, center.y, center.z, 1);
     const XMVECTOR lightPosition = sceneCenter - L * distance;
 
     XMVECTOR up = XMVectorSet(0, 1, 0, 0);
@@ -147,24 +147,35 @@ XMMATRIX ShadowMapManager::getProjectionMatrixPoint(const float width, const flo
     return XMMatrixPerspectiveFovLH(XMConvertToRadians(FoV), aspectRatio, nearZ, farZ);
 }
 
-void ShadowMapManager::renderSceneObjectsToBoundMap(ID3D12GraphicsCommandList* cmdList, const Scene* scene, CbvShadowMap_PerInstance& cbv) const
+void ShadowMapManager::renderSceneObjectsToBoundMap(ID3D12GraphicsCommandList* cmdList, const Scene* scene, CbvShadowMap_PerInstance& cbv, const ShadowMapConfig& config) const
 {
-    // TODO: Sort objects
-    // TODO: Frustum Cull
-
-    for (int i = 0; i < scene->CPU.ObjectCount; ++i)
+    auto funcDrawObject = [&](const uint32_t instanceIdx)
     {
-        const Object& obj = scene->CPU.Objects[i];
+        const ObjectInstance& instance = config.ObjectInstances[instanceIdx];
+        const Object& obj = scene->CPU.Objects[instance.ObjectIndex];
+        const ObjectTransform& transform = instance.Transform;
 
-        XMStoreFloat4x4(&cbv.M, obj.M);
+        //const float radius = obj.BoundingSphereRadius * std::max(transform.Scale.x, std::max(transform.Scale.y, transform.Scale.z));
+        //if (!config.Camera->IsBoundingSphereWithinFrustum(transform.Position, radius))
+        //    return;
+
+        XMStoreFloat4x4(&cbv.M, instance.M);
         cbv.MaterialIdx = obj.MaterialIndex;
         m_rootConstants.Bind_Graphics(cmdList, &cbv);
 
         cmdList->DrawIndexedInstanced(obj.IndexCount, 1, obj.MegaBufferIndexOffset, obj.MegaBufferVertexOffset, 0);
+    };
+
+    for (uint32_t i : config.RenderOrder)
+    {
+        if (config.Tombstones[i])
+            continue;
+
+        funcDrawObject(i);
     }
 }
 
-void ShadowMapManager::renderDistant(ID3D12GraphicsCommandList* cmdList, const Scene* scene, ShadowMap* shadowMap) const
+void ShadowMapManager::renderDistant(ID3D12GraphicsCommandList* cmdList, const Scene* scene, ShadowMap* shadowMap, const ShadowMapConfig& config) const
 {
     GPU_SCOPE(cmdList, "Shadow Map (Distant)");
 
@@ -186,10 +197,10 @@ void ShadowMapManager::renderDistant(ID3D12GraphicsCommandList* cmdList, const S
     XMStoreFloat4x4(&cbv.V, shadowMap->Vs[0]);
     XMStoreFloat4x4(&cbv.P, shadowMap->P);
 
-    renderSceneObjectsToBoundMap(cmdList, scene, cbv);
+    renderSceneObjectsToBoundMap(cmdList, scene, cbv, config);
 }
 
-void ShadowMapManager::renderPoint(ID3D12GraphicsCommandList* cmdList, const Scene* scene, ShadowMap* shadowMap, const XMFLOAT3 position, const float farPlane) const
+void ShadowMapManager::renderPoint(ID3D12GraphicsCommandList* cmdList, const Scene* scene, ShadowMap* shadowMap, const XMFLOAT3 position, const float farPlane, const ShadowMapConfig& config) const
 {
     GPU_SCOPE(cmdList, "Shadow Map (Point)");
 
@@ -217,7 +228,7 @@ void ShadowMapManager::renderPoint(ID3D12GraphicsCommandList* cmdList, const Sce
         cbv.PointLightPosition = position;
         cbv.FarPlane = farPlane;
 
-        renderSceneObjectsToBoundMap(cmdList, scene, cbv);
+        renderSceneObjectsToBoundMap(cmdList, scene, cbv, config);
     }
 }
 
@@ -262,7 +273,7 @@ void ShadowMapManager::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, cons
     if (m_matricesDirty)
     {
         m_shadowMapDir.Vs.resize(1);
-        m_shadowMapDir.Vs[0] = getViewMatrixDistant(config.DirLightDir, config.DirDist);
+        m_shadowMapDir.Vs[0] = getViewMatrixDistant(config.DirLightDir, config.DirDist, config.Camera->GetPosition());
 
         // Projection
         if (config.Width > 0 && config.Height > 0 && config.Near > 0 && config.Far > 0)
@@ -277,7 +288,7 @@ void ShadowMapManager::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, cons
             if (light.Type == PunctualLightType::eDistant)
             {
                 m_shadowMapPunctuals[i].Vs.resize(1);
-                m_shadowMapPunctuals[i].Vs[0] = getViewMatrixDistant(light.Position, config.DirDist);
+                m_shadowMapPunctuals[i].Vs[0] = getViewMatrixDistant(light.Position, config.DirDist, config.Camera->GetPosition());
 
                 if (config.Width > 0 && config.Height > 0 && config.Near > 0 && config.Far > 0)
                     m_shadowMapPunctuals[i].P = getProjectionMatrixDistant(config.Width, config.Height, config.Near, config.Far);
@@ -327,7 +338,7 @@ void ShadowMapManager::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, cons
 
     m_set.SetDescriptorTables_Graphics(cmdList);
 
-    renderDistant(cmdList, scene, &m_shadowMapDir);
+    renderDistant(cmdList, scene, &m_shadowMapDir, config);
 
     for (uint32_t i = 0; i < scene->CPU.MegaBufferPunctualLightsCount; i++)
     {
@@ -337,11 +348,11 @@ void ShadowMapManager::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, cons
 
         if (light.Type == PunctualLightType::eDistant)
         {
-            renderDistant(cmdList, scene, &m_shadowMapPunctuals[i]);
+            renderDistant(cmdList, scene, &m_shadowMapPunctuals[i], config);
         }
         else if (light.Type == PunctualLightType::ePoint)
         {
-            renderPoint(cmdList, scene, &m_shadowMapPunctuals[i], light.Position, config.Far);
+            renderPoint(cmdList, scene, &m_shadowMapPunctuals[i], light.Position, config.Far, config);
         }
     }
 }

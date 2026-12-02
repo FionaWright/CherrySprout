@@ -54,11 +54,11 @@ struct RasterConfig
     float ATrousPhiNGI = 0.01f;
     float ATrousPhiPGI = 0.1f;
 
-    float SmWidth = 15.0f;
-    float SmHeight = 15.0f;
+    float SmWidth = 100.0f;
+    float SmHeight = 100.0f;
     float SmNear = 0.01f;
-    float SmFar = 100.0f;
-    float SmDirDist = 50.0f;
+    float SmFar = 1000.0f;
+    float SmDirDist = 300.0f;
     float SmPcfRadius = 1.0f;
     float SmBiasDepthDistant = 0.000001f;
     float SmBiasDepthPoint = 0.001f;
@@ -149,7 +149,7 @@ private:
     void instantiatePrefab(const Prefab& prefab, XMFLOAT3 translation, float rotation, std::vector<uint32_t>& instanceIndices);
     void loadChunk(uint32_t x, uint32_t y);
     void unloadChunk(uint32_t chunkIdx);
-    void loadChunksInCameraRange(const Camera* camera);
+    bool loadChunksInCameraRange(const Camera* camera);
 
     float m_aspectRatio = 0.0f;
 
