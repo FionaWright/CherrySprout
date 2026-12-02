@@ -170,8 +170,8 @@ bool TcdProject::loadChunksInCameraRange(const Camera* camera)
 
     bool loadedChunk = false;
 
-#define LOADED_CHUNK_RANGE 4
-#define UNLOADED_CHUNK_RANGE 7
+#define LOADED_CHUNK_RANGE 2
+#define UNLOADED_CHUNK_RANGE 5
     for (int32_t xOffset = -UNLOADED_CHUNK_RANGE; xOffset <= UNLOADED_CHUNK_RANGE; ++xOffset)
         for (int32_t zOffset = -UNLOADED_CHUNK_RANGE; zOffset <= UNLOADED_CHUNK_RANGE; ++zOffset)
         {
