@@ -35,13 +35,13 @@ struct RasterConfig
     float BloomRadius = 0.0001;
     uint32_t BloomDownsampleCount = 3;
 
-    uint32_t AoPhiSamples = 6;
-    uint32_t AoHemiSamples = 10;
-    float AoHemiRadius = 50.0f;
+    uint32_t AoPhiSamples = 7;
+    uint32_t AoHemiSamples = 30;
+    float AoHemiRadius = 40.0f;
 
     uint32_t RestirNumCandidates = 8;
-    bool RestirTemporalEnabled = false;
-    bool RestirSpatialEnabled = false;
+    bool RestirTemporalEnabled = true;
+    bool RestirSpatialEnabled = true;
     bool RestirClearBuffers = true;
 
     bool IsATrousEnabled = true;

@@ -265,8 +265,8 @@ void TcdProject::Init(D3D* d3d)
             maxCbvRequiredSize += ShadowMapManager::GetCbvRequiredSize();
         }
 
-        constexpr size_t numDescriptors = 10000;
-        constexpr size_t numSceneTextureDescriptors = 5000;
+        constexpr size_t numDescriptors = 5000;
+        constexpr size_t numSceneTextureDescriptors = 1000;
         m_heap.Init("Main Heap", d3d->GetDevice(), numDescriptors, numSceneTextureDescriptors, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
         m_uploadHeapCBV.Init(d3d->GetDevice(), maxCbvRequiredSize);
 
