@@ -94,7 +94,7 @@ void AnimationManager::Skin(ID3D12GraphicsCommandList* cmdList, Scene* scene, He
         for (uint32_t i = 0; i < scene->CPU.ObjectCount; i++)
         {
             const Object& obj = scene->CPU.Objects[i];
-            if (obj.SelectedAnimationClipIdx < 0)
+            if (obj.SelectedAnimationClipIdx < 0 || obj.BoneCount == 0)
                 continue;
 
             if (coveredSkeletons.contains(obj.MegaBufferBoneOffset))
@@ -104,6 +104,7 @@ void AnimationManager::Skin(ID3D12GraphicsCommandList* cmdList, Scene* scene, He
             const uint32_t globalClipIdx = obj.SelectedAnimationClipIdx + obj.MegaBufferAnimationClipOffset;
             const AnimationClip& clip = scene->CPU.MegaBufferAnimationClips[globalClipIdx];
 
+            CherryAssert(clip.Duration > 0.0f);
             CherryAssert(clip.BoneCount == obj.BoneCount);
 
             double timeWrapped = fmod(m_time_s, clip.Duration);
@@ -234,6 +235,9 @@ void AnimationManager::Skin(ID3D12GraphicsCommandList* cmdList, Scene* scene, He
         for (uint32_t i = 0; i < scene->CPU.ObjectCount; i++)
         {
             const Object& obj = scene->CPU.Objects[i];
+
+            if (obj.BoneCount == 0)
+                continue;
 
             CbvSkinning cbv{};
             cbv.AnimType = animType;

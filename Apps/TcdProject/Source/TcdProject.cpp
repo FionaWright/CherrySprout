@@ -280,8 +280,8 @@ void TcdProject::Init(D3D* d3d)
         m_prefabRoomB = funcLoadPrefab("RoomB", {"Floor", "Wall1B", "Wall2B", "Wall3B", "Wall4B"});
         m_prefabs.emplace_back(funcLoadPrefab("Sphere Room", {"Sphere"}));
         m_prefabs.emplace_back(funcLoadPrefab("Monkey Room", {"FloorShiny", "Monkey1", "Monkey2", "Monkey3"}));
-        m_prefabs.emplace_back(funcLoadPrefab("Elephant Room", {"Elefant1", "Monochord"}));
-        m_prefabs.emplace_back(funcLoadPrefab("Cesium Room", {"FloorShiny", "Ceiling", "Cesium"}));
+        //m_prefabs.emplace_back(funcLoadPrefab("Elephant Room", {"Elefant1", "Monochord"}));
+        //m_prefabs.emplace_back(funcLoadPrefab("Cesium Room", {"FloorShiny", "Ceiling", "Cesium"}));
         m_prefabs.emplace_back(funcLoadPrefab("MC Room", {"FloorShiny", "Ceiling", "gold", "prismarine", "diamond", "iron"}));
     }
 
@@ -698,7 +698,8 @@ void TcdProject::Update(D3D* d3d, TimeArgs timeArgs)
         m_lsdDirty = false;
     }
 
-    m_animationManager.Update(deltaTime_s);
+    if (m_sceneManager.GetScene().CPU.IsAnimationInScene && m_animationEnabled)
+        m_animationManager.Update(deltaTime_s);
 }
 
 void TcdProject::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList)
@@ -706,6 +707,7 @@ void TcdProject::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList)
     GPU_SCOPE(cmdList, "Forward Backend");
 
     // Animation
+    if (m_sceneManager.GetScene().CPU.IsAnimationInScene && m_animationEnabled)
     {
         m_animationManager.Skin(cmdList, &m_sceneManager.GetScene(), &m_heap, m_animType);
     }
@@ -1240,6 +1242,7 @@ void TcdProject::RenderGUI()
 {
     Gui::BeginWindow("TcdProject", ImVec2(0, 0), ImVec2(Config::GetSystem().WindowAppGuiWidth, Config::GetSystem().RtvHeight));
 
+    ImGui::Checkbox("Animation Enabled", &m_animationEnabled);
     ImGui::Checkbox("Chunk Loading Frozen", &m_chunkLoadingFrozen);
 
     ImGui::Text("Number of Instances: %zu", m_objectInstances.size());
