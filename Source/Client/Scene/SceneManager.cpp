@@ -276,6 +276,32 @@ void SceneManager::UpdateInstanceData(D3D* d3d, const std::vector<ObjectInstance
     }
 }
 
+void SceneManager::UpdatePunctualLights(D3D* d3d, std::vector<PunctualLight>& lights)
+{
+    d3d->Flush();
+
+    const size_t lightBytes = lights.size() * sizeof(PunctualLight);
+    const size_t uploadHeapRequiredSize = Align(lightBytes, 512);
+
+    m_scene.GPU.MegaBufferPunctualLights.Reset();
+    m_scene.GPU.MegaBufferPunctualLights.Init_Buffer("Punctual Lights", d3d->GetDevice(), lightBytes);
+
+    m_scene.CPU.MegaBufferPunctualLights = lights.data(); // TODO: Memory leak, but there's no scene changing in this demo so eh
+    m_scene.CPU.MegaBufferPunctualLightsCount = lights.size();
+
+    UploadHeap uploadHeap;
+    uploadHeap.Init(d3d->GetDevice(), uploadHeapRequiredSize);
+
+    {
+        const auto cmdListPtr = d3d->GetAvailableCmdList(D3D12_COMMAND_LIST_TYPE_DIRECT);
+        const auto cmdList = cmdListPtr.Get();
+        m_scene.GPU.MegaBufferPunctualLights.UploadBuffer(cmdList, &uploadHeap, lights.data(), lightBytes);
+        V(cmdList->Close());
+        d3d->ExecuteCommandList(cmdList);
+        d3d->Flush();
+    }
+}
+
 void SceneManager::GenerateMipMaps(D3D* d3d, Heap* heap)
 {
     if (!m_pipelineMipMaps.GetPSO())

@@ -26,7 +26,7 @@ void LightImportanceSampler::Build(D3D* d3d, Heap* heap, D12Resource* envMap, Sc
     }
 
     const size_t lsdStride = config.UseAliasTables ? sizeof(AliasEntry) : sizeof(ProbabilityDistributionSample);
-    if (!m_sceneDataLoaded || lsdStride != m_lsdStride)
+    if (!m_sceneDataLoaded || lsdStride != m_lsdStride || m_numPunctuals != scene->CPU.MegaBufferPunctualLightsCount)
     {
         m_lsdStride = lsdStride;
 
@@ -490,6 +490,8 @@ void LightImportanceSampler::loadSceneData(D3D* d3d, Heap* heap, Scene* scene, D
     m_setCdfNormalize1D.SetUAV_Tex1D(d3d->GetDevice(), 0, 0, &m_envMapCdfMarginal, m_envMapCdfMarginal.GetDesc().Format);
 
     m_sceneDataLoaded = true;
+
+    CherryPrint("Loaded LSD scene data");
 }
 
 void LightImportanceSampler::initializeResources(const D3D* d3d, const D12Resource* envMap)

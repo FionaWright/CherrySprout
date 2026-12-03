@@ -85,16 +85,14 @@ struct PathTracerConfig
     uint32_t RussianRouletteMinBounces = 1;
     uint32_t DirectNumSamples = 1;
 
-    uint32_t RestirTemporalConfidenceCapDI = 30;
+    uint32_t RestirTemporalConfidenceCapDI = 100;
     uint32_t RestirTemporalConfidenceCapGI = 200;
     uint32_t RestirTemporalConfidenceCapPT = 30;
-    uint32_t RestirSpatialConfidenceCapDI = 30;
+    uint32_t RestirSpatialConfidenceCapDI = 100;
     uint32_t RestirSpatialConfidenceCapGI = 200;
     uint32_t RestirSpatialConfidenceCapPT = 30;
     uint32_t RestirGenCandidatesCount = 8;
     uint32_t RestirSpatialNumSamples = 5;
-
-    uint32_t SprNumIterations = 200;
 
     float FireFlyThreshold = 2.5f;
     float DofFocalDist = 0.1f;
@@ -129,11 +127,13 @@ struct Chunk
 
     uint32_t X, Y;
     std::vector<uint32_t> ObjectInstanceIndices;
+    std::vector<uint32_t> PunctualLightIndices;
 };
 
 struct Prefab
 {
     std::vector<uint32_t> ObjectIndices;
+    std::vector<PunctualLight> Punctuals;
 };
 
 class TcdProject final : public App
@@ -149,7 +149,8 @@ public:
     [[nodiscard]] const char* GetName() const override { return "TCD Project"; }
 
 private:
-    void instantiatePrefab(const Prefab& prefab, XMFLOAT3 translation, float rotation, std::vector<uint32_t>& instanceIndices);
+    void instantiatePrefab(const Prefab& prefab, XMFLOAT3 translation, float rotation, std::vector<uint32_t>& instanceIndices, std::vector<
+                           uint32_t>& punctualIndices);
     void loadChunk(uint32_t x, uint32_t y);
     void unloadChunk(uint32_t chunkIdx);
     bool loadChunksInCameraRange(const Camera* camera);
@@ -258,6 +259,10 @@ private:
     std::vector<ObjectInstance> m_objectInstances;
     std::vector<bool> m_objectInstanceIsTombstoned;
     std::queue<uint32_t> m_objectInstanceTombstones;
+
+    std::vector<PunctualLight> m_punctualLights;
+    std::queue<uint32_t> m_punctualTombstones;
+    uint32_t m_lightCount = 0;
 
     Prefab m_prefabRoomA;
     Prefab m_prefabRoomB;

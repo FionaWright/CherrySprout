@@ -45,6 +45,8 @@ struct ShadowMap
     uint32_t HeapIdx = UINT_MAX;
 };
 
+#define PUNCTUAL_SHADOW_MAP_UPDATE_COOLDOWN 200
+
 class ShadowMapManager
 {
 public:
@@ -89,6 +91,7 @@ private:
     D12Resource m_shadowMapPuncInfoBuffer;
 
     bool m_matricesDirty = true;
+    uint32_t m_punctualUpdateCounter = 0;
 
     std::vector<ShadowMap> m_shadowMapPunctuals;
     uint32_t m_heapBaseDistant = UINT_MAX;

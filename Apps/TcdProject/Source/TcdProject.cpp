@@ -34,8 +34,9 @@ struct SceneConfig
 };
 
 #define RANDOM_ROTATION_ENABLED 1
+#define RESTIR_TARGET_VISIBILITY_ENABLED 1
 
-void TcdProject::instantiatePrefab(const Prefab& prefab, const XMFLOAT3 translation, const float rotation, std::vector<uint32_t>& instanceIndices)
+void TcdProject::instantiatePrefab(const Prefab& prefab, const XMFLOAT3 translation, const float rotation, std::vector<uint32_t>& instanceIndices, std::vector<uint32_t>& punctualIndices)
 {
     const float rotationRadians = rotation * 2.0f * PI / 360.0f;
     const XMMATRIX translationMat = XMMatrixTranslation(translation.x, translation.y, translation.z);
@@ -85,6 +86,43 @@ void TcdProject::instantiatePrefab(const Prefab& prefab, const XMFLOAT3 translat
             m_objectInstanceIsTombstoned.emplace_back(false);
         }
     }
+
+    for (auto light : prefab.Punctuals)
+    {
+        XMMATRIX lightT = XMMatrixTranslation(light.Position.x, light.Position.y, light.Position.z);
+        lightT = lightT * instanceMat;
+
+        // Set Transform
+        {
+            XMVECTOR S;
+            XMVECTOR R;
+            XMVECTOR T;
+
+            XMMatrixDecompose(
+                &S,
+                &R,
+                &T,
+                lightT
+            );
+            XMStoreFloat3(&light.Position, T);
+        }
+
+        if (!m_punctualTombstones.empty())
+        {
+            const uint32_t tombstone = m_punctualTombstones.front();
+            m_punctualTombstones.pop();
+
+            punctualIndices.emplace_back(tombstone);
+
+            m_punctualLights[tombstone] = light;
+        }
+        else
+        {
+            punctualIndices.emplace_back(static_cast<uint32_t>(m_punctualLights.size()));
+
+            m_punctualLights.emplace_back(light);
+        }
+    }
 }
 
 void TcdProject::loadChunk(const uint32_t x, const uint32_t y)
@@ -114,11 +152,11 @@ void TcdProject::loadChunk(const uint32_t x, const uint32_t y)
         const float yPos = yBase + ROOM_SIZE * offsetY;
 
         if (useFlippedRoom)
-            instantiatePrefab(m_prefabRoomB, XMFLOAT3(xPos, 0.0f, yPos), 0.0f, chunk.ObjectInstanceIndices);
+            instantiatePrefab(m_prefabRoomB, XMFLOAT3(xPos, 0.0f, yPos), 0.0f, chunk.ObjectInstanceIndices, chunk.PunctualLightIndices);
         else
-            instantiatePrefab(m_prefabRoomA, XMFLOAT3(xPos, 0.0f, yPos), 0.0f, chunk.ObjectInstanceIndices);
+            instantiatePrefab(m_prefabRoomA, XMFLOAT3(xPos, 0.0f, yPos), 0.0f, chunk.ObjectInstanceIndices, chunk.PunctualLightIndices);
 
-        instantiatePrefab(randPrefab, XMFLOAT3(xPos, 0.0f, yPos), randRotation, chunk.ObjectInstanceIndices);
+        instantiatePrefab(randPrefab, XMFLOAT3(xPos, 0.0f, yPos), randRotation, chunk.ObjectInstanceIndices, chunk.PunctualLightIndices);
     };
 
     funcLoadRoom(0,0);
@@ -148,12 +186,18 @@ void TcdProject::unloadChunk(const uint32_t chunkIdx)
     const Chunk& chunk = m_chunks[chunkIdx];
     CherryAssert(!chunk.IsTombstoned);
 
-    for (unsigned int instanceIdx : chunk.ObjectInstanceIndices)
+    for (uint32_t instanceIdx : chunk.ObjectInstanceIndices)
     {
         CherryAssert(!m_objectInstanceIsTombstoned[instanceIdx]);
 
         m_objectInstanceIsTombstoned[instanceIdx] = true;
         m_objectInstanceTombstones.push(instanceIdx);
+    }
+
+    for (uint32_t punctualIdx : chunk.PunctualLightIndices)
+    {
+        m_punctualLights[punctualIdx].Intensity = 0.0f;
+        m_punctualTombstones.push(punctualIdx);
     }
 
     m_worldChunks[chunk.X][chunk.Y] = UINT16_MAX;
@@ -168,7 +212,7 @@ bool TcdProject::loadChunksInCameraRange(const Camera* camera)
     const float camX = (camPos.x / CHUNK_SIZE) + MAX_WORLD_CHUNK_COUNT / 2.0f;
     const float camZ = (camPos.z / CHUNK_SIZE) + MAX_WORLD_CHUNK_COUNT / 2.0f;
 
-    bool loadedChunk = false;
+    uint32_t loadedChunkCount = 0;
 
     for (int32_t xOffset = -UNLOADED_CHUNK_RANGE; xOffset <= UNLOADED_CHUNK_RANGE; ++xOffset)
         for (int32_t zOffset = -UNLOADED_CHUNK_RANGE; zOffset <= UNLOADED_CHUNK_RANGE; ++zOffset)
@@ -189,13 +233,15 @@ bool TcdProject::loadChunksInCameraRange(const Camera* camera)
             if (requireLoading)
             {
                 loadChunk(x, z);
-                loadedChunk = true;
+                loadedChunkCount++;
             }
             else
                 unloadChunk(chunkIdx);
         }
 
-    return loadedChunk;
+    if (loadedChunkCount > 0)
+        CherryPrint("Loaded " << loadedChunkCount << " chunks");
+    return loadedChunkCount > 0;
 }
 
 void TcdProject::Init(D3D* d3d)
@@ -265,24 +311,38 @@ void TcdProject::Init(D3D* d3d)
             objectMap.insert({name, i});
         }
 
-        auto funcLoadPrefab = [&](const std::string& name, const std::vector<std::string>& objects)
+        auto funcLoadPrefab = [&](const std::string& name, const std::vector<std::string>& objects, const std::vector<PunctualLight>& punctuals)
         {
             Prefab prefab;
 
             for (const auto & objName : objects)
                 prefab.ObjectIndices.emplace_back(objectMap[objName]);
 
+            prefab.Punctuals = punctuals;
+
             m_prefabMap.insert({name, m_prefabs.size()});
             return std::move(prefab);
         };
 
-        m_prefabRoomA = funcLoadPrefab("RoomA", {"Floor", "Wall1", "Wall2", "Wall3", "Wall4", "Door1", "Door2", "Door3", "Door4"});
-        m_prefabRoomB = funcLoadPrefab("RoomB", {"Floor", "Wall1B", "Wall2B", "Wall3B", "Wall4B"});
-        m_prefabs.emplace_back(funcLoadPrefab("Sphere Room", {"Sphere"}));
-        m_prefabs.emplace_back(funcLoadPrefab("Monkey Room", {"FloorShiny", "Monkey1", "Monkey2", "Monkey3"}));
-        //m_prefabs.emplace_back(funcLoadPrefab("Elephant Room", {"Elefant1", "Monochord"}));
-        //m_prefabs.emplace_back(funcLoadPrefab("Cesium Room", {"FloorShiny", "Ceiling", "Cesium"}));
-        m_prefabs.emplace_back(funcLoadPrefab("MC Room", {"FloorShiny", "Ceiling", "gold", "prismarine", "diamond", "iron"}));
+        PunctualLight lightPurple;
+        lightPurple.Type = PunctualLightType::ePoint;
+        lightPurple.Color = XMFLOAT3(1,0,1);
+        lightPurple.Intensity = 100.0f;
+        lightPurple.Position = XMFLOAT3(-2, 0.68f, 3);
+
+        PunctualLight lightCyan;
+        lightCyan.Type = PunctualLightType::ePoint;
+        lightCyan.Color = XMFLOAT3(0,1,1);
+        lightCyan.Intensity = 100.0f;
+        lightCyan.Position = XMFLOAT3(-0.4, 1.22f, -1.5f);
+
+        m_prefabRoomA = funcLoadPrefab("RoomA", {"Floor", "Wall1", "Wall2", "Wall3", "Wall4", "Door1", "Door2", "Door3", "Door4"}, {});
+        m_prefabRoomB = funcLoadPrefab("RoomB", {"Floor", "Wall1B", "Wall2B", "Wall3B", "Wall4B"}, {});
+        m_prefabs.emplace_back(funcLoadPrefab("Sphere Room", {"Sphere"}, {}));
+        m_prefabs.emplace_back(funcLoadPrefab("Monkey Room", {"FloorShiny", "Monkey1", "Monkey2", "Monkey3"}, {}));
+        m_prefabs.emplace_back(funcLoadPrefab("Elephant Room", {"Elefant1", "Monochord"}, {}));
+        m_prefabs.emplace_back(funcLoadPrefab("Cesium Room", {"FloorShiny", "Ceiling", "Cesium"}, {}));
+        m_prefabs.emplace_back(funcLoadPrefab("MC Room", {"FloorShiny", "Ceiling", "gold", "prismarine", "diamond", "iron"}, { lightPurple, lightCyan }));
     }
 
     // Load starting room
@@ -659,6 +719,16 @@ void TcdProject::Update(D3D* d3d, TimeArgs timeArgs)
         {
             m_shadowMapManager.MarkMatricesDirty();
 
+            m_lsdDirty = true;
+            m_lightImportanceSampler.MarkSceneDataDirty();
+
+            m_sceneManager.UpdatePunctualLights(d3d, m_punctualLights);
+            m_shadowMapManager.LoadSceneData(d3d, &m_heap, &m_sceneManager.GetScene());
+
+            m_setPT.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 5, &m_sceneManager.GetScene().GPU.MegaBufferPunctualLights, m_sceneManager.GetScene().CPU.MegaBufferPunctualLightsCount, sizeof(PunctualLight));
+            m_setLighting.SetSRV_Buffer (d3d->GetDevice(), 0, 1, &m_sceneManager.GetScene().GPU.MegaBufferPunctualLights, m_sceneManager.GetScene().CPU.MegaBufferPunctualLightsCount, sizeof(PunctualLight));
+            m_setLighting.SetSRV_Buffer (d3d->GetDevice(), 0, 2, m_shadowMapManager.GetShadowMapPuncInfo(), m_sceneManager.GetScene().CPU.MegaBufferPunctualLightsCount, sizeof(ShadowMapPuncInfo));
+
             if (d3d->GetRayTracingSupported())
             {
                 m_sceneManager.UpdateInstanceData(d3d, m_objectInstances);
@@ -673,7 +743,7 @@ void TcdProject::Update(D3D* d3d, TimeArgs timeArgs)
     if (!m_lightImportanceSampler.IsInitialized() || m_lsdDirty)
     {
         float envMapScale = 1.0f;
-        float emissionScale = 1.0f;
+        float emissionScale = 0.0f;
         float punctualsScale = 1.0f;
 
         LsdConfig lsdConfig;

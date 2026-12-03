@@ -22,6 +22,7 @@ public:
 
     void UploadScene(D3D* d3d, bool tryOverloadDDS = true);
     void UpdateInstanceData(D3D* d3d, const std::vector<ObjectInstance>& objectInstances);
+    void UpdatePunctualLights(D3D* d3d, std::vector<PunctualLight>& lights);
     void GenerateMipMaps(D3D* d3d, Heap* heap);
     void AddSceneTexturesToHeap(const D3D* d3d, Heap* heap) const;
 

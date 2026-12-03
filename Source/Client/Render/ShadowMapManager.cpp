@@ -153,11 +153,6 @@ void ShadowMapManager::renderSceneObjectsToBoundMap(ID3D12GraphicsCommandList* c
     {
         const ObjectInstance& instance = config.ObjectInstances[instanceIdx];
         const Object& obj = scene->CPU.Objects[instance.ObjectIndex];
-        const ObjectTransform& transform = instance.Transform;
-
-        //const float radius = obj.BoundingSphereRadius * std::max(transform.Scale.x, std::max(transform.Scale.y, transform.Scale.z));
-        //if (!config.Camera->IsBoundingSphereWithinFrustum(transform.Position, radius))
-        //    return;
 
         XMStoreFloat4x4(&cbv.M, instance.M);
         cbv.MaterialIdx = obj.MaterialIndex;
@@ -339,6 +334,12 @@ void ShadowMapManager::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, cons
     m_set.SetDescriptorTables_Graphics(cmdList);
 
     renderDistant(cmdList, scene, &m_shadowMapDir, config);
+
+    m_punctualUpdateCounter++;
+    if (m_punctualUpdateCounter < PUNCTUAL_SHADOW_MAP_UPDATE_COOLDOWN)
+        return;
+
+    m_punctualUpdateCounter = 0;
 
     for (uint32_t i = 0; i < scene->CPU.MegaBufferPunctualLightsCount; i++)
     {
