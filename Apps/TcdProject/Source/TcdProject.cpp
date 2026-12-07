@@ -734,12 +734,12 @@ void TcdProject::Update(D3D* d3d, TimeArgs timeArgs)
         m_cameraController.GetCamera().UpdateFrustum(VP);
     }
 
+    m_shadowMapManager.MarkMatricesDirty();
+
     if (!m_chunkLoadingFrozen)
     {
         if (loadChunksInCameraRange(&m_cameraController.GetCamera()))
         {
-            m_shadowMapManager.MarkMatricesDirty();
-
             m_lsdDirty = true;
             m_lightImportanceSampler.MarkSceneDataDirty();
 

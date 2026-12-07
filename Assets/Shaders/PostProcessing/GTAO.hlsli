@@ -94,6 +94,7 @@ float raymarchAo(
 
 void gtaoUpdateThetas(
     inout float maxCos,
+    inout float prevCos,
 
     Texture2D texDepth,
     float4x4 invV,
@@ -122,12 +123,23 @@ void gtaoUpdateThetas(
     float3 vec = normalize(pos - cameraPos);
 
 #ifdef REL_VIEW_VECTOR
-    float new_cos = (dot(vec, -normalize(cameraPos)));
+    float newCos = (dot(vec, -normalize(cameraPos)));
 #else
-    float new_cos = (-vec.z);
+    float newCos = (-vec.z);
 #endif
 
-    maxCos = max(new_cos, maxCos);
+#define GTAO_ATTENUATION 0.9f
+
+    if (newCos >= prevCos)
+    {
+        maxCos = max(newCos, maxCos);
+    }
+    else
+    {
+        maxCos = lerp(prevCos, newCos, GTAO_ATTENUATION);
+    }
+
+    prevCos = newCos;
 }
 
 float aoIntegral(float a, float b,float gamma)
@@ -172,8 +184,6 @@ float GTAO(
     float randomRotation = PI * Rand01(rngInfo);
     float randomRadius = hemiRadius + (0.5f * hemiRadius * (Rand01(rngInfo) - 0.5f));
 
-    // TODO: Attentuation
-
     for (uint i = 0; i < numPhiSamples; i++)
     {
         float phi = randomRotation + PI * float(i) / float(numPhiSamples);
@@ -182,11 +192,14 @@ float GTAO(
         float maxCos1 = -1.0f;
         float maxCos2 = -1.0f;
 
+        float prevCos1 = 0.0f;
+        float prevCos2 = 0.0f;
+
         // TODO: minus cache
         for (uint hemi = 1; hemi < numHemiSamples; hemi++)
         {
-            gtaoUpdateThetas(maxCos1, texDepth, invV, invP, randomRadius, hemi, pixelUV, dim, cameraPos, 1, ssDir);
-            gtaoUpdateThetas(maxCos2, texDepth, invV, invP, randomRadius, hemi, pixelUV, dim, cameraPos, -1, ssDir);
+            gtaoUpdateThetas(maxCos1, prevCos1, texDepth, invV, invP, randomRadius, hemi, pixelUV, dim, cameraPos, 1, ssDir);
+            gtaoUpdateThetas(maxCos2, prevCos2, texDepth, invV, invP, randomRadius, hemi, pixelUV, dim, cameraPos, -1, ssDir);
         }
 
         float theta1 = acos(maxCos1);

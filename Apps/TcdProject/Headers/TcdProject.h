@@ -35,9 +35,9 @@ struct RasterConfig
     float BloomRadius = 0.0001;
     uint32_t BloomDownsampleCount = 3;
 
-    uint32_t AoPhiSamples = 7;
-    uint32_t AoHemiSamples = 30;
-    float AoHemiRadius = 40.0f;
+    uint32_t AoPhiSamples = 6;
+    uint32_t AoHemiSamples = 24;
+    float AoHemiRadius = 10.0f;
 
     uint32_t RestirNumCandidates = 8;
     bool RestirTemporalEnabled = true;
@@ -59,8 +59,8 @@ struct RasterConfig
     float ATrousPhiNGI = 0.01f;
     float ATrousPhiPGI = 0.1f;
 
-    float SmWidth = 25.0f;
-    float SmHeight = 25.0f;
+    float SmWidth = 50.0f;
+    float SmHeight = 50.0f;
     float SmNear = 0.01f;
     float SmFar = 1000.0f;
     float SmDirDist = 300.0f;
@@ -245,7 +245,7 @@ private:
     SceneManager m_sceneManager;
     AnimationManager m_animationManager;
     LightImportanceSampler m_lightImportanceSampler;
-    AnimationType m_animType = AnimationType::eLBS;
+    AnimationType m_animType = AnimationType::eDQS;
 
     bool m_cameraDirty = true;
     bool m_skyboxEnabled = true;
