@@ -20,4 +20,4 @@ https://microsoft.github.io/DirectX-Specs/d3d/HLSL_SM_6_6_Int64_and_Float_Atomic
 
 https://www.cs.cornell.edu/~srm/publications/EGSR07-btdf.pdf
 
-https://pbr-book.org/4ed/contents
+https://pbr-book.org/4ed/
