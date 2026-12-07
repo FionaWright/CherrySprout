@@ -23,8 +23,6 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
     float3 bloom = gBloom[pixelCoord].rgb;
 
 	float3 v = lerp(primal, bloom, gCBV.BloomBlendFraction);
-	//float3 v = primal + bloom;
-	//float3 v = bloom;
 
     if (gCBV.PostProcessingEnabled)
         v = PostProcess(v, gCBV.Exposure, gCBV.ToneMapWhitePoint, true);

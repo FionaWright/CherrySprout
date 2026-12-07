@@ -15,10 +15,7 @@
 
 void ShadowMapManager::Init(ID3D12Device* device, Heap* heap, UploadHeap* uploadHeapCBV)
 {
-    m_heapDSV.Init("Shadow Map Heap DSV", device, MAX_SHADOW_MAPS, 0, D3D12_DESCRIPTOR_HEAP_TYPE_DSV);
-
     m_shadowMapDir.Resource.Init_Depth2D("Shadow Map Dir", device, SHADOW_MAP_RESO_DISTANT, SHADOW_MAP_RESO_DISTANT);
-    m_shadowMapDir.DsvHeapIndices.emplace_back(CreateDSV(device, &m_heapDSV, &m_shadowMapDir.Resource, SHADOW_MAP_FORMAT_DEPTH));
 
     D3D12_STATIC_SAMPLER_DESC sampler = {};
     InitializeSamplerLinearClamp(&sampler);
@@ -46,6 +43,9 @@ void ShadowMapManager::Init(ID3D12Device* device, Heap* heap, UploadHeap* upload
 void ShadowMapManager::LoadSceneData(D3D* d3d, Heap* heap, Scene* scene)
 {
     CherryAssert(scene->CPU.MegaBufferPunctualLightsCount + 1 < MAX_SHADOW_MAPS);
+
+    m_heapDSV.Init("Shadow Map Heap DSV", d3d->GetDevice(), MAX_SHADOW_MAPS, 0, D3D12_DESCRIPTOR_HEAP_TYPE_DSV);
+    m_shadowMapDir.DsvHeapIndices.emplace_back(CreateDSV(d3d->GetDevice(), &m_heapDSV, &m_shadowMapDir.Resource, SHADOW_MAP_FORMAT_DEPTH));
 
     m_shadowMapPunctuals.clear();
     m_shadowMapPunctuals.resize(scene->CPU.MegaBufferPunctualLightsCount);

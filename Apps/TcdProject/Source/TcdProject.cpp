@@ -343,6 +343,7 @@ void TcdProject::Init(D3D* d3d)
         m_prefabs.emplace_back(funcLoadPrefab("Elephant Room", {"Elefant1", "Monochord"}, {}));
         m_prefabs.emplace_back(funcLoadPrefab("Cesium Room", {"FloorShiny", "Ceiling", "Cesium"}, {}));
         m_prefabs.emplace_back(funcLoadPrefab("MC Room", {"FloorShiny", "Ceiling", "gold", "prismarine", "diamond", "iron"}, { lightPurple, lightCyan }));
+        m_prefabs.emplace_back(funcLoadPrefab("King Room", {"FloorShiny", "King1", "King2", "King3", "King4"}, {}));
     }
 
     // Load starting room
@@ -503,12 +504,17 @@ void TcdProject::Init(D3D* d3d)
 
     // Accum
     {
+        m_rootConstantsAccum.Init(0, 0, sizeof(CbvAccumulate));
+
+        m_rootSigAccum.AddRootConstants(&m_rootConstantsAccum);
         m_rootSigAccum.AddSrvRange(0, 7);
         m_rootSigAccum.AddUavRange(0, 1);
         m_rootSigAccum.Init(d3d->GetDevice());
 
         m_setAccumDI.Init(&m_heap);
+        m_setAccumDI.SetHasRootConstants();
         m_setAccumGI.Init(&m_heap);
+        m_setAccumGI.SetHasRootConstants();
 
         V(m_pipelineAccum.InitCompute(d3d->GetDevice(), "Compute/TemporalAccumulateCS.hlsl", m_rootSigAccum.Get(), m_compileArgs));
 
@@ -1020,6 +1026,11 @@ void TcdProject::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList)
         cmdList->SetComputeRootSignature(m_rootSigAccum.Get());
         cmdList->SetPipelineState(m_pipelineAccum.GetPSO());
 
+        CbvAccumulate cbv;
+        cbv.Alpha = m_rasterConfig.RestirDiAccumAlpha;
+        cbv.FireflyThreshold = m_rasterConfig.RestirDiAccumFT;
+        m_rootConstantsAccum.Bind_Compute(cmdList, &cbv);
+
         m_texRestirDiAccum.Transition(cmdList, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
 
         m_setAccumDI.TransitionAllSRVToShaderResource(cmdList);
@@ -1035,10 +1046,16 @@ void TcdProject::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList)
         }
     }
 
+    // Accumulation Pass (GI)
     if (isRayTracingEnabledGI)
     {
         cmdList->SetComputeRootSignature(m_rootSigAccum.Get());
         cmdList->SetPipelineState(m_pipelineAccum.GetPSO());
+
+        CbvAccumulate cbv;
+        cbv.Alpha = m_rasterConfig.RestirGiAccumAlpha;
+        cbv.FireflyThreshold = m_rasterConfig.RestirGiAccumFT;
+        m_rootConstantsAccum.Bind_Compute(cmdList, &cbv);
 
         m_texRestirGiAccum.Transition(cmdList, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
 
@@ -1400,6 +1417,10 @@ void TcdProject::RenderGUI()
     ImGui::Indent(IM_GUI_INDENTATION);
     {
         GuiUtils::FwInputUInt("Num Candidates##ReSTIR", &m_rasterConfig.RestirNumCandidates);
+        GuiUtils::FwInputFloat("Accum Alpha (DI)##ReSTIR", &m_rasterConfig.RestirDiAccumAlpha);
+        GuiUtils::FwInputFloat("Accum Alpha (GI)##ReSTIR", &m_rasterConfig.RestirGiAccumAlpha);
+        GuiUtils::FwInputFloat("Accum FT (DI)##ReSTIR", &m_rasterConfig.RestirDiAccumFT);
+        GuiUtils::FwInputFloat("Accum FT (GI)##ReSTIR", &m_rasterConfig.RestirGiAccumFT);
         ImGui::Checkbox("Temporal Enabled##ReSTIR", &m_rasterConfig.RestirTemporalEnabled);
         ImGui::Checkbox("Spatial Enabled##ReSTIR", &m_rasterConfig.RestirSpatialEnabled);
         m_rasterConfig.RestirClearBuffers |= ImGui::Button("Clear Buffers##ReSTIR");

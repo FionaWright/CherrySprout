@@ -1,3 +1,4 @@
+#include "Utils/CBVs.h"
 #include "Utils/HlslUtils.hlsli"
 #include "Utils/SharedUtils.h"
 
@@ -11,6 +12,8 @@ Texture2D<float4> gPrevAccum : register(t6);
 
 RWTexture2D<float4> gAccum : register(u0);
 
+ConstantBuffer<CbvAccumulate> gCBV : register(b0);
+
 [numthreads(16, 16, 1)]
 void CSMain(uint3 DTid : SV_DispatchThreadID)
 {
@@ -23,6 +26,13 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
         return;
 
     float3 src = gSource[pixelCoord].rgb;
+
+    if (gCBV.FireflyThreshold > 0.0f)
+    {
+        float src_lum = Luminance(src);
+        if (src_lum > gCBV.FireflyThreshold)
+            src *= gCBV.FireflyThreshold / src_lum;
+    }
 
     float2 mv = gMVs[pixelCoord].xy;
 
@@ -52,13 +62,7 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
         return;
     }
 
-#define FIREFLY_THRESHOLD 2.0f
-    float src_lum = Luminance(src);
-    if (src_lum > FIREFLY_THRESHOLD)
-        src *= FIREFLY_THRESHOLD / src_lum;
-
     float3 accum = gPrevAccum[prevCoord].rgb;
-    float alpha = 0.05f;
 
-    gAccum[pixelCoord].rgb = lerp(accum, src, alpha);
+    gAccum[pixelCoord].rgb = lerp(accum, src, gCBV.Alpha);
 }

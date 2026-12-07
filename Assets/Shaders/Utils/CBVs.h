@@ -359,4 +359,11 @@ struct CbvAO
     hlsl::uint FrameIdx;
 };
 
+struct CbvAccumulate
+{
+    float Alpha;
+    float FireflyThreshold;
+    hlsl::float2 p;
+};
+
 #endif

@@ -44,12 +44,17 @@ struct RasterConfig
     bool RestirSpatialEnabled = true;
     bool RestirClearBuffers = true;
 
+    float RestirDiAccumAlpha = 0.05f;
+    float RestirGiAccumAlpha = 0.3f;
+    float RestirDiAccumFT = 2.0f;
+    float RestirGiAccumFT = 0.5f;
+
     bool IsATrousEnabled = true;
     uint32_t ATrousNumIterationsDI = 2;
     float ATrousPhiCDI = 3.0f;
     float ATrousPhiNDI = 0.1f;
     float ATrousPhiPDI = 0.1f;
-    uint32_t ATrousNumIterationsGI = 2;
+    uint32_t ATrousNumIterationsGI = 3;
     float ATrousPhiCGI = 0.5f;
     float ATrousPhiNGI = 0.01f;
     float ATrousPhiPGI = 0.1f;
@@ -85,10 +90,10 @@ struct PathTracerConfig
     uint32_t RussianRouletteMinBounces = 1;
     uint32_t DirectNumSamples = 1;
 
-    uint32_t RestirTemporalConfidenceCapDI = 100;
+    uint32_t RestirTemporalConfidenceCapDI = 5;
     uint32_t RestirTemporalConfidenceCapGI = 200;
     uint32_t RestirTemporalConfidenceCapPT = 30;
-    uint32_t RestirSpatialConfidenceCapDI = 100;
+    uint32_t RestirSpatialConfidenceCapDI = 5;
     uint32_t RestirSpatialConfidenceCapGI = 200;
     uint32_t RestirSpatialConfidenceCapPT = 30;
     uint32_t RestirGenCandidatesCount = 8;
@@ -186,6 +191,7 @@ private:
     RootSig m_rootSigAccum;
     DescriptorSet m_setAccumDI;
     DescriptorSet m_setAccumGI;
+    RootConstants m_rootConstantsAccum;
 
     Pipeline m_pipelinePostProcess;
     RootSig m_rootSigPostProcess;
