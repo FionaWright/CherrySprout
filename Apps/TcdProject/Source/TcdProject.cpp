@@ -325,7 +325,10 @@ void TcdProject::Init(D3D* d3d)
             Prefab prefab;
 
             for (const auto & objName : objects)
+            {
+                CherryAssert(objectMap.contains(objName));
                 prefab.ObjectIndices.emplace_back(objectMap[objName]);
+            }
 
             prefab.Punctuals = punctuals;
 
@@ -350,12 +353,12 @@ void TcdProject::Init(D3D* d3d)
         m_prefabRoomA = funcLoadPrefab("RoomA", {"Floor", "Wall1", "Wall2", "Wall3", "Wall4", "Door1", "Door2", "Door3", "Door4"}, {});
         m_prefabRoomB = funcLoadPrefab("RoomB", {"Floor", "Wall1B", "Wall2B", "Wall3B", "Wall4B"}, {});
         m_prefabs.emplace_back(funcLoadPrefab("Sphere Room", {"Sphere"}, {}));
-        m_prefabs.emplace_back(funcLoadPrefab("Monkey Room", {"FloorShiny", "Monkey1", "Monkey2", "Monkey3"}, {}));
+        m_prefabs.emplace_back(funcLoadPrefab("Monkey Room", {"FloorWood", "Monkey1", "Monkey2", "Monkey3"}, {}));
         m_prefabs.emplace_back(funcLoadPrefab("Elephant Room", {"Elefant1", "MonochordBase", "MonochordVib"}, {}));
-        m_prefabs.emplace_back(funcLoadPrefab("Cesium Room", {"FloorShiny", "Ceiling", "Cesium"}, {}));
-        m_prefabs.emplace_back(funcLoadPrefab("MC Room", {"FloorShiny", "Ceiling", "gold", "prismarine", "diamond", "iron"}, { lightPurple, lightCyan }));
-        m_prefabs.emplace_back(funcLoadPrefab("King Room", {"FloorShiny", "King1", "King2", "King3", "King4"}, {}));
-        m_prefabs.emplace_back(funcLoadPrefab("Rock Room", {"FountainMain", "CeilingCircle", "Water", "Rock1", "Rock2", "Rock3", "Rock4", "WallCircle"}, {}, false));
+        m_prefabs.emplace_back(funcLoadPrefab("Cesium Room", {"FloorGravel", "Ceiling", "Cesium"}, {}));
+        m_prefabs.emplace_back(funcLoadPrefab("MC Room", {"Ceiling", "gold", "prismarine", "diamond", "iron"}, { lightPurple, lightCyan }));
+        m_prefabs.emplace_back(funcLoadPrefab("King Room", {"FloorStars", "King1", "King2", "King3", "King4"}, {}));
+        m_prefabs.emplace_back(funcLoadPrefab("Rock Room", {"FloorGravel", "FountainMain", "CeilingCircle", "Water", "Rock1", "Rock2", "Rock3", "Rock4", "WallCircle"}, {}, false));
     }
 
     // Load starting room
@@ -963,6 +966,7 @@ void TcdProject::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList)
             m_setPT.SetUAV_Buffer(d3d->GetDevice(), SPACE_U_DEFAULT, 7, m_restirManager.GetReservoirBufferPT(), m_restirManager.GetNumReservoirsPT(), sizeof(ReservoirPT));
             m_setPT.SetUAV_Buffer(d3d->GetDevice(), SPACE_U_DEFAULT, 8, m_restirManager.GetContextsBuffer(), m_restirManager.GetNumContexts(), sizeof(ContextSSPoint));
 
+            m_rasterConfig.RestirClearBuffers = true;
             m_restirBuffersDirty = false;
         }
 

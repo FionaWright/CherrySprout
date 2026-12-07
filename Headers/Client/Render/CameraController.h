@@ -21,7 +21,7 @@ private:
     Camera m_camera;
     float m_speedScroll = 5.0f;
     float m_speedPan = 0.02f;
-    float m_speedWASD = 1.0f;
+    float m_speedWASD = 3.0f;
     float m_rotationSpeed = 0.01f;
 };
 
