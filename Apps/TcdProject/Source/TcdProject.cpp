@@ -36,14 +36,14 @@ struct SceneConfig
 #define RANDOM_ROTATION_ENABLED 1
 #define RESTIR_TARGET_VISIBILITY_ENABLED 1
 
-void TcdProject::instantiatePrefab(const Prefab& prefab, const XMFLOAT3 translation, const float rotation, std::vector<uint32_t>& instanceIndices, std::vector<uint32_t>& punctualIndices)
+void TcdProject::instantiatePrefab(const Prefab* prefab, const XMFLOAT3 translation, const float rotation, std::vector<uint32_t>& instanceIndices, std::vector<uint32_t>& punctualIndices)
 {
     const float rotationRadians = rotation * 2.0f * PI / 360.0f;
     const XMMATRIX translationMat = XMMatrixTranslation(translation.x, translation.y, translation.z);
     const XMMATRIX rotationMat = XMMatrixRotationRollPitchYaw(0.0f, rotationRadians, 0.0f);
     const XMMATRIX instanceMat = rotationMat * translationMat;
 
-    for (unsigned int objectIndex : prefab.ObjectIndices)
+    for (unsigned int objectIndex : prefab->ObjectIndices)
     {
         ObjectInstance instance;
         instance.ObjectIndex = objectIndex;
@@ -87,7 +87,7 @@ void TcdProject::instantiatePrefab(const Prefab& prefab, const XMFLOAT3 translat
         }
     }
 
-    for (auto light : prefab.Punctuals)
+    for (auto light : prefab->Punctuals)
     {
         XMMATRIX lightT = XMMatrixTranslation(light.Position.x, light.Position.y, light.Position.z);
         lightT = lightT * instanceMat;
@@ -137,24 +137,33 @@ void TcdProject::loadChunk(const uint32_t x, const uint32_t y)
 
     auto funcLoadRoom = [&](const float offsetX, const float offsetY)
     {
-        const Prefab& randPrefab = m_prefabs.at(std::rand() % m_prefabs.size());
+        const bool flipX = static_cast<uint32_t>(offsetX) % 2 == 0;
+        const bool flipY = static_cast<uint32_t>(offsetY) % 2 == 0;
+        const bool useFlippedRoom = flipX ^ flipY;
+
+        m_prefabSelectIdx = (m_prefabSelectIdx + ((std::rand() & 1) == 0 ? 1 : 2)) % m_prefabs.size();
+        Prefab* randPrefab = &m_prefabs.at(m_prefabSelectIdx);
+        bool validPrefabFound = !useFlippedRoom || randPrefab->IsFlippable;
+        while (!validPrefabFound)
+        {
+            m_prefabSelectIdx = (m_prefabSelectIdx + ((std::rand() & 1) == 0 ? 1 : 2)) % m_prefabs.size();
+            randPrefab = &m_prefabs.at(m_prefabSelectIdx);
+            validPrefabFound = !useFlippedRoom || randPrefab->IsFlippable;
+        }
+
 #if RANDOM_ROTATION_ENABLED
         const float randRotation = static_cast<float>(std::rand() % 4) * 90.0f;
 #else
         const float randRotation = 0.0f;
 #endif
 
-        const bool flipX = static_cast<uint32_t>(offsetX) % 2 == 0;
-        const bool flipY = static_cast<uint32_t>(offsetY) % 2 == 0;
-        const bool useFlippedRoom = flipX ^ flipY;
-
         const float xPos = xBase + ROOM_SIZE * offsetX;
         const float yPos = yBase + ROOM_SIZE * offsetY;
 
         if (useFlippedRoom)
-            instantiatePrefab(m_prefabRoomB, XMFLOAT3(xPos, 0.0f, yPos), 0.0f, chunk.ObjectInstanceIndices, chunk.PunctualLightIndices);
+            instantiatePrefab(&m_prefabRoomB, XMFLOAT3(xPos, 0.0f, yPos), 0.0f, chunk.ObjectInstanceIndices, chunk.PunctualLightIndices);
         else
-            instantiatePrefab(m_prefabRoomA, XMFLOAT3(xPos, 0.0f, yPos), 0.0f, chunk.ObjectInstanceIndices, chunk.PunctualLightIndices);
+            instantiatePrefab(&m_prefabRoomA, XMFLOAT3(xPos, 0.0f, yPos), 0.0f, chunk.ObjectInstanceIndices, chunk.PunctualLightIndices);
 
         instantiatePrefab(randPrefab, XMFLOAT3(xPos, 0.0f, yPos), randRotation, chunk.ObjectInstanceIndices, chunk.PunctualLightIndices);
     };
@@ -311,7 +320,7 @@ void TcdProject::Init(D3D* d3d)
             objectMap.insert({name, i});
         }
 
-        auto funcLoadPrefab = [&](const std::string& name, const std::vector<std::string>& objects, const std::vector<PunctualLight>& punctuals)
+        auto funcLoadPrefab = [&](const std::string& name, const std::vector<std::string>& objects, const std::vector<PunctualLight>& punctuals, bool isFlippable = true)
         {
             Prefab prefab;
 
@@ -319,6 +328,8 @@ void TcdProject::Init(D3D* d3d)
                 prefab.ObjectIndices.emplace_back(objectMap[objName]);
 
             prefab.Punctuals = punctuals;
+
+            prefab.IsFlippable = isFlippable;
 
             m_prefabMap.insert({name, m_prefabs.size()});
             return std::move(prefab);
@@ -340,10 +351,11 @@ void TcdProject::Init(D3D* d3d)
         m_prefabRoomB = funcLoadPrefab("RoomB", {"Floor", "Wall1B", "Wall2B", "Wall3B", "Wall4B"}, {});
         m_prefabs.emplace_back(funcLoadPrefab("Sphere Room", {"Sphere"}, {}));
         m_prefabs.emplace_back(funcLoadPrefab("Monkey Room", {"FloorShiny", "Monkey1", "Monkey2", "Monkey3"}, {}));
-        m_prefabs.emplace_back(funcLoadPrefab("Elephant Room", {"Elefant1", "Monochord"}, {}));
+        m_prefabs.emplace_back(funcLoadPrefab("Elephant Room", {"Elefant1", "MonochordBase", "MonochordVib"}, {}));
         m_prefabs.emplace_back(funcLoadPrefab("Cesium Room", {"FloorShiny", "Ceiling", "Cesium"}, {}));
         m_prefabs.emplace_back(funcLoadPrefab("MC Room", {"FloorShiny", "Ceiling", "gold", "prismarine", "diamond", "iron"}, { lightPurple, lightCyan }));
         m_prefabs.emplace_back(funcLoadPrefab("King Room", {"FloorShiny", "King1", "King2", "King3", "King4"}, {}));
+        m_prefabs.emplace_back(funcLoadPrefab("Rock Room", {"FountainMain", "CeilingCircle", "Water", "Rock1", "Rock2", "Rock3", "Rock4", "WallCircle"}, {}, false));
     }
 
     // Load starting room
@@ -396,8 +408,8 @@ void TcdProject::Init(D3D* d3d)
     m_compileArgs.emplace_back("-DBXDF_MODE=" + std::to_string(static_cast<uint32_t>(BxdfMode::ePBR)));
     m_compileArgs.emplace_back("-DMICROFACET_MODEL_TYPE=" + std::to_string(static_cast<uint32_t>(MicrofacetModelType::eGGX_Smith_VNDF)));
 
-    // TODO: Jitter, Alias Tables, Area ReSTIR
-    m_featFlagsCore = static_cast<FeatFlagsCORE>(eCORE_NEE | eCORE_EnvironmentMap | eCORE_Emission | eCORE_Punctuals | eCORE_NormalMaps);
+    // TODO: Jitter, Area ReSTIR
+    m_featFlagsCore = static_cast<FeatFlagsCORE>(eCORE_NEE | eCORE_EnvironmentMap | eCORE_Emission | eCORE_Punctuals | eCORE_NormalMaps | eCORE_AliasTables);
     m_featFlagsAdv = static_cast<FeatFlagsADV>(eADV_RestirDI | eADV_RestirGI | eADV_GdptShiftHalf | eADV_GdptShiftRec | eADV_GdptShiftRecEnv | eADV_HybridShift);
 #if RESTIR_TARGET_VISIBILITY_ENABLED
     SetFeatFlag(m_featFlagsAdv, eADV_RestirTargetVisibility, true);
@@ -529,11 +541,11 @@ void TcdProject::Init(D3D* d3d)
     // Light Sampling Distribution
     {
         float envMapScale = 1.0f;
-        float emissionScale = 0.0f; // TODO
+        float emissionScale = 0.0f;
         float punctualsScale = 1.0f;
 
         LsdConfig lsdConfig;
-        lsdConfig.UseAliasTables = false; // TODO: Alias tables
+        lsdConfig.UseAliasTables = true;
         lsdConfig.EnvMapScale = envMapScale;
         lsdConfig.EmissiveScale = emissionScale;
         lsdConfig.PunctualScale = punctualsScale;
@@ -728,7 +740,8 @@ void TcdProject::Update(D3D* d3d, TimeArgs timeArgs)
             m_lsdDirty = true;
             m_lightImportanceSampler.MarkSceneDataDirty();
 
-            m_sceneManager.UpdatePunctualLights(d3d, m_punctualLights);
+            if (m_punctualLights.size() > 0)
+                m_sceneManager.UpdatePunctualLights(d3d, m_punctualLights);
             m_shadowMapManager.LoadSceneData(d3d, &m_heap, &m_sceneManager.GetScene());
 
             m_setPT.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 5, &m_sceneManager.GetScene().GPU.MegaBufferPunctualLights, m_sceneManager.GetScene().CPU.MegaBufferPunctualLightsCount, sizeof(PunctualLight));
@@ -753,7 +766,7 @@ void TcdProject::Update(D3D* d3d, TimeArgs timeArgs)
         float punctualsScale = 1.0f;
 
         LsdConfig lsdConfig;
-        lsdConfig.UseAliasTables = false; // TODO: Alias tables
+        lsdConfig.UseAliasTables = true;
         lsdConfig.EnvMapScale = envMapScale;
         lsdConfig.EmissiveScale = emissionScale;
         lsdConfig.PunctualScale = punctualsScale;

@@ -59,12 +59,12 @@ struct RasterConfig
     float ATrousPhiNGI = 0.01f;
     float ATrousPhiPGI = 0.1f;
 
-    float SmWidth = 100.0f;
-    float SmHeight = 100.0f;
+    float SmWidth = 25.0f;
+    float SmHeight = 25.0f;
     float SmNear = 0.01f;
     float SmFar = 1000.0f;
     float SmDirDist = 300.0f;
-    float SmPcfRadius = 1.0f;
+    float SmPcfRadius = 3.0f;
     float SmBiasDepthDistant = 0.000001f;
     float SmBiasDepthPoint = 0.001f;
     float SmBiasNormalDistant = 0.01f;
@@ -137,6 +137,7 @@ struct Chunk
 
 struct Prefab
 {
+    bool IsFlippable = true;
     std::vector<uint32_t> ObjectIndices;
     std::vector<PunctualLight> Punctuals;
 };
@@ -154,7 +155,7 @@ public:
     [[nodiscard]] const char* GetName() const override { return "TCD Project"; }
 
 private:
-    void instantiatePrefab(const Prefab& prefab, XMFLOAT3 translation, float rotation, std::vector<uint32_t>& instanceIndices, std::vector<
+    void instantiatePrefab(const Prefab* prefab, XMFLOAT3 translation, float rotation, std::vector<uint32_t>& instanceIndices, std::vector<
                            uint32_t>& punctualIndices);
     void loadChunk(uint32_t x, uint32_t y);
     void unloadChunk(uint32_t chunkIdx);
@@ -273,6 +274,7 @@ private:
     Prefab m_prefabRoomA;
     Prefab m_prefabRoomB;
     std::vector<Prefab> m_prefabs;
+    uint32_t m_prefabSelectIdx = 0;
     std::unordered_map<std::string, uint32_t> m_prefabMap;
 
     std::vector<Chunk> m_chunks;
