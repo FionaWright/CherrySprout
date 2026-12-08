@@ -356,4 +356,10 @@ struct CbvAO
     hlsl::uint FrameIdx;
 };
 
+struct CbvQuadCopy
+{
+    hlsl::uint QuadTreeIdx;
+    hlsl::float3 p;
+};
+
 #endif

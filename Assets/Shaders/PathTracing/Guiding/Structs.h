@@ -2,13 +2,13 @@
 #define H_GUIDING_STRUCTS_H
 
 #include "Utils/HlslGlue.h"
+#include "Utils/Constants.h"
 
 #define SD_TREE_MAX_DEPTH 10
 #define SD_TREE_MAX_NODES 4096
-#define QUAD_TREE_MAX_DEPTH 20
-#define MAX_QUAD_TREE_COUNT 100
-#define QUAD_TREE_MAX_NODES 300
-#define QUAD_TREE_MAX_UPDATES (1920 * 1080)
+#define MAX_QUAD_TREE_NODE_COUNT 30000
+#define QUAD_TREE_MAX_UPDATES (1920 * 1080 * MAX_RAY_DEPTH)
+#define SD_TREE_MAX_UPDATES (1920 * 1080 * MAX_RAY_DEPTH)
 
 // TODO: Assert indices less than max
 
@@ -16,7 +16,7 @@ struct SdTreeNode
 {
     hlsl::uint QuadTreeIdx; // UINT_MAX -> Non-leaf node
     hlsl::float3 MinBounds;
-    float Width;
+    float Width; // TODO: Needed? Always known when searching downwards
 
     hlsl::uint ChildIdx[2];
 };
@@ -36,7 +36,6 @@ struct QuadTreeNode
     float Width;
 
     float Flux;
-    hlsl::uint SampleCount; // TODO: Needed?
 };
 
 struct QuadTreeUpdate
@@ -48,7 +47,29 @@ struct QuadTreeUpdate
 
 struct SdTreeUpdate // One per leaf node
 {
-    hlsl::uint NumVertices;
+    hlsl::uint NumVertices; // TODO: uint16_t?
+};
+
+struct LinearAllocator
+{
+    hlsl::uint CurrentHeapIdx;
+    hlsl::uint CurrentTreeIdx;
+};
+
+struct ShaderReturnTreeIdx
+{
+    hlsl::uint NewTreeIdx;
+};
+
+struct QuadTree
+{
+    hlsl::uint RootNodeIdx;
+};
+
+struct HeapIdxPair
+{
+    hlsl::uint OldIdx;
+    hlsl::uint NewIdx;
 };
 
 #endif

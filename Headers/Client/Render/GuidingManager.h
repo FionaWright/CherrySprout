@@ -1,12 +1,14 @@
 #ifndef H_GUIDING_MANAGER_H
 #define H_GUIDING_MANAGER_H
 
-#include <cmath>
-#include <complex.h>
 #include <vector>
 
 #include "HWI/D12Resource.h"
 #include "HWI/D3D.h"
+#include "HWI/DescriptorSet.h"
+#include "HWI/Pipeline.h"
+#include "HWI/RootConstants.h"
+#include "HWI/RootSig.h"
 #include "HWI/UploadHeap.h"
 
 #include "PathTracing/Guiding/Structs.h"
@@ -20,7 +22,8 @@ public:
 
 private:
     D12Resource m_sdTree;
-    D12Resource m_quadTrees[MAX_QUAD_TREE_COUNT];
+    D12Resource m_quadTreeHeapPing;
+    D12Resource m_quadTreeHeapPong;
 
     uint32_t m_iterationIndex = 0;
 
@@ -28,7 +31,21 @@ private:
     D12Resource m_sdTreeUpdatesRW;
     D12Resource m_sdTreeUpdatesReadback;
 
+    D12Resource m_linearAllocator;
+    D12Resource m_shaderReturnNewRootIdxRW;
+    D12Resource m_shaderReturnNewRootIdxReadback;
+
+    Pipeline m_pipelineCopyQuad;
+    RootSig m_rootSigCopyQuad;
+    DescriptorSet m_setCopyQuad;
+    RootConstants m_rootConstantsCopyQuad;
+
     std::vector<SdTreeNode> m_cpuSdTree;
+    std::vector<SdTreeUpdate> m_cpuSdTreeUpdates;
+
+    uint32_t m_sdTreeNodeCount = 0;
+
+    UploadHeap m_sdUploadHeap;
 };
 
 #endif

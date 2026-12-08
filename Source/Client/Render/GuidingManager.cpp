@@ -2,32 +2,50 @@
 #include "Render/GuidingManager.h"
 
 #include "Scene/Scene.h"
+#include "Utils/CBVs.h"
 #include "Utils/D3DUtils.h"
 
-void GuidingManager::Init(D3D* d3d)
+void GuidingManager::Init(D3D* d3d, Heap* heap)
 {
     constexpr size_t sdTreeBytes = sizeof(SdTreeNode) * SD_TREE_MAX_NODES;
     m_sdTree.Init_Buffer("SD-Tree", d3d->GetDevice(), sdTreeBytes, D3D12_RESOURCE_FLAG_NONE, true);
 
-    constexpr size_t sdTreeUpdateBytes = sizeof(SdTreeUpdate) * MAX_QUAD_TREE_COUNT;
+    constexpr size_t sdTreeUpdateBytes = sizeof(SdTreeUpdate) * SD_TREE_MAX_UPDATES;
     m_sdTreeUpdatesRW.Init_Buffer("SD-Tree Updates (RW)", d3d->GetDevice(), sdTreeUpdateBytes, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
     m_sdTreeUpdatesReadback.Init_Buffer("SD-Tree Updates (Readback)", d3d->GetDevice(), sdTreeUpdateBytes, D3D12_RESOURCE_FLAG_NONE, true);
 
     m_cpuSdTree.resize(SD_TREE_MAX_NODES);
+    m_cpuSdTreeUpdates.resize(SD_TREE_MAX_UPDATES);
 
-    for (uint32_t i = 0; i < MAX_QUAD_TREE_COUNT; i++)
-    {
-        constexpr size_t quadTreeBytes = sizeof(QuadTreeNode) * QUAD_TREE_MAX_NODES;
-        m_quadTrees[i].Init_Buffer("Quad-Tree", d3d->GetDevice(), quadTreeBytes, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
-    }
+    constexpr size_t quadTreeBytes = sizeof(QuadTreeNode) * MAX_QUAD_TREE_NODE_COUNT;
+    m_quadTreeHeapPing.Init_Buffer("Quad-Tree Ping", d3d->GetDevice(), quadTreeBytes, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
+    m_quadTreeHeapPong.Init_Buffer("Quad-Tree Pong", d3d->GetDevice(), quadTreeBytes, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
 
     constexpr size_t quadTreeUpdateBytes = sizeof(QuadTreeUpdate) * QUAD_TREE_MAX_UPDATES;
     m_quadTreeUpdates.Init_Buffer("Quad-Tree Updates", d3d->GetDevice(), quadTreeUpdateBytes, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
+
+    m_sdUploadHeap.Init(d3d->GetDevice(), Align(m_sdTree.GetIntermediateSize(), 512));
+
+    {
+        m_linearAllocator.Init_Buffer("Linear Allocator", d3d->GetDevice(), sizeof(LinearAllocator), D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
+        m_shaderReturnNewRootIdxRW.Init_Buffer("Shader Return (RW)", d3d->GetDevice(), sizeof(ShaderReturnNewRootIdx), D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
+        m_shaderReturnNewRootIdxReadback.Init_Buffer("Shader Return (Readback)", d3d->GetDevice(), sizeof(ShaderReturnNewRootIdx), D3D12_RESOURCE_FLAG_NONE, true);
+
+        m_rootConstantsCopyQuad.Init(0, 0, sizeof(CbvQuadCopy));
+        m_rootSigCopyQuad.AddRootConstants(&m_rootConstantsCopyQuad);
+        m_rootSigCopyQuad.AddUavRange(0, 3);
+        m_rootSigCopyQuad.Init(d3d->GetDevice());
+
+        m_setCopyQuad.Init(heap);
+        m_setCopyQuad.SetHasRootConstants();
+
+        V(m_pipelineCopyQuad.InitCompute(d3d->GetDevice(), "Compute/Guiding/CopyQuadTreeCS.hlsl", m_rootSigCopyQuad.Get()));
+    }
 }
 
 void GuidingManager::ResetTrees(D3D* d3d, const Scene* scene, const std::vector<ObjectTransform>& transforms)
 {
-    const size_t maxUploadSize = m_sdTree.GetIntermediateSize() + Align(sizeof(QuadTreeNode), 256) * MAX_QUAD_TREE_COUNT;
+    const size_t maxUploadSize = m_sdTree.GetIntermediateSize() + 2 * Align(sizeof(QuadTreeNode), 256);
 
     UploadHeap uploadHeap;
     uploadHeap.Init(d3d->GetDevice(), maxUploadSize);
@@ -67,11 +85,8 @@ void GuidingManager::ResetTrees(D3D* d3d, const Scene* scene, const std::vector<
         rootQuad.IsLeafNode = true;
         rootQuad.MinBounds = XMFLOAT2(0,0);
         rootQuad.Width = 1.0f;
-
-        for (uint32_t i = 0; i < MAX_QUAD_TREE_COUNT; i++)
-        {
-            m_quadTrees[i].UploadBuffer(cmdList, &uploadHeap, &rootQuad, sizeof(QuadTreeNode));
-        }
+        m_quadTreeHeapPing.UploadBuffer(cmdList, &uploadHeap, &rootQuad, sizeof(QuadTreeNode));
+        m_quadTreeHeapPong.UploadBuffer(cmdList, &uploadHeap, &rootQuad, sizeof(QuadTreeNode));
     }
     V(cmdList->Close());
     d3d->ExecuteCommandList(cmdList);
@@ -80,40 +95,108 @@ void GuidingManager::ResetTrees(D3D* d3d, const Scene* scene, const std::vector<
     m_iterationIndex = 0;
 }
 
-void GuidingManager::UpdateTrees(D3D* d3d)
+void GuidingManager::UpdateTrees(D3D* d3d, Heap* heap)
 {
-    const auto cmdListPtr = d3d->GetAvailableCmdList(D3D12_COMMAND_LIST_TYPE_DIRECT);
-    const auto cmdList = cmdListPtr.Get();
     {
-        cmdList->CopyBufferRegion(m_sdTreeUpdatesReadback.GetResource(), 0, m_sdTreeUpdatesRW.GetResource(), 0, sizeof(SdTreeUpdate) * MAX_QUAD_TREE_COUNT);
+        const auto cmdListPtr = d3d->GetAvailableCmdList(D3D12_COMMAND_LIST_TYPE_DIRECT);
+        const auto cmdList = cmdListPtr.Get();
+        {
+            cmdList->CopyBufferRegion(m_sdTreeUpdatesReadback.GetResource(), 0, m_sdTreeUpdatesRW.GetResource(), 0, sizeof(SdTreeUpdate) * MAX_QUAD_TREE_COUNT);
+        }
+        V(cmdList->Close());
+        d3d->ExecuteCommandList(cmdList);
+        d3d->Flush();
     }
-    V(cmdList->Close());
-    d3d->ExecuteCommandList(cmdList);
-    d3d->Flush();
 
     m_sdTree.Readback(m_cpuSdTree.data());
+    m_sdTreeUpdatesReadback.Readback(m_cpuSdTreeUpdates.data());
 
-    std::vector<SdTreeUpdate> sdUpdates;
-    sdUpdates.resize(MAX_QUAD_TREE_COUNT);
-    m_sdTreeUpdatesReadback.Readback(sdUpdates.data());
-
-    constexpr float c = 12000;
-    const float splitVertexCountThreshold = c * std::sqrt(pow(2, m_iterationIndex));
-
-    auto funcUpdateNode = [&](uint32_t channelIdx, uint32_t nodeIdx)
+    // Update & Rebuild QuadTrees
     {
-        SdTreeNode& node = m_cpuSdTree[nodeIdx];
-        if (node.QuadTreeIdx != UINT_MAX)
+        // TODO: Set allocator heap idx to 0
+    }
+
+    m_sdUploadHeap.FreeAssignedData();
+
+    // Update SD-Tree
+    {
+        constexpr float c = 12000;
+        const float splitVertexCountThreshold = c * std::sqrt(pow(2, m_iterationIndex));
+
+        auto funcUpdateNode = [&](uint32_t channel, const uint32_t nodeIdx)
         {
-            const SdTreeUpdate update = sdUpdates[node.QuadTreeIdx];
-            if (update.NumVertices > splitVertexCountThreshold)
+            SdTreeNode& node = m_cpuSdTree[nodeIdx];
+            if (node.QuadTreeIdx != UINT_MAX)
             {
+                const SdTreeUpdate update = m_cpuSdTreeUpdates[node.QuadTreeIdx];
+                if (update.NumVertices > splitVertexCountThreshold)
+                {
+                    // Copy QuadTree
+                    const auto cmdListPtr = d3d->GetAvailableCmdList(D3D12_COMMAND_LIST_TYPE_DIRECT);
+                    const auto cmdList = cmdListPtr.Get();
+                    {
+                        heap->Bind(cmdList);
 
+                        cmdList->SetComputeRootSignature(m_rootSigCopyQuad.Get());
+                        cmdList->SetPipelineState(m_pipelineCopyQuad.GetPSO());
+
+                        CbvQuadCopy cbv;
+                        cbv.QuadTreeIdx = node.QuadTreeIdx;
+                        m_rootConstantsCopyQuad.Bind_Compute(cmdList, &cbv);
+
+                        // TODO: Use next quad tree heap
+                        m_setCopyQuad.SetUAV_Buffer(d3d->GetDevice(), 0, 0, &m_quadTreeHeapPing, MAX_QUAD_TREE_NODE_COUNT, sizeof(QuadTreeNode));
+                        m_setCopyQuad.SetUAV_Buffer(d3d->GetDevice(), 0, 1, &m_linearAllocator, 1, sizeof(LinearAllocator));
+                        m_setCopyQuad.SetUAV_Buffer(d3d->GetDevice(), 0, 2, &m_shaderReturnNewRootIdxRW, 1, sizeof(ShaderReturnNewRootIdx));
+
+                        m_setCopyQuad.TransitionAllSRVToShaderResource(cmdList);
+                        m_setCopyQuad.SetDescriptorTables_Compute(cmdList);
+
+                        cmdList->Dispatch(1, 1, 1);
+
+                        m_shaderReturnNewRootIdxRW.Transition(cmdList, D3D12_RESOURCE_STATE_COPY_SOURCE);
+                        m_shaderReturnNewRootIdxReadback.Transition(cmdList, D3D12_RESOURCE_STATE_COPY_DEST);
+                        cmdList->CopyBufferRegion(m_shaderReturnNewRootIdxReadback.GetResource(), 0, m_shaderReturnNewRootIdxRW.GetResource(), 0, sizeof(ShaderReturnNewRootIdx));
+                    }
+                    V(cmdList->Close());
+                    d3d->ExecuteCommandList(cmdList);
+                    d3d->Flush();
+
+                    ShaderReturnNewRootIdx shaderReturn;
+                    m_shaderReturnNewRootIdxReadback.Readback(&shaderReturn);
+
+                    SdTreeNode child0;
+                    child0.QuadTreeIdx = node.QuadTreeIdx;
+                    child0.MinBounds = node.MinBounds;
+                    child0.Width = node.Width * 0.5f;
+                    node.ChildIdx[0] = m_sdTreeNodeCount;
+                    m_cpuSdTree[m_sdTreeNodeCount++] = child0;
+
+                    SdTreeNode child1;
+                    child1.QuadTreeIdx = shaderReturn.NewRootIdx;
+                    child1.MinBounds = node.MinBounds + InputChannel(channel) * node.Width * 0.5f;
+                    child1.Width = node.Width * 0.5f;
+                    node.ChildIdx[1] = m_sdTreeNodeCount;
+                    m_cpuSdTree[m_sdTreeNodeCount++] = child1;
+                }
             }
-        }
-    };
 
-    funcUpdateNode(0, 0);
+            channel = (channel + 1) % 3;
+            funcUpdateNode(channel, node.ChildIdx[0]);
+            funcUpdateNode(channel, node.ChildIdx[1]);
+        };
+
+        funcUpdateNode(0, 0);
+
+        const auto cmdListPtr = d3d->GetAvailableCmdList(D3D12_COMMAND_LIST_TYPE_DIRECT);
+        const auto cmdList = cmdListPtr.Get();
+        {
+            m_sdTree.UploadBuffer(cmdList, &m_sdUploadHeap, m_cpuSdTree.data(), m_cpuSdTree.size() * sizeof(SdTreeNode));
+        }
+        V(cmdList->Close());
+        d3d->ExecuteCommandList(cmdList);
+        d3d->Flush();
+    }
 
     m_iterationIndex++;
 }

@@ -2,9 +2,13 @@
 #define H_GUIDING_TREE_H
 
 StructuredBuffer<SdTreeNode> gSdTree : register();
-RWStructuredBuffer<QuadTreeNode> gQuadTrees[] : register();
 
-void SampleQuadTree(inout RngInfo rngInfo, uint quadTreeIdx, QuadTreeNode node, out float3 wi)
+RWStructuredBuffer<QuadTree> gQuadTrees : register();
+RWStructuredBuffer<QuadTreeNode> gQuadTreeHeap : register();
+RWStructuredBuffer<QuadTreeNode> gQuadTreeHeapNext : register();
+
+// TODO: un-recurse
+void SampleQuadTree(inout RngInfo rngInfo, QuadTreeNode node, out float3 wi)
 {
     if (node.IsLeafNode)
     {
@@ -28,8 +32,9 @@ void SampleQuadTree(inout RngInfo rngInfo, uint quadTreeIdx, QuadTreeNode node, 
         cdf += node.ChildFlux[i] / totalFlux;
         if (randSelect <= cdf)
         {
-            QuadTreeNode child = gQuadTrees[quadTreeIdx][node.ChildIdx[i]];
-            return SampleQuadTree(rngInfo, quadTreeIdx, child, wi);
+            QuadTreeNode child = gQuadTreeHeap[node.ChildIdx[i]];
+            SampleQuadTree(rngInfo, child, wi);
+            return;
         }
     }
 }
@@ -55,17 +60,17 @@ uint GetChildIdxFromUV(QuadTreeNode node, float2 uv)
     return UINT_MAX;
 }
 
-float EvaluateQuadTree(uint quadTreeIdx, QuadTreeNode node, float3 wi)
+float EvaluateQuadTree(QuadTreeNode node, float3 wi)
 {
     if (node.IsLeafNode)
         return 1.0f / (4.0f * PI);
 
     float2 uv = SphereToCylinder(wi);
     uint childIdx = GetChildIdxFromUV(node, uv);
-    QuadTreeNode child = gQuadTrees[quadTreeIdx][childIdx];
+    QuadTreeNode child = gQuadTreeHeap[childIdx];
 
     float beta = 4.0f * child.Flux / node.Flux;
-    return beta * EvaluateQuadTree(quadTreeIdx, child, wi);
+    return beta * EvaluateQuadTree(child, wi);
 }
 
 void SampleSdTree(float3 hitPos, out uint quadTreeIdx)
@@ -97,8 +102,9 @@ void SampleSdTree(inout RngInfo rngInfo, float3 hitPos, out float3 wi)
 
     if (quadTreeIdx != UINT_MAX)
     {
-        QuadTreeNode rootNode = gQuadTrees[quadTreeIdx][0];
-        return SampleQuadTree(rngInfo, quadTreeIdx, rootNode, wi);
+        QuadTree quadTree = gQuadTrees[quadTreeIdx];
+        QuadTreeNode rootNode = gQuadTreeHeap[quadTree.RootNodeIdx];
+        return SampleQuadTree(rngInfo, rootNode, wi);
     }
 
     wi = NAN;

@@ -393,4 +393,22 @@ inline XMMATRIX ApplyProjectionJitter(const XMMATRIX& projection, const XMFLOAT2
     return jitteredProjection;
 }
 
+inline float ExtractChannel(const XMFLOAT3 v, const uint32_t channel)
+{
+    if (channel == 0)
+        return v.x;
+    if (channel == 1)
+        return v.y;
+    return v.z;
+}
+
+inline XMFLOAT3 InputChannel(const uint32_t channel)
+{
+    if (channel == 0)
+        return XMFLOAT3(1, 0, 0);
+    if (channel == 1)
+        return XMFLOAT3(0, 1, 0);
+    return XMFLOAT3(0, 0, 1);
+}
+
 #endif

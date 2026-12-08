@@ -12,46 +12,7 @@ RWStructuredBuffer<AliasEntry> gAliasTable  : register(u2);
 ConstantBuffer<CbvLSD> gCBV : register(b0);
 
 #include "Compute/NEE/Utils.hlsli"
-
-#ifndef MAX_STACK_SIZE
-#error Maximum stack size must be passed in through define
-#endif
-
-struct Stack
-{
-    uint Ptr;
-    uint InternalStack[MAX_STACK_SIZE];
-
-    void Push(uint i)
-    {
-        if (Ptr == MAX_STACK_SIZE)
-            return;
-
-        InternalStack[Ptr] = i;
-        Ptr++;
-    }
-
-    uint Pop()
-    {
-        if (Ptr == 0)
-            return UINT_MAX;
-
-        Ptr--;
-        return InternalStack[Ptr];
-    }
-
-    bool IsEmpty()
-    {
-        return Ptr == 0;
-    }
-};
-
-Stack CreateStack()
-{
-    Stack s;
-    s.Ptr = 0;
-    return s;
-}
+#include "Utils/Stack.hlsli"
 
 // https://www.keithschwarz.com/darts-dice-coins/
 // https://arxiv.org/pdf/2106.12270
