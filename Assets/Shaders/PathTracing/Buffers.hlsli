@@ -59,6 +59,8 @@ Texture2D<float>                                    gGBufferDepth           : re
 Texture2D<float2>                                   gGBufferMv              : register(t16, SPACE_T_DEFAULT);
 
 StructuredBuffer<SdTreeNode>                        gSdTree                 : register(t17, SPACE_T_DEFAULT);
+StructuredBuffer<QuadTreeNode>                      gQuadTreeHeap           : register(t18, SPACE_T_DEFAULT);
+StructuredBuffer<QuadTree>                          gQuadTrees              : register(t19, SPACE_T_DEFAULT);
 
 // =================== T Registers (Scene Textures) ==============================================================
 

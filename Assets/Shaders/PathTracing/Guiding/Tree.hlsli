@@ -2,40 +2,55 @@
 #define H_GUIDING_TREE_H
 
 #include "PathTracing/Guiding/Structs.h"
+
+#include "PathTracing/FeatFlags/FeatFlags.hlsli"
+
+#if FEAT_ADV_D(PathGuiding)
+
 #include "Utils/Random.h"
 
 void SampleQuadTree(
-    RWStructuredBuffer<QuadTreeNode> quadHeap,
-    inout RngInfo rngInfo, 
-    QuadTreeNode node, 
-    out float3 wi)
+    StructuredBuffer<QuadTreeNode> quadHeap,
+    inout RngInfo rngInfo,
+    float2 leafRng,
+    QuadTreeNode node,
+    float pdfBeta,
+    out float3 wi,
+    out float pdf)
 {
-    if (node.IsLeafNode)
-    {
-        float2 r = float2(Rand01(rngInfo), Rand01(rngInfo));
-        float2 uv = node.MinBounds + r * node.Width;
-        wi = CylinderToSphere(uv.x, uv.y);
-        return;
-    }
-
-    float totalFlux = 0.0f;
-    float cdf = 0.0f;
-
-    float randSelect = Rand01(rngInfo);
-
-    [unroll]
-    for (uint i = 0; i < 4; i++)
-        totalFlux += node.ChildFlux[i];
-
-    [unroll]
-    for (uint i = 0; i < 4; i++)
-    {
-        cdf += node.ChildFlux[i] / totalFlux;
-        if (randSelect <= cdf)
+    while(true) {
+        if (node.IsLeafNode)
         {
-            QuadTreeNode child = quadHeap[node.ChildIdx[i]];
-            SampleQuadTree(quadHeap, rngInfo, child, wi);
+            float2 uv = node.MinBounds + leafRng * node.Width;
+            wi = CylinderToSphere(uv.x, uv.y);
+            pdf = pdfBeta * (1.0f / (4.0f * PI));
             return;
+        }
+
+        float totalFlux = 0.0f;
+        float cdf = 0.0f;
+
+        float randSelect = Rand01(rngInfo);
+
+        [unroll]
+        for (uint i = 0; i < 4; i++)
+            totalFlux += node.ChildFlux[i];
+
+        wi = NAN;
+        pdf = NAN;
+
+        [unroll]
+        for (uint i = 0; i < 4; i++)
+        {
+            cdf += node.ChildFlux[i] / totalFlux;
+            if (i == 3 || randSelect <= cdf)
+            {
+                QuadTreeNode child = quadHeap[node.ChildIdx[i]];
+                pdfBeta *= 4.0f * child.Flux / node.Flux;
+               
+                SampleQuadTree(quadHeap, rngInfo, leafRng, child, pdfBeta, wi, pdf);
+                return;
+            }
         }
     }
 }
@@ -61,7 +76,7 @@ uint GetChildIdxFromUV(QuadTreeNode node, float2 uv)
     return UINT_MAX;
 }
 
-float EvaluateQuadTree(RWStructuredBuffer<QuadTreeNode> quadHeap, QuadTreeNode node, float3 wi)
+float EvaluateQuadTree(StructuredBuffer<QuadTreeNode> quadHeap, QuadTreeNode node, float3 wi)
 {
     if (node.IsLeafNode)
         return 1.0f / (4.0f * PI);
@@ -98,23 +113,53 @@ void SampleSpatialTree(StructuredBuffer<SdTreeNode> sdTree, float3 hitPos, out u
 
 void SampleFullTree(
     StructuredBuffer<SdTreeNode> sdTree,
-    RWStructuredBuffer<QuadTreeNode> quadHeap,
-    RWStructuredBuffer<QuadTree> quadTrees,
+    StructuredBuffer<QuadTreeNode> quadHeap,
+    StructuredBuffer<QuadTree> quadTrees,
     inout RngInfo rngInfo,
+    float2 leafRng,
     float3 hitPos,
-    out float3 wi)
+
+    out float3 wi,
+    out float pdf)
 {
     uint quadTreeIdx;
     SampleSpatialTree(sdTree, hitPos, quadTreeIdx);
 
     if (quadTreeIdx != UINT_MAX)
     {
+        float pdfBeta = 1.0f;
+
         QuadTree quadTree = quadTrees[quadTreeIdx];
         QuadTreeNode rootNode = quadHeap[quadTree.RootNodeIdx];
-        return SampleQuadTree(quadHeap, rngInfo, rootNode, wi);
+        return SampleQuadTree(quadHeap, rngInfo, leafRng, rootNode, pdfBeta, wi, pdf);
     }
 
     wi = NAN;
+    pdf = NAN;
 }
+
+#else
+
+void SampleQuadTree(
+    RWStructuredBuffer<QuadTreeNode> quadHeap,
+    inout RngInfo rngInfo,
+    float2 leafRng,
+    QuadTreeNode node,
+    out float3 wi,
+    out float pdf) { wi = NAN; pdf = NAN; }
+uint GetChildIdxFromUV(QuadTreeNode node, float2 uv) { return UINT_MAX; }
+float EvaluateQuadTree(RWStructuredBuffer<QuadTreeNode> quadHeap, QuadTreeNode node, float3 wi) { return NAN; }
+void SampleSpatialTree(StructuredBuffer<SdTreeNode> sdTree, float3 hitPos, out uint quadTreeIdx) { quadTreeIdx = UINT_MAX; }
+void SampleFullTree(
+    StructuredBuffer<SdTreeNode> sdTree,
+    RWStructuredBuffer<QuadTreeNode> quadHeap,
+    RWStructuredBuffer<QuadTree> quadTrees,
+    inout RngInfo rngInfo,
+    float2 leafRng,
+    float3 hitPos,
+    out float3 wi,
+    out float pdf) { wi = NAN; pdf = NAN; }
+
+#endif
 
 #endif

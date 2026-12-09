@@ -61,6 +61,10 @@ struct RngValuesAncillary
     } BxDF;
     // ===============
 
+    // == Batch 2.5 ==
+    // Path-Guiding RNG, implicit
+    // ===============
+
     // === Batch 3 ===
     float RussianRoulette;
     // ===============

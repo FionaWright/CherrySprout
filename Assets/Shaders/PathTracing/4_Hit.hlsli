@@ -16,6 +16,7 @@
 
 void Hit(
     inout PathState pathState,
+    inout RngInfo rngInfo,
     RngValuesAncillary rng,
 
     HitInfo hitInfo,
@@ -45,7 +46,7 @@ void Hit(
     float pdf_bxdf;
     bool isDirac;
     LobeTag lobe;
-    float3 E_indirect = SampleIndirectLighting(rng.BxDF, hitInfo, wo, wi, pdf_bxdf, isDirac, lobe);
+    float3 E_indirect = SampleIndirectLighting(rngInfo, rng.BxDF, hitInfo, wo, wi, pdf_bxdf, isDirac, lobe);
     DBG_SCALE_INTENSITY_INDIRECT(E_indirect);
 
     pathState.Beta *= E_indirect / max(1e-6, pdf_bxdf);

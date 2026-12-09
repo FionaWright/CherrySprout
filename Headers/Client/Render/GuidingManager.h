@@ -25,6 +25,8 @@ public:
     [[nodiscard]] D12Resource* GetSdUpdateList() { return &m_sdTreeUpdatesRW; }
     [[nodiscard]] D12Resource* GetQuadUpdateList() { return &m_quadTreeUpdates; }
     [[nodiscard]] D12Resource* GetLinearAllocator() { return &m_linearAllocatorRW; }
+    [[nodiscard]] D12Resource* GetQuadTrees() { return &m_quadTrees; }
+    [[nodiscard]] D12Resource* GetCurrentQuadTreeHeap() { return (m_iterationIndex & 1) == 0 ? &m_quadTreeHeapPing : &m_quadTreeHeapPong; }
 
     [[nodiscard]] uint32_t GetSdTreeNumNodes() const { return m_sdTreeNodeCount; }
     [[nodiscard]] uint32_t GetQuadTreeCount() const { return m_quadTreeCount; }

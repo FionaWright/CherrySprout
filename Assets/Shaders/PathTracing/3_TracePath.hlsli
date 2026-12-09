@@ -89,7 +89,7 @@ bool ResolvePathAncillaryVertex(
         pathState.RollingPathDistance += hitInfo.RayT;
 
     float3 L_sample;
-    Hit(pathState, rng, hitInfo, pixelCoord, L_sample, vInfo);
+    Hit(pathState, rngInfo, rng, hitInfo, pixelCoord, L_sample, vInfo);
 
     if (PATH_VERTICES_REQUIRED)
         AddVertex(vertexList, vInfo);

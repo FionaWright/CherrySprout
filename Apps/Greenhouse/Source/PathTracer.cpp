@@ -71,7 +71,7 @@ void PathTracer::Init(D3D* d3d, Heap* heap, UploadHeap* uploadHeapCBV)
         InitializeSamplerLinearWrap(&samplers[1], 1);
         m_rootSig.AddCbvRange(SPACE_B_DEFAULT, 2);
         m_rootSig.AddCbvRange(SPACE_B_DEBUG, 1);
-        m_rootSig.AddSrvRange(SPACE_T_DEFAULT, 18);
+        m_rootSig.AddSrvRange(SPACE_T_DEFAULT, 20);
         m_rootSig.AddUavRange(SPACE_U_DEFAULT, 8);
         m_rootSig.AddUavRange(SPACE_U_RESTIR, 4);
         m_rootSig.AddUavRange(SPACE_U_DEBUG, 4);
@@ -193,6 +193,8 @@ void PathTracer::LoadSceneData(D3D* d3d, UploadHeap* uploadHeapCBV, GreenHouseRe
     m_set.SetSRV_Tex2D(d3d->GetDevice(), SPACE_T_DEFAULT, 16, renderInfo.GBufferPrePass->GetGBufferMv(), renderInfo.GBufferPrePass->GetGBufferMv()->GetDesc().Format);
 
     m_set.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 17, m_guidingManager.GetSdTree(), m_guidingManager.GetSdTreeNumNodes(), sizeof(SdTreeNode));
+    m_set.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 18, m_guidingManager.GetCurrentQuadTreeHeap(), QUAD_TREE_HEAP_SIZE, sizeof(QuadTreeNode));
+    m_set.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 19, m_guidingManager.GetQuadTrees(), m_guidingManager.GetQuadTreeCount(), sizeof(QuadTree));
 
     m_gradientManager.LoadSceneData(d3d, renderInfo.Heap, &m_primal);
     m_guidingManager.ResetTrees(d3d, renderInfo.Scene, renderInfo.ObjectTransforms);
