@@ -18,7 +18,8 @@ void SampleQuadTree(
     out float3 wi,
     out float pdf)
 {
-    while(true) {
+    for (int k = 0; k < QUAD_TREE_MAX_SEARCH_DEPTH; k++)
+    {
         if (node.IsLeafNode)
         {
             float2 uv = node.MinBounds + leafRng * node.Width;
@@ -36,9 +37,6 @@ void SampleQuadTree(
         for (uint i = 0; i < 4; i++)
             totalFlux += node.ChildFlux[i];
 
-        wi = NAN;
-        pdf = NAN;
-
         [unroll]
         for (uint i = 0; i < 4; i++)
         {
@@ -47,12 +45,14 @@ void SampleQuadTree(
             {
                 QuadTreeNode child = quadHeap[node.ChildIdx[i]];
                 pdfBeta *= 4.0f * child.Flux / node.Flux;
-               
-                SampleQuadTree(quadHeap, rngInfo, leafRng, child, pdfBeta, wi, pdf);
-                return;
+                node = child;
+                break;
             }
         }
     }
+
+    wi = NAN;
+    pdf = NAN;
 }
 
 uint GetChildIdxFromUV(QuadTreeNode node, float2 uv)
