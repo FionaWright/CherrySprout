@@ -4,17 +4,14 @@
 RWStructuredBuffer<QuadTreeUpdate> gQuadTreeUpdateList : register();
 RWStructuredBuffer<SdTreeUpdate> gSdTreeUpdateList : register();
 
-void WriteUpdate(uint quadTreeIdx, float3 wi, float flux)
+void WriteQuadUpdate(uint quadTreeIdx, float3 wi, float flux)
 {
     QuadTreeUpdate update;
-    update.QuadTreeIdx_Or_UpdateIdx = quadTreeIdx;
+    update.QuadTreeIdx = quadTreeIdx;
     update.UV = SphereToCylinder(wi);
     update.FluxSample = flux;
 
-    // TODO: Make sure initialized to 1 every iteration
-    hlsl::uint idx;
-    InterlockedAdd(gQuadTreeUpdateList[0].QuadTreeIdx_Or_UpdateIdx, 1, idx);
-
+    uint idx = AllocateUpdate(gLinearAllocator);
     gQuadTreeUpdateList[idx] = update;
 }
 
@@ -22,20 +19,34 @@ void WriteUpdate(float3 hitPos, float3 wi, float flux)
 {
     uint quadTreeIdx;
     SampleSdTree(hitPos, quadTreeIdx);
+
     if (quadTreeIdx != UINT_MAX)
-        WriteUpdate(quadTreeIdx, wi, flux);
+    {
+        uint _;
+        InterlockedAdd(gSdTreeUpdateList[quadTreeIdx].NumVertices, 1, _);
+
+        WriteQuadUpdate(quadTreeIdx, wi, flux);
+    }
 }
 
-void WriteAllUpdates(PathVertexList vList)
+// TODO: Russian roulette messes this up
+void WriteAllUpdates(float3 Lo, PathVertexList vList)
 {
-    // TODO
-}
+    for (uint i = 0; i < vList.NumVertices; i++)
+    {
+        PathVertexInfo vInfo = vList.Array[i];
 
-// TODO: Bucket sort updates
+        float flux = Luminance(Lo);
+        Lo *= vInfo.PDF_BXDF / vInfo.IndirectContribution;
+
+        WriteUpdate(vInfo.Position, vInfo.Wi, flux);
+    }
+}
 
 void PerformUpdate(QuadTreeUpdate update)
 {
-    uint nodeIdx = update.QuadTreeIdx_Or_UpdateIdx; // TODO: Outdated
+    uint treeIdx = update.QuadTreeIdx;
+    uint nodeIdx = gQuadTrees[treeIdx].RootNodeIdx;
 
     for (uint i = 0; i < QUAD_TREE_MAX_DEPTH; i++)
     {
@@ -44,18 +55,21 @@ void PerformUpdate(QuadTreeUpdate update)
         if (gQuadTreeHeap[nodeIdx].IsLeafNode)
             break;
 
-        nodeIdx = GetChildIdxFromUV(quadTree[nodeIdx], update.UV);
+        nodeIdx = GetChildIdxFromUV(gQuadTreeHeap[nodeIdx], update.UV);
     }
 }
 
-void PerformAllUpdates(uint updateBaseIdx)
+void PerformAllUpdates(uint treeIdx)
 {
-    // TODO: Get Updates
+    uint start = gBucketOffsets[treeIdx];
+    uint end = start + gBucketCounts[treeIdx];
 
-    uint quadTreeNodeCount = 1;
-    // TODO: Perform all updates
+    for (uint i = start; i < end; i++)
+    {
+        PerformUpdate(gQuadTreeUpdateListSorted[i]); // TODO: Assert tree idx matches update
+    }
 
-    RebuildTree();
+    RebuildTree(treeIdx);
 }
 
 void RebuildTree(uint treeIdx)

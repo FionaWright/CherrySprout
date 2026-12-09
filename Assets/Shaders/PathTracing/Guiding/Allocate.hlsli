@@ -15,4 +15,11 @@ uint AllocateTree(RWStructuredBuffer<LinearAllocator> linearAllocator)
     return idx;
 }
 
+uint AllocateUpdate(RWStructuredBuffer<LinearAllocator> linearAllocator)
+{
+    uint idx;
+    InterlockedAdd(linearAllocator.CurrentUpdateIdx, 1, idx);
+    return idx;
+}
+
 #endif

@@ -8,7 +8,7 @@
 #define SD_TREE_MAX_NODES 4096
 #define MAX_QUAD_TREE_NODE_COUNT 30000
 #define QUAD_TREE_MAX_UPDATES (1920 * 1080 * MAX_RAY_DEPTH)
-#define SD_TREE_MAX_UPDATES (1920 * 1080 * MAX_RAY_DEPTH)
+#define MAX_QUAD_TREE_COUNT (1000)
 
 // TODO: Assert indices less than max
 
@@ -26,6 +26,11 @@ struct SdTreeNode
 #define QUAD_TREE_CHILD_SE 2
 #define QUAD_TREE_CHILD_NE 3
 
+struct QuadTree
+{
+    hlsl::uint RootNodeIdx;
+};
+
 struct QuadTreeNode
 {
     hlsl::uint ChildIdx[4];
@@ -40,7 +45,7 @@ struct QuadTreeNode
 
 struct QuadTreeUpdate
 {
-    hlsl::uint QuadTreeIdx_Or_UpdateIdx;
+    hlsl::uint QuadTreeIdx;
     hlsl::float2 UV;
     float FluxSample;
 };
@@ -50,20 +55,23 @@ struct SdTreeUpdate // One per leaf node
     hlsl::uint NumVertices; // TODO: uint16_t?
 };
 
+struct BucketInfo
+{
+    hlsl::uint UpdateCount;
+    hlsl::uint Offset;
+    hlsl::uint Cursor;
+};
+
 struct LinearAllocator
 {
     hlsl::uint CurrentHeapIdx;
     hlsl::uint CurrentTreeIdx;
+    hlsl::uint CurrentUpdateIdx;
 };
 
 struct ShaderReturnTreeIdx
 {
     hlsl::uint NewTreeIdx;
-};
-
-struct QuadTree
-{
-    hlsl::uint RootNodeIdx;
 };
 
 struct HeapIdxPair

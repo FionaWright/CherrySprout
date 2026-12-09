@@ -7,7 +7,6 @@ RWStructuredBuffer<QuadTree> gQuadTrees : register();
 RWStructuredBuffer<QuadTreeNode> gQuadTreeHeap : register();
 RWStructuredBuffer<QuadTreeNode> gQuadTreeHeapNext : register();
 
-// TODO: un-recurse
 void SampleQuadTree(inout RngInfo rngInfo, QuadTreeNode node, out float3 wi)
 {
     if (node.IsLeafNode)
