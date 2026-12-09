@@ -75,7 +75,7 @@ private:
     DescriptorSet m_setPostProcess;
 
     bool m_restirClearScheduled = false;
-    bool m_guidingResetScheduled = false;
+    PathGuidingState m_guidingState = PathGuidingState::eIdle;
 
 #if CHERRY_DEBUG_FEATURES_ENABLED
     DebugManager m_debugManager;

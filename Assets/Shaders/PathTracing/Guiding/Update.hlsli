@@ -21,6 +21,9 @@ void WriteQuadUpdate(
     float3 wi,
     float flux)
 {
+    if (IsExceptionThrown(gLinearAllocator))
+        return;
+
     QuadTreeUpdate update = INIT0(QuadTreeUpdate);
     update.QuadTreeIdx = quadTreeIdx;
     update.UV = SphereToCylinder(wi);
@@ -38,6 +41,9 @@ void WriteUpdate(
     float3 wi,
     float flux)
 {
+    if (IsExceptionThrown(gLinearAllocator))
+        return;
+
     uint quadTreeIdx;
     SampleSpatialTree(sdTree, hitPos, quadTreeIdx);
 
@@ -58,6 +64,9 @@ void WriteAllUpdates(
     float3 Lo,
     PathVertexList vList)
 {
+    if (IsExceptionThrown(gLinearAllocator))
+        return;
+
     for (uint i = 0; i < vList.NumVertices; i++)
     {
         PathVertexInfo vInfo = vList.Array[i];
@@ -71,6 +80,9 @@ void WriteAllUpdates(
 
 void PerformUpdate(RWStructuredBuffer<QuadTree> quadTrees, RWStructuredBuffer<QuadTreeNode> quadHeap, QuadTreeUpdate update)
 {
+    if (IsExceptionThrown(gLinearAllocator))
+        return;
+
     uint treeIdx = update.QuadTreeIdx;
     uint nodeIdx = quadTrees[treeIdx].RootNodeIdx;
 
@@ -91,17 +103,23 @@ void RebuildTree(
     RWStructuredBuffer<QuadTreeNode> quadHeapNext,
     uint treeIdx)
 {
+    if (IsExceptionThrown(gLinearAllocator))
+        return;
+
     const float2 OFFSETS[4] = {
-        float2(1, 1), // NW
-        float2(1, 0), // SW
-        float2(0, 0), // SE
-        float2(0, 1)  // NE
+        float2(0, 1), // NW
+        float2(0, 0), // SW
+        float2(1, 0), // SE
+        float2(1, 1)  // NE
     };
 
     QuadTree tree = quadTrees[treeIdx];
 
     QuadTreeNode rootNode = quadHeap[tree.RootNodeIdx];
     uint newRootIdx = AllocateNode(gLinearAllocator);
+    if (newRootIdx == UINT_MAX)
+        return; // ERROR: OOB
+
     quadHeapNext[newRootIdx] = rootNode;
 
     float totalFlux1Percent = rootNode.Flux / 100.0f;
@@ -109,7 +127,8 @@ void RebuildTree(
     quadTrees[treeIdx].RootNodeIdx = newRootIdx;
 
     Stack<HeapIdxPair> stack = CreateStack<HeapIdxPair>();
-    stack.Push(CreateHeapIdxPair( tree.RootNodeIdx, newRootIdx ));
+    if (!stack.Push(CreateHeapIdxPair( tree.RootNodeIdx, newRootIdx )))
+        return; // ERROR: OOB
 
     while (!stack.IsEmpty())
     {
@@ -121,12 +140,12 @@ void RebuildTree(
             bool splitLeaf = node.Flux >= totalFlux1Percent;
             if (splitLeaf)
             {
+                float halfWidth = node.Width * 0.5f;
+
                 QuadTreeNode newNode = INIT0(QuadTreeNode);
                 newNode.IsLeafNode = true;
-                newNode.Width = node.Width * 0.25f;
+                newNode.Width = halfWidth;
                 newNode.Flux = node.Flux * 0.25f;
-
-                float halfWidth = node.Width * 0.5f;
 
                 quadHeapNext[pair.NewIdx].IsLeafNode = false;
 
@@ -136,12 +155,16 @@ void RebuildTree(
                     newNode.MinBounds = node.MinBounds + halfWidth * OFFSETS[i];
 
                     uint newIdx = AllocateNode(gLinearAllocator);
+                    if (newIdx == UINT_MAX)
+                        return; // ERROR: OOB
+
                     quadHeapNext[newIdx] = newNode;
 
                     quadHeapNext[pair.NewIdx].ChildIdx[i] = newIdx;
                     quadHeapNext[pair.NewIdx].ChildFlux[i] = newNode.Flux;
 
-                    stack.Push(CreateHeapIdxPair( UINT_MAX, newIdx ));
+                    if (!stack.Push(CreateHeapIdxPair( UINT_MAX, newIdx )))
+                        return; // ERROR: OOB
                 }
             }
             continue;
@@ -152,9 +175,14 @@ void RebuildTree(
 
         QuadTreeNode oldNode = quadHeap[pair.OldIdx];
 
+#if PRUNING_ENABLED
         bool pruneChildren = oldNode.Flux < totalFlux1Percent;
         if (pruneChildren)
+        {
+            quadHeapNext[pair.NewIdx].IsLeafNode = true;
             continue;
+        }
+#endif
 
         [unroll]
         for (uint i = 0; i < 4; i++)
@@ -163,12 +191,16 @@ void RebuildTree(
             QuadTreeNode oldChild = quadHeap[oldChildIdx];
 
             uint newChildIdx = AllocateNode(gLinearAllocator);
+            if (newChildIdx == UINT_MAX)
+                return; // ERROR: OOB
+
             quadHeapNext[newChildIdx] = oldChild;
 
             quadHeapNext[pair.NewIdx].ChildIdx[i] = newChildIdx;
             quadHeapNext[pair.NewIdx].ChildFlux[i] = oldChild.Flux;
 
-            stack.Push(CreateHeapIdxPair( oldChildIdx, newChildIdx ));
+            if (!stack.Push(CreateHeapIdxPair( oldChildIdx, newChildIdx )))
+                return; // ERROR: OOB
         }
     }
 }
@@ -181,6 +213,9 @@ void PerformAllUpdates(
     RWStructuredBuffer<QuadTreeNode> quadHeapNext,
     uint treeIdx)
 {
+    if (IsExceptionThrown(gLinearAllocator))
+        return;
+
     uint start = bucketInfo[treeIdx].Offset;
     uint end = start + bucketInfo[treeIdx].UpdateCount;
 

@@ -9,8 +9,7 @@
 
 RWStructuredBuffer<QuadTreeNode> gQuadTreeHeap : register(u0);
 RWStructuredBuffer<LinearAllocator> gLinearAllocator : register(u1);
-RWStructuredBuffer<ShaderReturnTreeIdx> gShaderReturn : register(u2);
-RWStructuredBuffer<QuadTree> gQuadTrees : register(u3);
+RWStructuredBuffer<QuadTree> gQuadTrees : register(u2);
 
 ConstantBuffer<CbvQuadCopy> gCBV : register(b0);
 
@@ -19,22 +18,33 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
 {
     // Note: Being on the stack means has been copied, children need handling
 
+    if (IsExceptionThrown(gLinearAllocator))
+        return;
+
     QuadTree tree = gQuadTrees[gCBV.QuadTreeIdx];
 
     uint newTreeIdx = AllocateTree(gLinearAllocator);
-    gShaderReturn[0].NewTreeIdx = newTreeIdx;
+    if (newTreeIdx == UINT_MAX)
+        return; // ERROR: OOB
 
     QuadTreeNode rootNode = gQuadTreeHeap[tree.RootNodeIdx];
     uint newRootIdx = AllocateNode(gLinearAllocator);
+    if (newRootIdx == UINT_MAX)
+        return; // ERROR: OOB
+
     gQuadTreeHeap[newRootIdx] = rootNode;
 
     gQuadTrees[newTreeIdx].RootNodeIdx = newRootIdx;
 
     Stack<HeapIdxPair> stack = CreateStack<HeapIdxPair>();
-    stack.Push(CreateHeapIdxPair( tree.RootNodeIdx, newRootIdx ));
+    if (!stack.Push(CreateHeapIdxPair( tree.RootNodeIdx, newRootIdx )))
+        return; // ERROR: OOB
 
-    while (!stack.IsEmpty())
+    for (uint k = 0; k < COPY_QUAD_TREE_MAX_NODE_COUNT; k++)
     {
+        if (stack.IsEmpty())
+            break;
+
         HeapIdxPair pair = stack.Pop();
         QuadTreeNode node = gQuadTreeHeap[pair.OldIdx];
 
@@ -46,10 +56,18 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
         {
             uint oldChildIdx = node.ChildIdx[i];
             uint newChildIdx = AllocateNode(gLinearAllocator);
+            if (newChildIdx == UINT_MAX)
+                return; // ERROR: OOB
+
             gQuadTreeHeap[pair.NewIdx].ChildIdx[i] = newChildIdx;
 
             gQuadTreeHeap[newChildIdx] = gQuadTreeHeap[oldChildIdx];
-            stack.Push(CreateHeapIdxPair( oldChildIdx, newChildIdx ));
+
+            if (!gQuadTreeHeap[newChildIdx].IsLeafNode)
+            {
+                if (!stack.Push(CreateHeapIdxPair( oldChildIdx, newChildIdx )))
+                    return; // ERROR: OOB
+            }
         }
     }
 }

@@ -8,6 +8,7 @@
 #if FEAT_ADV_D(PathGuiding)
 
 #include "Utils/Random.h"
+#include "PathTracing/Guiding/Allocate.hlsli"
 
 void SampleQuadTree(
     StructuredBuffer<QuadTreeNode> quadHeap,
@@ -18,6 +19,12 @@ void SampleQuadTree(
     out float3 wi,
     out float pdf)
 {
+    wi = NAN;
+    pdf = NAN;
+
+    if (IsExceptionThrown(gLinearAllocator))
+        return;
+
     for (int k = 0; k < QUAD_TREE_MAX_SEARCH_DEPTH; k++)
     {
         if (node.IsLeafNode)
@@ -50,13 +57,13 @@ void SampleQuadTree(
             }
         }
     }
-
-    wi = NAN;
-    pdf = NAN;
 }
 
 uint GetChildIdxFromUV(QuadTreeNode node, float2 uv)
 {
+    if (IsExceptionThrown(gLinearAllocator))
+        return UINT_MAX;
+
     //DBG_ASSERT_GEQ(uv.x, node.MinBounds.x, TODO);
     //DBG_ASSERT_GEQ(uv.y, node.MinBounds.y, TODO);
     //DBG_ASSERT_LEQ(uv.x, node.MinBounds.x + node.Width, TODO);
@@ -78,6 +85,9 @@ uint GetChildIdxFromUV(QuadTreeNode node, float2 uv)
 
 float EvaluateQuadTree(StructuredBuffer<QuadTreeNode> quadHeap, QuadTreeNode node, float3 wi)
 {
+    if (IsExceptionThrown(gLinearAllocator))
+        return NAN;
+
     if (node.IsLeafNode)
         return 1.0f / (4.0f * PI);
 
@@ -91,6 +101,11 @@ float EvaluateQuadTree(StructuredBuffer<QuadTreeNode> quadHeap, QuadTreeNode nod
 
 void SampleSpatialTree(StructuredBuffer<SdTreeNode> sdTree, float3 hitPos, out uint quadTreeIdx)
 {
+    quadTreeIdx = UINT_MAX;
+
+    if (IsExceptionThrown(gLinearAllocator))
+        return;
+
     SdTreeNode node = sdTree[0];
 
     for (uint i = 0; i < SD_TREE_MAX_DEPTH; i++)
@@ -107,8 +122,6 @@ void SampleSpatialTree(StructuredBuffer<SdTreeNode> sdTree, float3 hitPos, out u
         uint childIdx = hitPos[channel] < mid ? node.ChildIdx[0] : node.ChildIdx[1];
         node = sdTree[childIdx];
     }
-
-    quadTreeIdx = UINT_MAX;
 }
 
 void SampleFullTree(
@@ -122,6 +135,12 @@ void SampleFullTree(
     out float3 wi,
     out float pdf)
 {
+    wi = NAN;
+    pdf = NAN;
+
+    if (IsExceptionThrown(gLinearAllocator))
+        return;
+
     uint quadTreeIdx;
     SampleSpatialTree(sdTree, hitPos, quadTreeIdx);
 
@@ -131,11 +150,10 @@ void SampleFullTree(
 
         QuadTree quadTree = quadTrees[quadTreeIdx];
         QuadTreeNode rootNode = quadHeap[quadTree.RootNodeIdx];
-        return SampleQuadTree(quadHeap, rngInfo, leafRng, rootNode, pdfBeta, wi, pdf);
-    }
 
-    wi = NAN;
-    pdf = NAN;
+        SampleQuadTree(quadHeap, rngInfo, leafRng, rootNode, pdfBeta, wi, pdf);
+        return;
+    }
 }
 
 #else

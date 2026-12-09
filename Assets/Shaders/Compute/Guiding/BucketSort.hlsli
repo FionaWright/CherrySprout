@@ -1,8 +1,13 @@
 #ifndef H_GUIDING_BUCKET_SORT_H
 #define H_GUIDING_BUCKET_SORT_H
 
+#include "PathTracing/Guiding/Allocate.hlsli"
+
 void CountUpdates(uint treeIdx)
 {
+    if (IsExceptionThrown(gLinearAllocator))
+        return;
+
     uint updateCount = gLinearAllocator[0].CurrentUpdateIdx;
 
     uint count = 0;
@@ -14,10 +19,14 @@ void CountUpdates(uint treeIdx)
     }
 
     gBucketInfo[treeIdx].UpdateCount = count;
+    gBucketInfo[treeIdx].Cursor = 0;
 }
 
 void BuildBucketOffsets()
 {
+    if (IsExceptionThrown(gLinearAllocator))
+        return;
+
     uint treeCount = gLinearAllocator[0].CurrentTreeIdx;
 
     uint cdf = 0;
@@ -31,6 +40,9 @@ void BuildBucketOffsets()
 
 void ScatterUpdate(uint updateIdx)
 {
+    if (IsExceptionThrown(gLinearAllocator))
+        return;
+
     QuadTreeUpdate update = gQuadTreeUpdateList[updateIdx];
 
     uint treeIdx = update.QuadTreeIdx;

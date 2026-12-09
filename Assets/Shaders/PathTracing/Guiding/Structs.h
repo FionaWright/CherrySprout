@@ -7,9 +7,12 @@
 #define SD_TREE_MAX_DEPTH 10
 #define SD_TREE_MAX_NODES 4096
 #define QUAD_TREE_HEAP_SIZE 30000
-#define QUAD_TREE_MAX_SEARCH_DEPTH 300
+#define QUAD_TREE_MAX_SEARCH_DEPTH 30
 #define QUAD_TREE_MAX_UPDATES (1920 * 1080 * MAX_RAY_DEPTH)
 #define MAX_QUAD_TREE_COUNT (1000)
+#define COPY_QUAD_TREE_MAX_NODE_COUNT 1000
+
+#define PRUNING_ENABLED 0
 
 // TODO: Assert indices less than max
 
@@ -68,11 +71,7 @@ struct LinearAllocator
     hlsl::uint CurrentHeapIdx;
     hlsl::uint CurrentTreeIdx;
     hlsl::uint CurrentUpdateIdx;
-};
-
-struct ShaderReturnTreeIdx
-{
-    hlsl::uint NewTreeIdx;
+    hlsl::uint IsExceptionThrown;
 };
 
 struct HeapIdxPair

@@ -14,6 +14,16 @@
 #include "PathTracing/Guiding/Structs.h"
 #include "Scene/Scene.h"
 
+enum class PathGuidingState : uint32_t
+{
+    eIdle,
+    eRunPathTrace,
+    eUpdateTrees,
+    eFreeRoam,
+    eReset,
+    eCount
+};
+
 class GuidingManager
 {
 public:
@@ -33,6 +43,7 @@ public:
 
 private:
     void updateSdTreeNode(D3D* d3d, const Heap* heap, uint32_t channel, uint32_t nodeIdx, float splitVertexCountThreshold);
+    void checkForException(D3D* d3d);
 
     uint32_t m_iterationIndex = 0;
     uint32_t m_quadTreeCount = 1;
@@ -50,8 +61,6 @@ private:
 
     D12Resource m_linearAllocatorRW;
     D12Resource m_linearAllocatorReadback;
-    D12Resource m_shaderReturnNewRootIdxRW;
-    D12Resource m_shaderReturnNewRootIdxReadback;
 
     Pipeline m_pipelineCopyQuad;
     RootSig m_rootSigCopyQuad;

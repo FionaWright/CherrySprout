@@ -11,13 +11,14 @@ struct Stack
     uint Ptr;
     T InternalStack[MAX_STACK_SIZE];
 
-    void Push(T i)
+    bool Push(T i)
     {
         if (Ptr == MAX_STACK_SIZE)
-            return;
+            return false;
 
         InternalStack[Ptr] = i;
         Ptr++;
+        return true;
     }
 
     T Pop()

@@ -218,6 +218,13 @@ void PathTracer::PostUpdate(D3D* d3d, const GreenHouseRenderInfo& renderInfo)
     }
 #endif
 
+    const bool pathGuidingEnabled = renderInfo.PathTracerConfig->FeatFlagEnabledAdv(eADV_PathGuiding);
+    if (pathGuidingEnabled && m_guidingState == PathGuidingState::eUpdateTrees)
+    {
+        m_guidingManager.UpdateTrees(d3d, renderInfo.Heap);
+        m_guidingState = PathGuidingState::eIdle;
+    }
+
     if (renderInfo.IsAnimationEnabled)
     {
         m_rtasAnimationRebuildTimer++;
@@ -237,10 +244,10 @@ void PathTracer::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const Gree
     Scene* scene = renderInfo.Scene;
     const Heap* heap = renderInfo.Heap;
 
-    if (m_guidingResetScheduled)
+    if (m_guidingState == PathGuidingState::eReset)
     {
         m_guidingManager.ResetTrees(d3d, renderInfo.Scene, renderInfo.ObjectTransforms);
-        m_guidingResetScheduled = false;
+        m_guidingState = PathGuidingState::eIdle;
     }
 
     if (renderInfo.IsAnimationEnabled)
@@ -380,6 +387,10 @@ void PathTracer::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const Gree
     const bool isMaxFramesReached = renderInfo.PathTracerConfig->MaxFrameCount != 0 && renderInfo.FrameIndex >= renderInfo.PathTracerConfig->MaxFrameCount;
     bool runPT = !isMaxFramesReached;
 
+    const bool pathGuidingEnabled = renderInfo.PathTracerConfig->FeatFlagEnabledAdv(eADV_PathGuiding);
+    if (pathGuidingEnabled)
+        runPT &= (m_guidingState == PathGuidingState::eRunPathTrace) || (m_guidingState == PathGuidingState::eFreeRoam);
+
 #if CHERRY_DEBUG_FEATURES_ENABLED
     runPT &= !m_debugManager.IsScheduledRunState(ScheduledRunState::eDisplay);
     runPT |= m_debugManager.IsScheduledRunState(ScheduledRunState::eReadbackPathDump);
@@ -440,6 +451,11 @@ void PathTracer::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const Gree
         m_set.SetDescriptorTables_Compute(cmdList);
 
         DispatchOverRegion(cmdList, 16, Config::GetSystem().RtvWidth, Config::GetSystem().RtvHeight);
+
+        if (pathGuidingEnabled && m_guidingState == PathGuidingState::eRunPathTrace)
+        {
+            m_guidingState = PathGuidingState::eUpdateTrees;
+        }
     }
 
     m_finalHdrOutput = &m_primal;
