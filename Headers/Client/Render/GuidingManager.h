@@ -21,6 +21,14 @@ public:
     void ResetTrees(D3D* d3d, const Scene* scene, const std::vector<ObjectTransform>& transforms);
     void UpdateTrees(D3D* d3d, const Heap* heap);
 
+    [[nodiscard]] D12Resource* GetSdTree() { return &m_sdTree; }
+    [[nodiscard]] D12Resource* GetSdUpdateList() { return &m_sdTreeUpdatesRW; }
+    [[nodiscard]] D12Resource* GetQuadUpdateList() { return &m_quadTreeUpdates; }
+    [[nodiscard]] D12Resource* GetLinearAllocator() { return &m_linearAllocatorRW; }
+
+    [[nodiscard]] uint32_t GetSdTreeNumNodes() const { return m_sdTreeNodeCount; }
+    [[nodiscard]] uint32_t GetQuadTreeCount() const { return m_quadTreeCount; }
+
 private:
     void updateSdTreeNode(D3D* d3d, const Heap* heap, uint32_t channel, uint32_t nodeIdx, float splitVertexCountThreshold);
 

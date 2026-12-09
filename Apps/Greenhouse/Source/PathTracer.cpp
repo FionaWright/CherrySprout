@@ -71,8 +71,9 @@ void PathTracer::Init(D3D* d3d, Heap* heap, UploadHeap* uploadHeapCBV)
         InitializeSamplerLinearWrap(&samplers[1], 1);
         m_rootSig.AddCbvRange(SPACE_B_DEFAULT, 2);
         m_rootSig.AddCbvRange(SPACE_B_DEBUG, 1);
-        m_rootSig.AddSrvRange(SPACE_T_DEFAULT, 17);
-        m_rootSig.AddUavRange(SPACE_U_DEFAULT, 9);
+        m_rootSig.AddSrvRange(SPACE_T_DEFAULT, 18);
+        m_rootSig.AddUavRange(SPACE_U_DEFAULT, 8);
+        m_rootSig.AddUavRange(SPACE_U_RESTIR, 4);
         m_rootSig.AddUavRange(SPACE_U_DEBUG, 4);
         m_rootSig.AddSrvRangeBindless(SPACE_T_SCENE_TEXTURES);
         m_rootSig.Init(d3d->GetDevice(), samplers, _countof(samplers));
@@ -143,10 +144,18 @@ void PathTracer::LoadSceneData(D3D* d3d, UploadHeap* uploadHeapCBV, GreenHouseRe
     m_set.SetUAV_Tex2D (d3d->GetDevice(), SPACE_U_DEFAULT, 2, m_gradientManager.GetGradientXB(), m_gradientManager.GetGradientXB()->GetDesc().Format);
     m_set.SetUAV_Tex2D (d3d->GetDevice(), SPACE_U_DEFAULT, 3, m_gradientManager.GetGradientYF(), m_gradientManager.GetGradientYF()->GetDesc().Format);
     m_set.SetUAV_Tex2D (d3d->GetDevice(), SPACE_U_DEFAULT, 4, m_gradientManager.GetGradientYB(), m_gradientManager.GetGradientYB()->GetDesc().Format);
-    m_set.SetUAV_Buffer(d3d->GetDevice(), SPACE_U_DEFAULT, 5, m_restirManager.GetReservoirBufferDI(), m_restirManager.GetNumReservoirsDI(), sizeof(ReservoirDI));
-    m_set.SetUAV_Buffer(d3d->GetDevice(), SPACE_U_DEFAULT, 6, m_restirManager.GetReservoirBufferGI(), m_restirManager.GetNumReservoirsGI(), sizeof(ReservoirGI));
-    m_set.SetUAV_Buffer(d3d->GetDevice(), SPACE_U_DEFAULT, 7, m_restirManager.GetReservoirBufferPT(), m_restirManager.GetNumReservoirsPT(), sizeof(ReservoirPT));
-    m_set.SetUAV_Buffer(d3d->GetDevice(), SPACE_U_DEFAULT, 8, m_restirManager.GetContextsBuffer(), m_restirManager.GetNumContexts(), sizeof(ContextSSPoint));
+    m_set.SetUAV_Buffer(d3d->GetDevice(), SPACE_U_DEFAULT, 5, m_guidingManager.GetSdUpdateList(), m_guidingManager.GetQuadTreeCount(), sizeof(SdTreeUpdate));
+    m_set.SetUAV_Buffer(d3d->GetDevice(), SPACE_U_DEFAULT, 6, m_guidingManager.GetQuadUpdateList(), QUAD_TREE_MAX_UPDATES, sizeof(QuadTreeUpdate));
+    m_set.SetUAV_Buffer(d3d->GetDevice(), SPACE_U_DEFAULT, 7, m_guidingManager.GetLinearAllocator(), 1, sizeof(LinearAllocator));
+
+    const size_t reservoirSizeDI = renderInfo.PathTracerConfig->FeatFlagEnabledAdv(eADV_AreaRestir) ? sizeof(ReservoirDI_Area) : sizeof(ReservoirDI);
+    const size_t reservoirSizeGI = renderInfo.PathTracerConfig->FeatFlagEnabledAdv(eADV_AreaRestir) ? sizeof(ReservoirGI_Area) : sizeof(ReservoirGI);
+    const size_t reservoirSizePT = renderInfo.PathTracerConfig->FeatFlagEnabledAdv(eADV_AreaRestir) ? sizeof(ReservoirPT_Area) : sizeof(ReservoirPT);
+
+    m_set.SetUAV_Buffer(d3d->GetDevice(), SPACE_U_RESTIR, 0, m_restirManager.GetReservoirBufferDI(), m_restirManager.GetNumReservoirsDI(), reservoirSizeDI);
+    m_set.SetUAV_Buffer(d3d->GetDevice(), SPACE_U_RESTIR, 1, m_restirManager.GetReservoirBufferGI(), m_restirManager.GetNumReservoirsGI(), reservoirSizeGI);
+    m_set.SetUAV_Buffer(d3d->GetDevice(), SPACE_U_RESTIR, 2, m_restirManager.GetReservoirBufferPT(), m_restirManager.GetNumReservoirsPT(), reservoirSizePT);
+    m_set.SetUAV_Buffer(d3d->GetDevice(), SPACE_U_RESTIR, 3, m_restirManager.GetContextsBuffer(), m_restirManager.GetNumContexts(), sizeof(ContextSSPoint));
 
 #if CHERRY_DEBUG_FEATURES_ENABLED
     m_set.SetUAV_Buffer(d3d->GetDevice(), SPACE_U_DEBUG, 0, m_debugManager.GetBufferGPUErrorInfoRW(), _countof(s_debugIdList), sizeof(DebugErrorInfo));
@@ -182,6 +191,8 @@ void PathTracer::LoadSceneData(D3D* d3d, UploadHeap* uploadHeapCBV, GreenHouseRe
     m_set.SetSRV_Tex2D(d3d->GetDevice(), SPACE_T_DEFAULT, 14, renderInfo.GBufferPrePass->GetGBufferNormalsUv(), renderInfo.GBufferPrePass->GetGBufferNormalsUv()->GetDesc().Format);
     m_set.SetSRV_Tex2D(d3d->GetDevice(), SPACE_T_DEFAULT, 15, renderInfo.GBufferPrePass->GetGBufferDepth(), GBUFFER_FORMAT_DEPTH_SRV);
     m_set.SetSRV_Tex2D(d3d->GetDevice(), SPACE_T_DEFAULT, 16, renderInfo.GBufferPrePass->GetGBufferMv(), renderInfo.GBufferPrePass->GetGBufferMv()->GetDesc().Format);
+
+    m_set.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 17, m_guidingManager.GetSdTree(), m_guidingManager.GetSdTreeNumNodes(), sizeof(SdTreeNode));
 
     m_gradientManager.LoadSceneData(d3d, renderInfo.Heap, &m_primal);
     m_guidingManager.ResetTrees(d3d, renderInfo.Scene, renderInfo.ObjectTransforms);
@@ -423,6 +434,7 @@ void PathTracer::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const Gree
         cmdList->SetPipelineState(m_pipeline.GetPSO());
         heap->Bind(cmdList);
         heap->BindSceneTextures_Compute(cmdList, m_rootSig.GetParamIndexSrvBindless(0));
+        m_set.TransitionAllSRVToShaderResource(cmdList);
         m_set.SetDescriptorTables_Compute(cmdList);
 
         DispatchOverRegion(cmdList, 16, Config::GetSystem().RtvWidth, Config::GetSystem().RtvHeight);
@@ -548,11 +560,11 @@ void PathTracer::UpdatePipeline(ID3D12Device* device,
                 const size_t reservoirSizeGI = restirConfig.EnabledArea ? sizeof(ReservoirGI_Area) : sizeof(ReservoirGI);
                 const size_t reservoirSizePT = restirConfig.EnabledArea ? sizeof(ReservoirPT_Area) : sizeof(ReservoirPT);
 
-                m_set.SetUAV_Buffer(device, SPACE_U_DEFAULT, 5, m_restirManager.GetReservoirBufferDI(), m_restirManager.GetNumReservoirsDI(), reservoirSizeDI);
-                m_set.SetUAV_Buffer(device, SPACE_U_DEFAULT, 6, m_restirManager.GetReservoirBufferGI(), m_restirManager.GetNumReservoirsGI(), reservoirSizeGI);
-                m_set.SetUAV_Buffer(device, SPACE_U_DEFAULT, 7, m_restirManager.GetReservoirBufferPT(), m_restirManager.GetNumReservoirsPT(), reservoirSizePT);
+                m_set.SetUAV_Buffer(device, SPACE_U_RESTIR, 0, m_restirManager.GetReservoirBufferDI(), m_restirManager.GetNumReservoirsDI(), reservoirSizeDI);
+                m_set.SetUAV_Buffer(device, SPACE_U_RESTIR, 1, m_restirManager.GetReservoirBufferGI(), m_restirManager.GetNumReservoirsGI(), reservoirSizeGI);
+                m_set.SetUAV_Buffer(device, SPACE_U_RESTIR, 2, m_restirManager.GetReservoirBufferPT(), m_restirManager.GetNumReservoirsPT(), reservoirSizePT);
                 if (!restirConfig.EnabledArea)
-                    m_set.SetUAV_Buffer(device, SPACE_U_DEFAULT, 8, m_restirManager.GetContextsBuffer(), m_restirManager.GetNumContexts(), sizeof(ContextSSPoint));
+                    m_set.SetUAV_Buffer(device, SPACE_U_RESTIR, 3, m_restirManager.GetContextsBuffer(), m_restirManager.GetNumContexts(), sizeof(ContextSSPoint));
             }
         }
     }

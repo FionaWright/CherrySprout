@@ -5,10 +5,17 @@
 #include "Utils/CBVs.h"
 #include "Utils/D3DUtils.h"
 
+#include "PathTracing/FeatFlags/FeatFlags.hpp"
+
 void GuidingManager::Init(const D3D* d3d, Heap* heap)
 {
+    std::vector<std::string> compileArgs;
+    FeatFlagsCORE featFlagsCore = static_cast<FeatFlagsCORE>(eCORE_None);
+    FeatFlagsADV featFlagsAdv = static_cast<FeatFlagsADV>(eADV_PathGuiding);
+    AddFeatFlagCompileArgs(compileArgs, featFlagsCore, featFlagsAdv);
+
     constexpr size_t sdTreeBytes = sizeof(SdTreeNode) * SD_TREE_MAX_NODES;
-    m_sdTree.Init_Buffer("SD-Tree", d3d->GetDevice(), sdTreeBytes, D3D12_RESOURCE_FLAG_NONE, true);
+    m_sdTree.Init_Buffer("SD-Tree", d3d->GetDevice(), sdTreeBytes, D3D12_RESOURCE_FLAG_NONE);
 
     constexpr size_t sdTreeUpdateBytes = sizeof(SdTreeUpdate) * MAX_QUAD_TREE_COUNT;
     m_sdTreeUpdatesRW.Init_Buffer("SD-Tree Updates (RW)", d3d->GetDevice(), sdTreeUpdateBytes, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
@@ -45,7 +52,7 @@ void GuidingManager::Init(const D3D* d3d, Heap* heap)
         m_setCopyQuad.Init(heap);
         m_setCopyQuad.SetHasRootConstants();
 
-        V(m_pipelineCopyQuad.InitCompute(d3d->GetDevice(), "Compute/Guiding/CopyQuadTreeCS.hlsl", m_rootSigCopyQuad.Get()));
+        V(m_pipelineCopyQuad.InitCompute(d3d->GetDevice(), "Compute/Guiding/CopyQuadTreeCS.hlsl", m_rootSigCopyQuad.Get(), compileArgs));
     }
 
     {
@@ -59,9 +66,9 @@ void GuidingManager::Init(const D3D* d3d, Heap* heap)
         m_setBucketSort.SetUAV_Buffer(d3d->GetDevice(), 0, 0, &m_bucketInfo, MAX_QUAD_TREE_COUNT, sizeof(BucketInfo));
         m_setBucketSort.SetUAV_Buffer(d3d->GetDevice(), 0, 1, &m_quadTreeUpdatesSorted, QUAD_TREE_MAX_UPDATES, sizeof(QuadTreeUpdate));
 
-        V(m_pipelineBucketCount.InitCompute(d3d->GetDevice(), "Compute/Guiding/BucketSort_CountCS.hlsl", m_rootSigBucketSort.Get()));
-        V(m_pipelineBucketOffsets.InitCompute(d3d->GetDevice(), "Compute/Guiding/BucketSort_OffsetsCS.hlsl", m_rootSigBucketSort.Get()));
-        V(m_pipelineBucketScatter.InitCompute(d3d->GetDevice(), "Compute/Guiding/BucketSort_ScatterCS.hlsl", m_rootSigBucketSort.Get()));
+        V(m_pipelineBucketCount.InitCompute(d3d->GetDevice(), "Compute/Guiding/BucketSort_CountCS.hlsl", m_rootSigBucketSort.Get(), compileArgs));
+        V(m_pipelineBucketOffsets.InitCompute(d3d->GetDevice(), "Compute/Guiding/BucketSort_OffsetsCS.hlsl", m_rootSigBucketSort.Get(), compileArgs));
+        V(m_pipelineBucketScatter.InitCompute(d3d->GetDevice(), "Compute/Guiding/BucketSort_ScatterCS.hlsl", m_rootSigBucketSort.Get(), compileArgs));
     }
 
     {
@@ -71,7 +78,7 @@ void GuidingManager::Init(const D3D* d3d, Heap* heap)
 
         m_setUpdateQuad.Init(heap);
 
-        V(m_pipelineUpdateQuad.InitCompute(d3d->GetDevice(), "Compute/Guiding/UpdateQuadTreeCS.hlsl", m_rootSigUpdateQuad.Get()));
+        V(m_pipelineUpdateQuad.InitCompute(d3d->GetDevice(), "Compute/Guiding/UpdateQuadTreeCS.hlsl", m_rootSigUpdateQuad.Get(), compileArgs));
     }
 }
 
@@ -110,6 +117,8 @@ void GuidingManager::ResetTrees(D3D* d3d, const Scene* scene, const std::vector<
         root.MinBounds = minBounds;
         root.Width = sceneWidth;
         m_sdTree.UploadBuffer(cmdList, &uploadHeap, &root, sizeof(SdTreeNode));
+
+        m_cpuSdTree[0] = root;
 
         QuadTreeNode rootQuad;
         rootQuad.Flux = 0.0f;
@@ -224,7 +233,7 @@ void GuidingManager::UpdateTrees(D3D* d3d, const Heap* heap)
         d3d->ExecuteCommandList(cmdList);
         d3d->Flush();
 
-        m_sdTree.Readback(m_cpuSdTree.data());
+        //m_sdTree.Readback(m_cpuSdTree.data());
         m_sdTreeUpdatesReadback.Readback(m_cpuSdTreeUpdates.data());
 
         LinearAllocator allocatorData;

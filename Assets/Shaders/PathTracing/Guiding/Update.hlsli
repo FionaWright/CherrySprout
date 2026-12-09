@@ -2,9 +2,14 @@
 #define H_GUIDING_UPDATE_H
 
 #include "PathTracing/Guiding/Structs.h"
+#include "PathTracing/Shift/Structs.h"
+
+#include "PathTracing/FeatFlags/FeatFlags.hlsli"
+
+#if FEAT_ADV_D(PathGuiding)
+
 #include "PathTracing/Guiding/Allocate.hlsli"
 #include "PathTracing/Guiding/Tree.hlsli"
-#include "PathTracing/Shift/Structs.h"
 #include "Utils/HlslUtils.hlsli"
 
 #define MAX_STACK_SIZE 512
@@ -187,5 +192,47 @@ void PerformAllUpdates(
 
     RebuildTree(quadTrees, quadHeap, quadHeapNext, treeIdx);
 }
+
+#else
+
+void WriteQuadUpdate(
+    RWStructuredBuffer<QuadTreeUpdate> quadUpdateList,
+    uint quadTreeIdx,
+    float3 wi,
+    float flux) { }
+
+void WriteUpdate(
+    StructuredBuffer<SdTreeNode> sdTree,
+    RWStructuredBuffer<SdTreeUpdate> sdUpdateList,
+    RWStructuredBuffer<QuadTreeUpdate> quadUpdateList,
+    float3 hitPos,
+    float3 wi,
+    float flux) { }
+
+// TODO: Russian roulette messes this up
+void WriteAllUpdates(
+    StructuredBuffer<SdTreeNode> sdTree,
+    RWStructuredBuffer<SdTreeUpdate> sdUpdateList,
+    RWStructuredBuffer<QuadTreeUpdate> quadUpdateList,
+    float3 Lo,
+    PathVertexList vList) { }
+
+void PerformUpdate(RWStructuredBuffer<QuadTree> quadTrees, RWStructuredBuffer<QuadTreeNode> quadHeap, QuadTreeUpdate update) { }
+
+void RebuildTree(
+    RWStructuredBuffer<QuadTree> quadTrees,
+    RWStructuredBuffer<QuadTreeNode> quadHeap,
+    RWStructuredBuffer<QuadTreeNode> quadHeapNext,
+    uint treeIdx) { }
+
+void PerformAllUpdates(
+    StructuredBuffer<QuadTreeUpdate> quadUpdateListSorted,
+    StructuredBuffer<BucketInfo> bucketInfo,
+    RWStructuredBuffer<QuadTree> quadTrees,
+    RWStructuredBuffer<QuadTreeNode> quadHeap,
+    RWStructuredBuffer<QuadTreeNode> quadHeapNext,
+    uint treeIdx) { }
+
+#endif
 
 #endif

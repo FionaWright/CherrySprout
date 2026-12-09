@@ -10,6 +10,7 @@
 #include "PathTracing/GradientDomain/SetTexGradients.hlsli"
 #include "PathTracing/Utils.hlsli"
 #include "PathTracing/ReSTIR/PT.hlsli"
+#include "PathTracing/Guiding/Update.hlsli"
 
 #include "PathTracing/Debug/Globals.hlsli"
 #include "PathTracing/Debug/Assert.hlsli"
@@ -53,6 +54,11 @@ void Core(uint2 pixelCoord)
             primalSum += pathSample.Lo;
 
             DBG_OUTPUT3(pathSample.Lo, PathSampleLo);
+
+            if (FEAT_ADV(PathGuiding))
+            {
+                WriteAllUpdates(gSdTree, gSdUpdateList, gQuadTreeUpdateList, pathSample.Lo, pathSample.VertexList);
+            }
 
             if (FEAT_ADV(GradientDomain))
             {
