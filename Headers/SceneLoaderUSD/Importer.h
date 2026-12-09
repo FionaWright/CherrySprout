@@ -52,7 +52,7 @@ namespace SceneLoaderUSD
         std::vector<const wchar_t*> TextureFilePaths;
     };
 
-    ImporterContext Import(SceneLoaderConfig config);
+    ImporterContext Import(SceneLoaderConfig* config);
 }
 
 

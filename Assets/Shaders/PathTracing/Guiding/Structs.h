@@ -6,7 +6,8 @@
 
 #define SD_TREE_MAX_DEPTH 10
 #define SD_TREE_MAX_NODES 4096
-#define MAX_QUAD_TREE_NODE_COUNT 30000
+#define QUAD_TREE_HEAP_SIZE 30000
+#define QUAD_TREE_MAX_SEARCH_DEPTH 300
 #define QUAD_TREE_MAX_UPDATES (1920 * 1080 * MAX_RAY_DEPTH)
 #define MAX_QUAD_TREE_COUNT (1000)
 
@@ -79,5 +80,13 @@ struct HeapIdxPair
     hlsl::uint OldIdx;
     hlsl::uint NewIdx;
 };
+
+inline HeapIdxPair CreateHeapIdxPair(const hlsl::uint oldIdx, const hlsl::uint newIdx)
+{
+    HeapIdxPair pair;
+    pair.OldIdx = oldIdx;
+    pair.NewIdx = newIdx;
+    return pair;
+}
 
 #endif

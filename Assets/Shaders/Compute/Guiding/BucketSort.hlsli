@@ -3,7 +3,7 @@
 
 void CountUpdates(uint treeIdx)
 {
-    uint updateCount = gLinearAllocator.CurrentUpdateIdx;
+    uint updateCount = gLinearAllocator[0].CurrentUpdateIdx;
 
     uint count = 0;
 
@@ -18,7 +18,7 @@ void CountUpdates(uint treeIdx)
 
 void BuildBucketOffsets()
 {
-    uint treeCount = gLinearAllocator.CurrentTreeIdx;
+    uint treeCount = gLinearAllocator[0].CurrentTreeIdx;
 
     uint cdf = 0;
 

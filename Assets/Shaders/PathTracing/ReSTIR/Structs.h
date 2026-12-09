@@ -7,6 +7,7 @@
 #include "PathTracing/GradientDomain/Structs.h"
 
 #include "PathTracing/ReSTIR/Reservoir.h"
+#include "PathTracing/Shift/Structs.h"
 
 struct ContextSSPoint
 {

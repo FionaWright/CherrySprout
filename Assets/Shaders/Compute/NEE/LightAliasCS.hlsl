@@ -66,8 +66,8 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
         idx++;
     }
 
-    Stack stackSmall = CreateStack();
-    Stack stackLarge = CreateStack();
+    Stack<uint> stackSmall = CreateStack<uint>();
+    Stack<uint> stackLarge = CreateStack<uint>();
 
     // Normalize, multiply by N and fill stacks
     for (int i = 0; i < lsdCount; i++)

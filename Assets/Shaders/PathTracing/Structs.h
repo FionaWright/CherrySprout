@@ -120,19 +120,6 @@ struct PathState
     }
 };
 
-#include "PathTracing/Shift/Structs.h"
-
-// Note: Unaligned, do not use in C++
-struct PathSample
-{
-    PathVertexList VertexList;
-
-    RngValuesPrimary RngPrimary;
-
-    hlsl::float3 Lo;
-    float p;
-};
-
 struct ProbabilityDistributionSample
 {
     float PDF;

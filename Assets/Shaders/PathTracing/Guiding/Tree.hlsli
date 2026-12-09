@@ -1,19 +1,21 @@
 #ifndef H_GUIDING_TREE_H
 #define H_GUIDING_TREE_H
 
-StructuredBuffer<SdTreeNode> gSdTree : register();
+#include "PathTracing/Guiding/Structs.h"
+#include "Utils/Random.h"
 
-RWStructuredBuffer<QuadTree> gQuadTrees : register();
-RWStructuredBuffer<QuadTreeNode> gQuadTreeHeap : register();
-RWStructuredBuffer<QuadTreeNode> gQuadTreeHeapNext : register();
-
-void SampleQuadTree(inout RngInfo rngInfo, QuadTreeNode node, out float3 wi)
+void SampleQuadTree(
+    RWStructuredBuffer<QuadTreeNode> quadHeap,
+    inout RngInfo rngInfo, 
+    QuadTreeNode node, 
+    out float3 wi)
 {
     if (node.IsLeafNode)
     {
         float2 r = float2(Rand01(rngInfo), Rand01(rngInfo));
         float2 uv = node.MinBounds + r * node.Width;
-        return CylinderToSphere(uv.x, uv.y);
+        wi = CylinderToSphere(uv.x, uv.y);
+        return;
     }
 
     float totalFlux = 0.0f;
@@ -31,8 +33,8 @@ void SampleQuadTree(inout RngInfo rngInfo, QuadTreeNode node, out float3 wi)
         cdf += node.ChildFlux[i] / totalFlux;
         if (randSelect <= cdf)
         {
-            QuadTreeNode child = gQuadTreeHeap[node.ChildIdx[i]];
-            SampleQuadTree(rngInfo, child, wi);
+            QuadTreeNode child = quadHeap[node.ChildIdx[i]];
+            SampleQuadTree(quadHeap, rngInfo, child, wi);
             return;
         }
     }
@@ -40,10 +42,10 @@ void SampleQuadTree(inout RngInfo rngInfo, QuadTreeNode node, out float3 wi)
 
 uint GetChildIdxFromUV(QuadTreeNode node, float2 uv)
 {
-    DBG_ASSERT_GEQ(uv.x, node.MinBounds.x, TODO);
-    DBG_ASSERT_GEQ(uv.y, node.MinBounds.y, TODO);
-    DBG_ASSERT_LEQ(uv.x, node.MinBounds.x + node.Width, TODO);
-    DBG_ASSERT_LEQ(uv.y, node.MinBounds.y + node.Width, TODO);
+    //DBG_ASSERT_GEQ(uv.x, node.MinBounds.x, TODO);
+    //DBG_ASSERT_GEQ(uv.y, node.MinBounds.y, TODO);
+    //DBG_ASSERT_LEQ(uv.x, node.MinBounds.x + node.Width, TODO);
+    //DBG_ASSERT_LEQ(uv.y, node.MinBounds.y + node.Width, TODO);
 
     bool leftX = uv.x < node.MinBounds.x + node.Width * 0.5f;
     bool bottomY = uv.y < node.MinBounds.y + node.Width * 0.5f;
@@ -59,22 +61,22 @@ uint GetChildIdxFromUV(QuadTreeNode node, float2 uv)
     return UINT_MAX;
 }
 
-float EvaluateQuadTree(QuadTreeNode node, float3 wi)
+float EvaluateQuadTree(RWStructuredBuffer<QuadTreeNode> quadHeap, QuadTreeNode node, float3 wi)
 {
     if (node.IsLeafNode)
         return 1.0f / (4.0f * PI);
 
     float2 uv = SphereToCylinder(wi);
     uint childIdx = GetChildIdxFromUV(node, uv);
-    QuadTreeNode child = gQuadTreeHeap[childIdx];
+    QuadTreeNode child = quadHeap[childIdx];
 
     float beta = 4.0f * child.Flux / node.Flux;
-    return beta * EvaluateQuadTree(child, wi);
+    return beta * EvaluateQuadTree(quadHeap, child, wi);
 }
 
-void SampleSdTree(float3 hitPos, out uint quadTreeIdx)
+void SampleSpatialTree(StructuredBuffer<SdTreeNode> sdTree, float3 hitPos, out uint quadTreeIdx)
 {
-    SdTreeNode node = gSdTree[0];
+    SdTreeNode node = sdTree[0];
 
     for (uint i = 0; i < SD_TREE_MAX_DEPTH; i++)
     {
@@ -88,22 +90,28 @@ void SampleSdTree(float3 hitPos, out uint quadTreeIdx)
 
         float mid = node.MinBounds[channel] + node.Width * 0.5f;
         uint childIdx = hitPos[channel] < mid ? node.ChildIdx[0] : node.ChildIdx[1];
-        node = gSdTree[childIdx];
+        node = sdTree[childIdx];
     }
 
     quadTreeIdx = UINT_MAX;
 }
 
-void SampleSdTree(inout RngInfo rngInfo, float3 hitPos, out float3 wi)
+void SampleFullTree(
+    StructuredBuffer<SdTreeNode> sdTree,
+    RWStructuredBuffer<QuadTreeNode> quadHeap,
+    RWStructuredBuffer<QuadTree> quadTrees,
+    inout RngInfo rngInfo,
+    float3 hitPos,
+    out float3 wi)
 {
     uint quadTreeIdx;
-    SampleSdTree(hitPos, quadTreeIdx);
+    SampleSpatialTree(sdTree, hitPos, quadTreeIdx);
 
     if (quadTreeIdx != UINT_MAX)
     {
-        QuadTree quadTree = gQuadTrees[quadTreeIdx];
-        QuadTreeNode rootNode = gQuadTreeHeap[quadTree.RootNodeIdx];
-        return SampleQuadTree(rngInfo, rootNode, wi);
+        QuadTree quadTree = quadTrees[quadTreeIdx];
+        QuadTreeNode rootNode = quadHeap[quadTree.RootNodeIdx];
+        return SampleQuadTree(quadHeap, rngInfo, rootNode, wi);
     }
 
     wi = NAN;

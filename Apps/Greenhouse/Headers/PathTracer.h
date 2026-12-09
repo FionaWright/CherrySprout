@@ -15,6 +15,7 @@
 #include "HWI/RtasBuilder.h"
 #include "HWI/Pipeline.h"
 #include "MicrofacetModels/MMTypes.h"
+#include "Render/GuidingManager.h"
 #include "Utils/CBVs.h"
 #include "Render/RestirManager.h"
 
@@ -29,8 +30,7 @@ class PathTracer final : public IRenderBackend
 {
 public:
     void Init(D3D* d3d, Heap* heap, UploadHeap* uploadHeapCBV) override;
-    void LoadSceneData(D3D* d3d, Scene* scene, Heap* heap, UploadHeap* uploadHeapCBV, EnvironmentMap* envMap, LightImportanceSampler*
-                       lightImportanceSampler, GBufferPrePass* gbuffer, bool isAnimationEnabled) override;
+    void LoadSceneData(D3D* d3d, UploadHeap* uploadHeapCBV, GreenHouseRenderInfo& renderInfo) override;
     void Update(D3D* d3d, Heap* heap, TimeArgs timeArgs) override;
     void PostUpdate(D3D* d3d, const GreenHouseRenderInfo& renderInfo) override;
     void Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const GreenHouseRenderInfo& renderInfo, D12Resource* RTV, D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle) override;
@@ -59,6 +59,7 @@ private:
     RtasBuilder m_rtasBuilder;
     RestirManager m_restirManager;
     GradientManager m_gradientManager;
+    GuidingManager m_guidingManager;
 
     uint32_t m_rtasAnimationRebuildTimer = 0;
 
@@ -74,6 +75,7 @@ private:
     DescriptorSet m_setPostProcess;
 
     bool m_restirClearScheduled = false;
+    bool m_guidingResetScheduled = false;
 
 #if CHERRY_DEBUG_FEATURES_ENABLED
     DebugManager m_debugManager;

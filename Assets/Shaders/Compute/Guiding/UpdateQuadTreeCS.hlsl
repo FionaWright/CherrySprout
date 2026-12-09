@@ -4,24 +4,30 @@
 #include "PathTracing/Guiding/Structs.h"
 
 StructuredBuffer<QuadTreeUpdate> gQuadTreeUpdateListSorted : register(t0);
-StructuredBuffer<BucketInfo> gBucketInfo : register(t2);
+StructuredBuffer<BucketInfo> gBucketInfo : register(t1);
 
 RWStructuredBuffer<LinearAllocator> gLinearAllocator : register(u0);
-RWStructuredBuffer<QuadTreeNode> gQuadTreeHeap : register(u0);
-RWStructuredBuffer<QuadTreeNode> gQuadTreeHeapNext : register(u0);
+RWStructuredBuffer<QuadTreeNode> gQuadTreeHeap : register(u1);
+RWStructuredBuffer<QuadTreeNode> gQuadTreeHeapNext : register(u2);
 RWStructuredBuffer<QuadTree> gQuadTrees : register(u3);
 
-#include "PathTracing/Guiding/BucketSort.hlsli"
+#include "PathTracing/Guiding/Update.hlsli"
 
 [numthreads(64,1,1)]
 void CSMain(uint3 DTid : SV_DispatchThreadID)
 {
     uint treeIdx = DTid.x;
 
-    uint treeCount = gLinearAllocator.CurrentTreeIdx;
+    uint treeCount = gLinearAllocator[0].CurrentTreeIdx;
 
     if (treeIdx >= treeCount)
         return;
 
-    PerformAllUpdates(treeIdx);
+    PerformAllUpdates(
+        gQuadTreeUpdateListSorted,
+        gBucketInfo,
+        gQuadTrees,
+        gQuadTreeHeap,
+        gQuadTreeHeapNext,
+        treeIdx);
 }

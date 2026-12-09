@@ -10,7 +10,26 @@ void RootSig::Init(ID3D12Device* device, const CD3DX12_ROOT_PARAMETER1* params, 
 {
     D3D12_FEATURE_DATA_ROOT_SIGNATURE featureData = {};
     featureData.HighestVersion = D3D_ROOT_SIGNATURE_VERSION_1_1;
-    HRESULT hr = device->CheckFeatureSupport(D3D12_FEATURE_ROOT_SIGNATURE, &featureData, sizeof(featureData));
+
+    ID3D12Device16* device16 = nullptr;
+    HRESULT hr = device->QueryInterface(IID_PPV_ARGS(&device16));
+
+    if (SUCCEEDED(hr))
+    {
+        hr = device16->CheckFeatureSupport1(
+            D3D12_FEATURE_ROOT_SIGNATURE,
+            &featureData,
+            sizeof(featureData),
+            621
+        );
+
+        device16->Release();
+    }
+    else
+    {
+        hr = E_NOINTERFACE;
+    }
+
     if (FAILED(hr))
     {
         featureData.HighestVersion = D3D_ROOT_SIGNATURE_VERSION_1_0;

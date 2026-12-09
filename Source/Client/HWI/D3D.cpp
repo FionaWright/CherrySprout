@@ -177,7 +177,31 @@ void D3D::Init(const size_t width, const size_t height)
 #endif
 
     D3D12_FEATURE_DATA_D3D12_OPTIONS5 options5 = {};
-    V(m_device->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS5, &options5, sizeof(options5)));
+    {
+        ID3D12Device16* device16 = nullptr;
+        hr = m_device->QueryInterface(IID_PPV_ARGS(&device16));
+
+        if (SUCCEEDED(hr))
+        {
+            hr = device16->CheckFeatureSupport1(
+                D3D12_FEATURE_D3D12_OPTIONS5,
+                &options5,
+                sizeof(options5),
+                621
+            );
+
+            device16->Release();
+        }
+        else
+        {
+            hr = E_NOINTERFACE;
+        }
+
+        if (FAILED(hr))
+        {
+            options5.RaytracingTier = D3D12_RAYTRACING_TIER_1_0;
+        }
+    }
     m_rayTracingSupported = options5.RaytracingTier >= D3D12_RAYTRACING_TIER_1_1;
 
     // Describe and create the command queue.

@@ -32,7 +32,7 @@ void GenerateCandidates(RWStructuredBuffer< TReservoir > buffer, uint2 pixelCoor
 }
 
 template <typename TReservoir>
-void TemporalReuse(RWStructuredBuffer< TReservoir > buffer, uint2 pixelCoord, uint seedDecorrelator)
+void TemporalReuse(RWStructuredBuffer< TReservoir > buffer, uint2 pixelCoord, uint seedDecorrelator, uint confidenceCap)
 {
     ContextSSArea context;
 
@@ -85,7 +85,7 @@ void TemporalReuse(RWStructuredBuffer< TReservoir > buffer, uint2 pixelCoord, ui
 
         Shift(reservoirPrev.Y, prevPreCandidateContext);
 
-        ReservoirMerge(rngInfo, gRestirSettings.TemporalConfidenceCap, reservoir, reservoirPrev, prevPreCandidateContext);
+        ReservoirMerge(rngInfo, confidenceCap, reservoir, reservoirPrev, prevPreCandidateContext);
 
         SetUCW(reservoir);
     }
@@ -95,7 +95,7 @@ void TemporalReuse(RWStructuredBuffer< TReservoir > buffer, uint2 pixelCoord, ui
 }
 
 template <typename TReservoir>
-void SpatialReuse(RWStructuredBuffer< TReservoir > buffer, uint2 pixelCoord, uint seedDecorrelator)
+void SpatialReuse(RWStructuredBuffer< TReservoir > buffer, uint2 pixelCoord, uint seedDecorrelator, uint confidenceCap)
 {
     uint reservoirIdxIn = GetReservoirBufferIndex_SpatialInput(gSettings.FrameDimensions, pixelCoord, gRestirSettings.TemporalEnabled);
     uint reservoirIdxOut = GetReservoirBufferIndex_SpatialOutput(gSettings.FrameDimensions, pixelCoord, gRestirSettings.TemporalEnabled);
@@ -136,7 +136,7 @@ void SpatialReuse(RWStructuredBuffer< TReservoir > buffer, uint2 pixelCoord, uin
         ShiftPreCandidate(pixelCoord, neighbourPreCandidateContext);
 
         Shift(reservoirNeighbour.Y, neighbourPreCandidateContext);
-        ReservoirMerge(rngInfo, gRestirSettings.SpatialConfidenceCap, reservoir, reservoirNeighbour, neighbourPreCandidateContext);
+        ReservoirMerge(rngInfo, confidenceCap, reservoir, reservoirNeighbour, neighbourPreCandidateContext);
     }
 
     SetUCW(reservoir);

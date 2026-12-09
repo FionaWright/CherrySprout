@@ -281,7 +281,7 @@ void Greenhouse::Update(D3D* d3d, const TimeArgs timeArgs)
 
     if (!m_currRenderBackend->IsSceneDataLoaded(m_sceneManager.GetScene().Filepath) || m_renderBackendSceneDataDirty)
     {
-        m_currRenderBackend->LoadSceneData(d3d, &m_sceneManager.GetScene(), &m_heap, &m_uploadHeapCBV, &m_envMap, &m_lightImportanceSampler, &m_gbufferPrePass, m_renderInfo.IsAnimationEnabled);
+        m_currRenderBackend->LoadSceneData(d3d, &m_uploadHeapCBV, m_renderInfo);
         m_renderBackendSceneDataDirty = false;
     }
 

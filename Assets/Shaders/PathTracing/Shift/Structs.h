@@ -99,4 +99,15 @@ inline PathStateShifted CreatePathStateShifted()
     return pathStateShifted;
 }
 
+// Note: Unaligned, do not use in C++
+struct PathSample
+{
+    PathVertexList VertexList;
+
+    RngValuesPrimary RngPrimary;
+
+    hlsl::float3 Lo;
+    float p;
+};
+
 #endif

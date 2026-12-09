@@ -5,7 +5,6 @@
 #include "Forward.h"
 #include "GreenhouseConfig.h"
 #include "PathTracer.h"
-#include "HWI/DescriptorSet.h"
 #include "HWI/Heap.h"
 #include "Render/CameraController.h"
 #include "Render/EnvironmentMap.h"
@@ -13,39 +12,11 @@
 #include "Scene/AnimationManager.h"
 #include "Scene/SceneManager.h"
 #include "System/App.h"
+#include "GreenhouseRenderInfo.h"
 
 #if !NDEBUG
 #   include "Render/GizmoManager.h"
 #endif
-
-struct GreenHouseRenderInfo
-{
-    bool IsAnimationEnabled;
-    
-    Camera* Camera;
-    XMMATRIX V;
-    XMMATRIX InvV;
-    XMMATRIX P;
-    XMMATRIX InvP;
-    Scene* Scene;
-    Heap* Heap;
-
-    EnvironmentMap* EnvironmentMap;
-    LightImportanceSampler* LightImportanceSampler;
-    GBufferPrePass* GBufferPrePass;
-    
-    std::vector<ObjectTransform> ObjectTransforms;
-
-    RenderBackendConfig* BackendConfig;
-    PathTracerConfig* PathTracerConfig;
-    RasterConfig* RasterConfig;
-
-    uint32_t LsdBasePunctuals = 0;
-    uint32_t LsdBaseEmissives = 0;
-    uint32_t LsdCount = 0;
-
-    uint32_t FrameIndex = 0;
-};
 
 class Greenhouse final : public App
 {

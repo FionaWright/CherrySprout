@@ -226,21 +226,25 @@ void Deferred::Init(D3D* d3d, Heap* heap, UploadHeap* uploadHeapCBV)
     m_skybox.Init(d3d, CUBEMAP_RESO, CUBEMAP_RESO);
 }
 
-void Deferred::LoadSceneData(D3D* d3d, Scene* scene, Heap* heap, UploadHeap* uploadHeapCBV, EnvironmentMap* envMap, LightImportanceSampler* lightImportanceSampler, GBufferPrePass* gbuffer, const bool isAnimationEnabled)
+void Deferred::LoadSceneData(D3D* d3d, UploadHeap* uploadHeapCBV, GreenHouseRenderInfo& renderInfo)
 {
-    IRenderBackend::LoadSceneData(d3d, scene, heap, uploadHeapCBV, envMap, lightImportanceSampler, gbuffer, isAnimationEnabled);
+    IRenderBackend::LoadSceneData(d3d, uploadHeapCBV, renderInfo);
+
+    Scene* scene = renderInfo.Scene;
+    Heap* heap = renderInfo.Heap;
+    GBufferPrePass* gbuffer = renderInfo.GBufferPrePass;
 
     {
-        m_rtasBuilder.FlushAndBuild(d3d, scene, isAnimationEnabled);
+        m_rtasBuilder.FlushAndBuild(d3d, scene, renderInfo.IsAnimationEnabled);
     }
 
-    if (!envMap->GetCubemap()->IsInitialized() || m_currentPanoFilepath != envMap->GetCurrentPanoFilepath())
+    if (!renderInfo.EnvironmentMap->GetCubemap()->IsInitialized() || m_currentPanoFilepath != renderInfo.EnvironmentMap->GetCurrentPanoFilepath())
     {
-        envMap->InitCubemap(d3d, heap);
-        m_skybox.UpdateDescriptorSet(d3d->GetDevice(), envMap->GetCubemap(), heap, uploadHeapCBV);
+        renderInfo.EnvironmentMap->InitCubemap(d3d, heap);
+        m_skybox.UpdateDescriptorSet(d3d->GetDevice(), renderInfo.EnvironmentMap->GetCubemap(), heap, uploadHeapCBV);
         m_skybox.GenerateIrradianceMap(d3d, heap);
 
-        m_currentPanoFilepath = envMap->GetCurrentPanoFilepath();
+        m_currentPanoFilepath = renderInfo.EnvironmentMap->GetCurrentPanoFilepath();
     }
 
     m_shadowMapManager.LoadSceneData(d3d, heap, scene);
@@ -305,7 +309,7 @@ void Deferred::LoadSceneData(D3D* d3d, Scene* scene, Heap* heap, UploadHeap* upl
         m_setPT.SetUAV_Tex2D(d3d->GetDevice(), SPACE_U_RESTIR_BAKE, 0, &m_texRestirDiBake, m_texRestirDiBake.GetDesc().Format);
         m_setPT.SetUAV_Tex2D(d3d->GetDevice(), SPACE_U_RESTIR_BAKE, 1, &m_texRestirGiBake, m_texRestirGiBake.GetDesc().Format);
 
-        D12Resource* vertexBuffer = isAnimationEnabled ? &scene->GPU.MegaBufferVertexSkinned : &scene->GPU.MegaBufferVertexBind;
+        D12Resource* vertexBuffer = renderInfo.IsAnimationEnabled ? &scene->GPU.MegaBufferVertexSkinned : &scene->GPU.MegaBufferVertexBind;
 
         m_setPT.SetSRV_RTAS  (d3d->GetDevice(), SPACE_T_DEFAULT, 0, m_rtasBuilder.GetRtasResource());
         m_setPT.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 1, vertexBuffer, scene->CPU.MegaBufferVertexCount, sizeof(Vertex));
@@ -314,18 +318,18 @@ void Deferred::LoadSceneData(D3D* d3d, Scene* scene, Heap* heap, UploadHeap* upl
         m_setPT.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 4, &scene->GPU.MegaBufferMaterials, scene->CPU.MegaBufferMaterialsCount, sizeof(Material));
         m_setPT.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 5, &scene->GPU.MegaBufferPunctualLights, scene->CPU.MegaBufferPunctualLightsCount, sizeof(PunctualLight));
 
-        m_setPT.SetSRV_Tex2D (d3d->GetDevice(), SPACE_T_DEFAULT, 6, envMap->GetEA(), envMap->GetEA()->GetDesc().Format);
+        m_setPT.SetSRV_Tex2D (d3d->GetDevice(), SPACE_T_DEFAULT, 6, renderInfo.EnvironmentMap->GetEA(), renderInfo.EnvironmentMap->GetEA()->GetDesc().Format);
 
-        if (lightImportanceSampler->IsInitialized()) // TODO: Make sure updates in deferred mode
+        if (renderInfo.LightImportanceSampler->IsInitialized()) // TODO: Make sure updates in deferred mode
         {
-            const size_t lsdStride = lightImportanceSampler->IsLsdAliasTable() ? sizeof(AliasEntry) : sizeof(ProbabilityDistributionSample);
+            const size_t lsdStride = renderInfo.LightImportanceSampler->IsLsdAliasTable() ? sizeof(AliasEntry) : sizeof(ProbabilityDistributionSample);
 
-            m_setPT.SetSRV_Tex2D(d3d->GetDevice(), SPACE_T_DEFAULT, 7, lightImportanceSampler->GetEnvMapPdf(), lightImportanceSampler->GetEnvMapPdf()->GetDesc().Format);
-            m_setPT.SetSRV_Tex2D(d3d->GetDevice(), SPACE_T_DEFAULT, 8, lightImportanceSampler->GetEnvMapCdfConditional(), lightImportanceSampler->GetEnvMapCdfConditional()->GetDesc().Format);
-            m_setPT.SetSRV_Tex1D(d3d->GetDevice(), SPACE_T_DEFAULT, 9, lightImportanceSampler->GetEnvMapCdfMarginal(), lightImportanceSampler->GetEnvMapCdfMarginal()->GetDesc().Format);
-            m_setPT.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 10, lightImportanceSampler->GetEmissiveToInstanceMap(), lightImportanceSampler->GetMaxEmissiveCount(), sizeof(uint32_t));
-            m_setPT.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 11, lightImportanceSampler->GetInstanceToEmissiveMap(), scene->CPU.ObjectCount, sizeof(int32_t));
-            m_setPT.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 12, lightImportanceSampler->GetLightsCdf(), lightImportanceSampler->GetMaxLsdCount(), lsdStride);
+            m_setPT.SetSRV_Tex2D(d3d->GetDevice(), SPACE_T_DEFAULT, 7, renderInfo.LightImportanceSampler->GetEnvMapPdf(), renderInfo.LightImportanceSampler->GetEnvMapPdf()->GetDesc().Format);
+            m_setPT.SetSRV_Tex2D(d3d->GetDevice(), SPACE_T_DEFAULT, 8, renderInfo.LightImportanceSampler->GetEnvMapCdfConditional(), renderInfo.LightImportanceSampler->GetEnvMapCdfConditional()->GetDesc().Format);
+            m_setPT.SetSRV_Tex1D(d3d->GetDevice(), SPACE_T_DEFAULT, 9, renderInfo.LightImportanceSampler->GetEnvMapCdfMarginal(), renderInfo.LightImportanceSampler->GetEnvMapCdfMarginal()->GetDesc().Format);
+            m_setPT.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 10, renderInfo.LightImportanceSampler->GetEmissiveToInstanceMap(), renderInfo.LightImportanceSampler->GetMaxEmissiveCount(), sizeof(uint32_t));
+            m_setPT.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 11, renderInfo.LightImportanceSampler->GetInstanceToEmissiveMap(), scene->CPU.ObjectCount, sizeof(int32_t));
+            m_setPT.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 12, renderInfo.LightImportanceSampler->GetLightsCdf(), renderInfo.LightImportanceSampler->GetMaxLsdCount(), lsdStride);
         }
 
         m_setPT.SetSRV_Tex2D(d3d->GetDevice(), SPACE_T_DEFAULT, 13, gbuffer->GetGBufferMaterialIdx(), gbuffer->GetGBufferMaterialIdx()->GetDesc().Format);
@@ -338,7 +342,7 @@ void Deferred::LoadSceneData(D3D* d3d, Scene* scene, Heap* heap, UploadHeap* upl
     m_setLighting.SetSRV_Buffer (d3d->GetDevice(), 0, 1, &scene->GPU.MegaBufferPunctualLights, scene->CPU.MegaBufferPunctualLightsCount, sizeof(PunctualLight));
     m_setLighting.SetSRV_Buffer (d3d->GetDevice(), 0, 2, m_shadowMapManager.GetShadowMapPuncInfo(), scene->CPU.MegaBufferPunctualLightsCount, sizeof(ShadowMapPuncInfo));
     m_setLighting.SetSRV_Tex2D  (d3d->GetDevice(), 0, 3, &m_brdfIntMap, m_brdfIntMap.GetDesc().Format);
-    m_setLighting.SetSRV_Cubemap(d3d->GetDevice(), 0, 4, envMap->GetCubemap(), envMap->GetCubemap()->GetDesc().Format);
+    m_setLighting.SetSRV_Cubemap(d3d->GetDevice(), 0, 4, renderInfo.EnvironmentMap->GetCubemap(), renderInfo.EnvironmentMap->GetCubemap()->GetDesc().Format);
     m_setLighting.SetSRV_Tex2D  (d3d->GetDevice(), 0, 5, m_shadowMapManager.GetShadowMapDir(), SHADOW_MAP_FORMAT_DEPTH_SRV);
     m_setLighting.SetSRV_Tex2D  (d3d->GetDevice(), 0, 6, gbuffer->GetGBufferMaterialIdx(), GBUFFER_FORMAT_MAT_IDX);
     m_setLighting.SetSRV_Tex2D  (d3d->GetDevice(), 0, 7, gbuffer->GetGBufferNormalsUv(), GBUFFER_FORMAT_NORMALS_UV);

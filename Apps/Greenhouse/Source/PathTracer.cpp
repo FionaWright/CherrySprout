@@ -106,6 +106,7 @@ void PathTracer::Init(D3D* d3d, Heap* heap, UploadHeap* uploadHeapCBV)
 
     m_gradientManager.Init(d3d);
     m_restirManager.Init(d3d->GetDevice(), GetFeatFlag(featFlagsAdv, eADV_AreaRestir));
+    m_guidingManager.Init(d3d, heap);
 
     UpdatePipeline(d3d->GetDevice(),
                    featFlagsCore,
@@ -125,14 +126,16 @@ void PathTracer::Init(D3D* d3d, Heap* heap, UploadHeap* uploadHeapCBV)
     CherryPrint("Path-Tracer Initialized");
 }
 
-void PathTracer::LoadSceneData(D3D* d3d, Scene* scene, Heap* heap, UploadHeap* uploadHeapCBV, EnvironmentMap* envMap, LightImportanceSampler* lightImportanceSampler, GBufferPrePass* gbuffer, const bool isAnimationEnabled)
+void PathTracer::LoadSceneData(D3D* d3d, UploadHeap* uploadHeapCBV, GreenHouseRenderInfo& renderInfo)
 {
-    IRenderBackend::LoadSceneData(d3d, scene, heap, uploadHeapCBV, envMap, lightImportanceSampler, gbuffer, isAnimationEnabled);
+    IRenderBackend::LoadSceneData(d3d, uploadHeapCBV, renderInfo);
 
     CherryPrint("PathTracer: LoadSceneData");
 
+    Scene* scene = renderInfo.Scene;
+
     {
-        m_rtasBuilder.FlushAndBuild(d3d, scene, isAnimationEnabled);
+        m_rtasBuilder.FlushAndBuild(d3d, scene, renderInfo.IsAnimationEnabled);
     }
 
     m_set.SetUAV_Tex2D (d3d->GetDevice(), SPACE_U_DEFAULT, 0, &m_primal, m_primal.GetDesc().Format);
@@ -152,7 +155,7 @@ void PathTracer::LoadSceneData(D3D* d3d, Scene* scene, Heap* heap, UploadHeap* u
     m_set.SetUAV_ByteAddressBuffer(d3d->GetDevice(), SPACE_U_DEBUG, 3, m_debugManager.GetBufferPerPixelMutex(), Config::GetSystem().RtvHeight * Config::GetSystem().RtvWidth * sizeof(uint32_t));
 #endif
 
-    D12Resource* vertexBuffer = isAnimationEnabled ? &scene->GPU.MegaBufferVertexSkinned : &scene->GPU.MegaBufferVertexBind;
+    D12Resource* vertexBuffer = renderInfo.IsAnimationEnabled ? &scene->GPU.MegaBufferVertexSkinned : &scene->GPU.MegaBufferVertexBind;
 
     m_set.SetSRV_RTAS  (d3d->GetDevice(), SPACE_T_DEFAULT, 0, m_rtasBuilder.GetRtasResource());
     m_set.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 1, vertexBuffer, scene->CPU.MegaBufferVertexCount, sizeof(Vertex));
@@ -161,26 +164,27 @@ void PathTracer::LoadSceneData(D3D* d3d, Scene* scene, Heap* heap, UploadHeap* u
     m_set.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 4, &scene->GPU.MegaBufferMaterials, scene->CPU.MegaBufferMaterialsCount, sizeof(Material));
     m_set.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 5, &scene->GPU.MegaBufferPunctualLights, scene->CPU.MegaBufferPunctualLightsCount, sizeof(PunctualLight));
 
-    m_set.SetSRV_Tex2D (d3d->GetDevice(), SPACE_T_DEFAULT, 6, envMap->GetEA(), envMap->GetEA()->GetDesc().Format);
+    m_set.SetSRV_Tex2D (d3d->GetDevice(), SPACE_T_DEFAULT, 6, renderInfo.EnvironmentMap->GetEA(), renderInfo.EnvironmentMap->GetEA()->GetDesc().Format);
 
-    if (lightImportanceSampler->IsInitialized())
+    if (renderInfo.LightImportanceSampler->IsInitialized())
     {
-        const size_t lsdStride = lightImportanceSampler->IsLsdAliasTable() ? sizeof(AliasEntry) : sizeof(ProbabilityDistributionSample);
+        const size_t lsdStride = renderInfo.LightImportanceSampler->IsLsdAliasTable() ? sizeof(AliasEntry) : sizeof(ProbabilityDistributionSample);
 
-        m_set.SetSRV_Tex2D(d3d->GetDevice(), SPACE_T_DEFAULT, 7, lightImportanceSampler->GetEnvMapPdf(), lightImportanceSampler->GetEnvMapPdf()->GetDesc().Format);
-        m_set.SetSRV_Tex2D(d3d->GetDevice(), SPACE_T_DEFAULT, 8, lightImportanceSampler->GetEnvMapCdfConditional(), lightImportanceSampler->GetEnvMapCdfConditional()->GetDesc().Format);
-        m_set.SetSRV_Tex1D(d3d->GetDevice(), SPACE_T_DEFAULT, 9, lightImportanceSampler->GetEnvMapCdfMarginal(), lightImportanceSampler->GetEnvMapCdfMarginal()->GetDesc().Format);
-        m_set.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 10, lightImportanceSampler->GetEmissiveToInstanceMap(), lightImportanceSampler->GetMaxEmissiveCount(), sizeof(uint32_t));
-        m_set.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 11, lightImportanceSampler->GetInstanceToEmissiveMap(), scene->CPU.ObjectCount, sizeof(int32_t));
-        m_set.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 12, lightImportanceSampler->GetLightsCdf(), lightImportanceSampler->GetMaxLsdCount(), lsdStride);
+        m_set.SetSRV_Tex2D(d3d->GetDevice(), SPACE_T_DEFAULT, 7, renderInfo.LightImportanceSampler->GetEnvMapPdf(), renderInfo.LightImportanceSampler->GetEnvMapPdf()->GetDesc().Format);
+        m_set.SetSRV_Tex2D(d3d->GetDevice(), SPACE_T_DEFAULT, 8, renderInfo.LightImportanceSampler->GetEnvMapCdfConditional(), renderInfo.LightImportanceSampler->GetEnvMapCdfConditional()->GetDesc().Format);
+        m_set.SetSRV_Tex1D(d3d->GetDevice(), SPACE_T_DEFAULT, 9, renderInfo.LightImportanceSampler->GetEnvMapCdfMarginal(), renderInfo.LightImportanceSampler->GetEnvMapCdfMarginal()->GetDesc().Format);
+        m_set.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 10, renderInfo.LightImportanceSampler->GetEmissiveToInstanceMap(), renderInfo.LightImportanceSampler->GetMaxEmissiveCount(), sizeof(uint32_t));
+        m_set.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 11, renderInfo.LightImportanceSampler->GetInstanceToEmissiveMap(), scene->CPU.ObjectCount, sizeof(int32_t));
+        m_set.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 12, renderInfo.LightImportanceSampler->GetLightsCdf(), renderInfo.LightImportanceSampler->GetMaxLsdCount(), lsdStride);
     }
 
-    m_set.SetSRV_Tex2D(d3d->GetDevice(), SPACE_T_DEFAULT, 13, gbuffer->GetGBufferMaterialIdx(), gbuffer->GetGBufferMaterialIdx()->GetDesc().Format);
-    m_set.SetSRV_Tex2D(d3d->GetDevice(), SPACE_T_DEFAULT, 14, gbuffer->GetGBufferNormalsUv(), gbuffer->GetGBufferNormalsUv()->GetDesc().Format);
-    m_set.SetSRV_Tex2D(d3d->GetDevice(), SPACE_T_DEFAULT, 15, gbuffer->GetGBufferDepth(), GBUFFER_FORMAT_DEPTH_SRV);
-    m_set.SetSRV_Tex2D(d3d->GetDevice(), SPACE_T_DEFAULT, 16, gbuffer->GetGBufferMv(), gbuffer->GetGBufferMv()->GetDesc().Format);
+    m_set.SetSRV_Tex2D(d3d->GetDevice(), SPACE_T_DEFAULT, 13, renderInfo.GBufferPrePass->GetGBufferMaterialIdx(), renderInfo.GBufferPrePass->GetGBufferMaterialIdx()->GetDesc().Format);
+    m_set.SetSRV_Tex2D(d3d->GetDevice(), SPACE_T_DEFAULT, 14, renderInfo.GBufferPrePass->GetGBufferNormalsUv(), renderInfo.GBufferPrePass->GetGBufferNormalsUv()->GetDesc().Format);
+    m_set.SetSRV_Tex2D(d3d->GetDevice(), SPACE_T_DEFAULT, 15, renderInfo.GBufferPrePass->GetGBufferDepth(), GBUFFER_FORMAT_DEPTH_SRV);
+    m_set.SetSRV_Tex2D(d3d->GetDevice(), SPACE_T_DEFAULT, 16, renderInfo.GBufferPrePass->GetGBufferMv(), renderInfo.GBufferPrePass->GetGBufferMv()->GetDesc().Format);
 
-    m_gradientManager.LoadSceneData(d3d, heap, &m_primal);
+    m_gradientManager.LoadSceneData(d3d, renderInfo.Heap, &m_primal);
+    m_guidingManager.ResetTrees(d3d, renderInfo.Scene, renderInfo.ObjectTransforms);
 }
 
 void PathTracer::Update(D3D* d3d, Heap* heap, TimeArgs timeArgs)
@@ -219,6 +223,12 @@ void PathTracer::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const Gree
 
     Scene* scene = renderInfo.Scene;
     const Heap* heap = renderInfo.Heap;
+
+    if (m_guidingResetScheduled)
+    {
+        m_guidingManager.ResetTrees(d3d, renderInfo.Scene, renderInfo.ObjectTransforms);
+        m_guidingResetScheduled = false;
+    }
 
     if (renderInfo.IsAnimationEnabled)
     {

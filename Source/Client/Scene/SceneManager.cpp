@@ -15,7 +15,7 @@
 #include "Utils/D3DUtils.h"
 #include "Utils/Helper.h"
 
-typedef void (*LoadUSDFunc)(SceneLoaderConfig config, SceneCPU* scene);
+typedef void (*LoadUSDFunc)(SceneLoaderConfig* config, SceneCPU* scene);
 
 void SceneManager::AssignScene(const Scene& scene)
 {
@@ -80,7 +80,7 @@ void SceneManager::LoadScene(const char* filepath, const float sceneScale)
     config.IsAnimationEnabled = true;
 
     CherryPrint("Loading scene...: " << fullpath);
-    LoadUSD(config, &m_scene.CPU);
+    LoadUSD(&config, &m_scene.CPU);
     CherryPrint("Loaded scene: " << fullpath);
 
     CherryPrint("Freeing SceneLoaderUSD DLL...");

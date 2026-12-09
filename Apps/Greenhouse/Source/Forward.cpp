@@ -71,32 +71,34 @@ void Forward::Init(D3D* d3d, Heap* heap, UploadHeap* uploadHeapCBV)
     m_skybox.Init(d3d, CUBEMAP_RESO, CUBEMAP_RESO);
 }
 
-void Forward::LoadSceneData(D3D* d3d, Scene* scene, Heap* heap, UploadHeap* uploadHeapCBV, EnvironmentMap* envMap, LightImportanceSampler*
-                            lightImportanceSampler, GBufferPrePass* gbuffer, const bool isAnimationEnabled)
+void Forward::LoadSceneData(D3D* d3d, UploadHeap* uploadHeapCBV, GreenHouseRenderInfo& renderInfo)
 {
-    IRenderBackend::LoadSceneData(d3d, scene, heap, uploadHeapCBV, envMap, lightImportanceSampler, gbuffer, isAnimationEnabled);
+    IRenderBackend::LoadSceneData(d3d, uploadHeapCBV, renderInfo);
 
-    if (!envMap->GetCubemap()->IsInitialized() || m_currentPanoFilepath != envMap->GetCurrentPanoFilepath())
+    Scene* scene = renderInfo.Scene;
+    Heap* heap = renderInfo.Heap;
+
+    if (!renderInfo.EnvironmentMap->GetCubemap()->IsInitialized() || m_currentPanoFilepath != renderInfo.EnvironmentMap->GetCurrentPanoFilepath())
     {
-        envMap->InitCubemap(d3d, heap);
-        m_skybox.UpdateDescriptorSet(d3d->GetDevice(), envMap->GetCubemap(), heap, uploadHeapCBV);
+        renderInfo.EnvironmentMap->InitCubemap(d3d, heap);
+        m_skybox.UpdateDescriptorSet(d3d->GetDevice(), renderInfo.EnvironmentMap->GetCubemap(), heap, uploadHeapCBV);
 
-        m_currentPanoFilepath = envMap->GetCurrentPanoFilepath();
+        m_currentPanoFilepath = renderInfo.EnvironmentMap->GetCurrentPanoFilepath();
     }
 
     m_shadowMapManager.LoadSceneData(d3d, heap, scene);
 
     D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc = {};
     srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURECUBE;
-    srvDesc.Format = envMap->GetCubemap()->GetDesc().Format;
-    srvDesc.TextureCube.MipLevels = envMap->GetCubemap()->GetDesc().MipLevels;
+    srvDesc.Format = renderInfo.EnvironmentMap->GetCubemap()->GetDesc().Format;
+    srvDesc.TextureCube.MipLevels = renderInfo.EnvironmentMap->GetCubemap()->GetDesc().MipLevels;
     srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
 
     m_set.SetSRV_Buffer (d3d->GetDevice(), 0, 0, &scene->GPU.MegaBufferMaterials, scene->CPU.MegaBufferMaterialsCount, sizeof(Material));
     m_set.SetSRV_Buffer (d3d->GetDevice(), 0, 1, &scene->GPU.MegaBufferPunctualLights, scene->CPU.MegaBufferPunctualLightsCount, sizeof(PunctualLight));
     m_set.SetSRV_Buffer (d3d->GetDevice(), 0, 2, m_shadowMapManager.GetShadowMapPuncInfo(), scene->CPU.MegaBufferPunctualLightsCount, sizeof(ShadowMapPuncInfo));
     m_set.SetSRV_Tex2D  (d3d->GetDevice(), 0, 3, &m_brdfIntMap, m_brdfIntMap.GetDesc().Format);
-    m_set.SetSRV        (d3d->GetDevice(), 0, 4, envMap->GetCubemap(), srvDesc);
+    m_set.SetSRV        (d3d->GetDevice(), 0, 4, renderInfo.EnvironmentMap->GetCubemap(), srvDesc);
     m_set.SetSRV_Tex2D  (d3d->GetDevice(), 0, 5, m_shadowMapManager.GetShadowMapDir(), SHADOW_MAP_FORMAT_DEPTH_SRV);
 }
 

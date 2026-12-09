@@ -3,7 +3,7 @@
 
 #include "PathTracing/Structs.h"
 #include "Utils/HlslGlue.h"
-#include "PathTracing/GradientDomain/Structs.h"
+#include "PathTracing/Shift/Structs.h"
 
 struct DebugErrorInfo
 {

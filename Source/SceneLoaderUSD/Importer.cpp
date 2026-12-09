@@ -31,15 +31,15 @@
 
 using namespace SceneLoaderUSD;
 
-ImporterContext SceneLoaderUSD::Import(SceneLoaderConfig config)
+ImporterContext SceneLoaderUSD::Import(SceneLoaderConfig* config)
 {
-    std::cout << "Importing USD: " << config.Path << std::endl;
+    std::cout << "Importing USD: " << config->Path << std::endl;
 
-    assert(std::filesystem::exists(config.Path));
+    assert(std::filesystem::exists(config->Path));
 
     ImporterContext context;
 
-    pxr::UsdStageRefPtr stage = pxr::UsdStage::Open(config.Path);
+    pxr::UsdStageRefPtr stage = pxr::UsdStage::Open(config->Path);
     if (!stage)
         throw std::runtime_error("USD file does not exist");
 
@@ -70,7 +70,7 @@ ImporterContext SceneLoaderUSD::Import(SceneLoaderConfig config)
     }
 
     pxr::GfMatrix4d ToYUp(1.0), SceneScale(1.0);
-    SceneScale.SetScale(config.SceneScale);
+    SceneScale.SetScale(config->SceneScale);
 
     const pxr::TfToken upAxis = pxr::UsdGeomGetStageUpAxis(stage);
     if (upAxis == pxr::UsdGeomTokens->z)

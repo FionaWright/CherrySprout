@@ -203,7 +203,7 @@ int main(const int argc, char** argv)
     assert(std::filesystem::exists(config.Path));
 
     SceneCPU scene;
-    LoadUSD(config, &scene);
+    LoadUSD(&config, &scene);
 
     for (size_t i = 0; i < scene.ObjectCount; ++i)
     {

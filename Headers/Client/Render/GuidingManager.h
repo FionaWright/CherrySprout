@@ -17,28 +17,29 @@
 class GuidingManager
 {
 public:
-    void Init(D3D* d3d, Heap* heap);
+    void Init(const D3D* d3d, Heap* heap);
     void ResetTrees(D3D* d3d, const Scene* scene, const std::vector<ObjectTransform>& transforms);
     void UpdateTrees(D3D* d3d, const Heap* heap);
 
 private:
     void updateSdTreeNode(D3D* d3d, const Heap* heap, uint32_t channel, uint32_t nodeIdx, float splitVertexCountThreshold);
 
-    D12Resource m_sdTree;
-    D12Resource m_quadTreeHeapPing;
-    D12Resource m_quadTreeHeapPong;
-
     uint32_t m_iterationIndex = 0;
     uint32_t m_quadTreeCount = 1;
     uint32_t m_sdTreeNodeCount = 1;
 
+    D12Resource m_sdTree;
+    D12Resource m_quadTrees;
+    D12Resource m_quadTreeHeapPing;
+    D12Resource m_quadTreeHeapPong;
     D12Resource m_quadTreeUpdates;
     D12Resource m_quadTreeUpdatesSorted;
     D12Resource m_sdTreeUpdatesRW;
     D12Resource m_sdTreeUpdatesReadback;
     D12Resource m_bucketInfo;
 
-    D12Resource m_linearAllocator;
+    D12Resource m_linearAllocatorRW;
+    D12Resource m_linearAllocatorReadback;
     D12Resource m_shaderReturnNewRootIdxRW;
     D12Resource m_shaderReturnNewRootIdxReadback;
 
@@ -52,6 +53,10 @@ private:
     Pipeline m_pipelineBucketScatter;
     RootSig m_rootSigBucketSort;
     DescriptorSet m_setBucketSort;
+
+    Pipeline m_pipelineUpdateQuad;
+    RootSig m_rootSigUpdateQuad;
+    DescriptorSet m_setUpdateQuad;
 
     std::vector<SdTreeNode> m_cpuSdTree;
     std::vector<SdTreeUpdate> m_cpuSdTreeUpdates;

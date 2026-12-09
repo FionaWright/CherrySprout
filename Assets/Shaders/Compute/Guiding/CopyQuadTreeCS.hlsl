@@ -22,7 +22,7 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
     QuadTree tree = gQuadTrees[gCBV.QuadTreeIdx];
 
     uint newTreeIdx = AllocateTree(gLinearAllocator);
-    gShaderReturn.NewTreeIdx = newTreeIdx;
+    gShaderReturn[0].NewTreeIdx = newTreeIdx;
 
     QuadTreeNode rootNode = gQuadTreeHeap[tree.RootNodeIdx];
     uint newRootIdx = AllocateNode(gLinearAllocator);
@@ -31,7 +31,7 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
     gQuadTrees[newTreeIdx].RootNodeIdx = newRootIdx;
 
     Stack<HeapIdxPair> stack = CreateStack<HeapIdxPair>();
-    stack.Push({ tree.RootNodeIdx, newRootIdx });
+    stack.Push(CreateHeapIdxPair( tree.RootNodeIdx, newRootIdx ));
 
     while (!stack.IsEmpty())
     {
@@ -49,7 +49,7 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
             gQuadTreeHeap[pair.NewIdx].ChildIdx[i] = newChildIdx;
 
             gQuadTreeHeap[newChildIdx] = gQuadTreeHeap[oldChildIdx];
-            stack.Push({oldChildIdx, newChildIdx});
+            stack.Push(CreateHeapIdxPair( oldChildIdx, newChildIdx ));
         }
     }
 }

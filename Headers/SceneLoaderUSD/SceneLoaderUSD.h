@@ -11,7 +11,7 @@ struct SceneLoaderConfig
 };
 
 extern "C" __declspec(dllexport)
-void LoadUSD(SceneLoaderConfig config, SceneCPU* scene);
+void LoadUSD(SceneLoaderConfig* config, SceneCPU* scene);
 
 extern "C" __declspec(dllexport)
 void FreeScene(SceneCPU* scene);
