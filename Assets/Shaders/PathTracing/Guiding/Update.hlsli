@@ -118,7 +118,10 @@ void RebuildTree(
     QuadTreeNode rootNode = quadHeap[tree.RootNodeIdx];
     uint newRootIdx = AllocateNode(gLinearAllocator);
     if (newRootIdx == UINT_MAX)
-        return; // ERROR: OOB
+    {
+		ThrowException(gLinearAllocator, AllocatorErrorCodes::eOOB_NODE_ALLOCATE);
+		return;
+	}
 
     quadHeapNext[newRootIdx] = rootNode;
 
@@ -128,7 +131,10 @@ void RebuildTree(
 
     Stack<HeapIdxPair> stack = CreateStack<HeapIdxPair>();
     if (!stack.Push(CreateHeapIdxPair( tree.RootNodeIdx, newRootIdx )))
-        return; // ERROR: OOB
+    {
+		ThrowException(gLinearAllocator, AllocatorErrorCodes::eSTACK_OVERFLOW);
+		return;
+	}
 
     while (!stack.IsEmpty())
     {
@@ -156,7 +162,10 @@ void RebuildTree(
 
                     uint newIdx = AllocateNode(gLinearAllocator);
                     if (newIdx == UINT_MAX)
-                        return; // ERROR: OOB
+                    {
+	                	ThrowException(gLinearAllocator, AllocatorErrorCodes::eOOB_NODE_ALLOCATE);
+	                	return;
+	                }
 
                     quadHeapNext[newIdx] = newNode;
 
@@ -164,7 +173,10 @@ void RebuildTree(
                     quadHeapNext[pair.NewIdx].ChildFlux[i] = newNode.Flux;
 
                     if (!stack.Push(CreateHeapIdxPair( UINT_MAX, newIdx )))
-                        return; // ERROR: OOB
+                    {
+	                	ThrowException(gLinearAllocator, AllocatorErrorCodes::eSTACK_OVERFLOW);
+	                	return;
+	                }
                 }
             }
             continue;
@@ -192,7 +204,10 @@ void RebuildTree(
 
             uint newChildIdx = AllocateNode(gLinearAllocator);
             if (newChildIdx == UINT_MAX)
-                return; // ERROR: OOB
+            {
+				ThrowException(gLinearAllocator, AllocatorErrorCodes::eOOB_NODE_ALLOCATE);
+				return;
+			}
 
             quadHeapNext[newChildIdx] = oldChild;
 
@@ -200,7 +215,10 @@ void RebuildTree(
             quadHeapNext[pair.NewIdx].ChildFlux[i] = oldChild.Flux;
 
             if (!stack.Push(CreateHeapIdxPair( oldChildIdx, newChildIdx )))
-                return; // ERROR: OOB
+            {
+	            ThrowException(gLinearAllocator, AllocatorErrorCodes::eSTACK_OVERFLOW);
+	            return;
+	        }
         }
     }
 }
@@ -221,7 +239,12 @@ void PerformAllUpdates(
 
     for (uint i = start; i < end; i++)
     {
-        QuadTreeUpdate update = quadUpdateListSorted[i]; // TODO: Assert tree idx matches update
+        QuadTreeUpdate update = quadUpdateListSorted[i];
+		if (treeIdx != update.QuadTreeIdx)
+		{
+			ThrowException(gLinearAllocator, AllocatorErrorCodes::eTREE_IDX_MISMATCH);
+			return;
+		}
         PerformUpdate(quadTrees, quadHeap, update);
     }
 

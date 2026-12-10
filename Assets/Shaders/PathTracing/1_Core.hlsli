@@ -55,7 +55,7 @@ void Core(uint2 pixelCoord)
 
             DBG_OUTPUT3(pathSample.Lo, PathSampleLo);
 
-            if (FEAT_ADV(PathGuiding))
+            if (FEAT_ADV(PathGuiding) && gSettings.IsPathGuidingUpdatesEnabled)
             {
                 WriteAllUpdates(gSdTree, gSdUpdateList, gQuadTreeUpdateList, pathSample.Lo, pathSample.VertexList);
             }

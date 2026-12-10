@@ -139,6 +139,8 @@ void PathTracer::LoadSceneData(D3D* d3d, UploadHeap* uploadHeapCBV, GreenHouseRe
         m_rtasBuilder.FlushAndBuild(d3d, scene, renderInfo.IsAnimationEnabled);
     }
 
+    m_guidingManager.ResetTrees(d3d, renderInfo.Scene, renderInfo.ObjectTransforms);
+
     m_set.SetUAV_Tex2D (d3d->GetDevice(), SPACE_U_DEFAULT, 0, &m_primal, m_primal.GetDesc().Format);
     m_set.SetUAV_Tex2D (d3d->GetDevice(), SPACE_U_DEFAULT, 1, m_gradientManager.GetGradientXF(), m_gradientManager.GetGradientXF()->GetDesc().Format);
     m_set.SetUAV_Tex2D (d3d->GetDevice(), SPACE_U_DEFAULT, 2, m_gradientManager.GetGradientXB(), m_gradientManager.GetGradientXB()->GetDesc().Format);
@@ -197,7 +199,6 @@ void PathTracer::LoadSceneData(D3D* d3d, UploadHeap* uploadHeapCBV, GreenHouseRe
     m_set.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 19, m_guidingManager.GetQuadTrees(), m_guidingManager.GetQuadTreeCount(), sizeof(QuadTree));
 
     m_gradientManager.LoadSceneData(d3d, renderInfo.Heap, &m_primal);
-    m_guidingManager.ResetTrees(d3d, renderInfo.Scene, renderInfo.ObjectTransforms);
 }
 
 void PathTracer::Update(D3D* d3d, Heap* heap, TimeArgs timeArgs)
@@ -219,10 +220,25 @@ void PathTracer::PostUpdate(D3D* d3d, const GreenHouseRenderInfo& renderInfo)
 #endif
 
     const bool pathGuidingEnabled = renderInfo.PathTracerConfig->FeatFlagEnabledAdv(eADV_PathGuiding);
-    if (pathGuidingEnabled && m_guidingState == PathGuidingState::eUpdateTrees)
+    if (pathGuidingEnabled)
     {
-        m_guidingManager.UpdateTrees(d3d, renderInfo.Heap);
-        m_guidingState = PathGuidingState::eIdle;
+#ifndef NDEBUG
+        if (m_guidingState == PathGuidingState::eFreeRoam || m_guidingState == PathGuidingState::eUpdateTrees)
+        {
+            m_guidingManager.CheckForException(d3d); // Exception thrown by update allocation
+        }
+#endif
+
+        if (m_guidingState == PathGuidingState::eUpdateTrees)
+        {
+            m_guidingManager.UpdateTrees(d3d, renderInfo.Heap);
+
+            m_set.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 17, m_guidingManager.GetSdTree(), m_guidingManager.GetSdTreeNumNodes(), sizeof(SdTreeNode));
+            m_set.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 18, m_guidingManager.GetCurrentQuadTreeHeap(), QUAD_TREE_HEAP_SIZE, sizeof(QuadTreeNode));
+            m_set.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 19, m_guidingManager.GetQuadTrees(), m_guidingManager.GetQuadTreeCount(), sizeof(QuadTree));
+
+            m_guidingState = PathGuidingState::eIdle;
+        }
     }
 
     if (renderInfo.IsAnimationEnabled)
@@ -243,6 +259,8 @@ void PathTracer::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const Gree
 
     Scene* scene = renderInfo.Scene;
     const Heap* heap = renderInfo.Heap;
+
+    const bool pathGuidingEnabled = renderInfo.PathTracerConfig->FeatFlagEnabledAdv(eADV_PathGuiding);
 
     if (m_guidingState == PathGuidingState::eReset)
     {
@@ -322,6 +340,8 @@ void PathTracer::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const Gree
         settings.NearPlane = Config::GetRender().NearPlane;
         settings.FarPlane = Config::GetRender().FarPlane;
 
+        settings.IsPathGuidingUpdatesEnabled = pathGuidingEnabled && m_guidingState != PathGuidingState::eFreeRoam;
+
         if (renderInfo.PathTracerConfig->FeatFlagEnabledCore(eCORE_JitterPerFrame))
         {
             RngInfo rngInfo = InitializeRngInfo(hlsl::uint2(0,0), 0, renderInfo.FrameIndex, renderInfo.PathTracerConfig->Seed);
@@ -387,7 +407,6 @@ void PathTracer::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const Gree
     const bool isMaxFramesReached = renderInfo.PathTracerConfig->MaxFrameCount != 0 && renderInfo.FrameIndex >= renderInfo.PathTracerConfig->MaxFrameCount;
     bool runPT = !isMaxFramesReached;
 
-    const bool pathGuidingEnabled = renderInfo.PathTracerConfig->FeatFlagEnabledAdv(eADV_PathGuiding);
     if (pathGuidingEnabled)
         runPT &= (m_guidingState == PathGuidingState::eRunPathTrace) || (m_guidingState == PathGuidingState::eFreeRoam);
 

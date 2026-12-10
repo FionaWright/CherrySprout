@@ -31,6 +31,8 @@ public:
     void ResetTrees(D3D* d3d, const Scene* scene, const std::vector<ObjectTransform>& transforms);
     void UpdateTrees(D3D* d3d, const Heap* heap);
 
+    void CheckForException(D3D* d3d);
+
     [[nodiscard]] D12Resource* GetSdTree() { return &m_sdTree; }
     [[nodiscard]] D12Resource* GetSdUpdateList() { return &m_sdTreeUpdatesRW; }
     [[nodiscard]] D12Resource* GetQuadUpdateList() { return &m_quadTreeUpdates; }
@@ -43,7 +45,6 @@ public:
 
 private:
     void updateSdTreeNode(D3D* d3d, const Heap* heap, uint32_t channel, uint32_t nodeIdx, float splitVertexCountThreshold);
-    void checkForException(D3D* d3d);
 
     uint32_t m_iterationIndex = 0;
     uint32_t m_quadTreeCount = 1;

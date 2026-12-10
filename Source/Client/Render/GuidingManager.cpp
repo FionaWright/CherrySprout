@@ -6,6 +6,7 @@
 #include "Utils/D3DUtils.h"
 
 #include "PathTracing/FeatFlags/FeatFlags.hpp"
+#include "PathTracing/Guiding/ErrorCodes/Processing.h"
 
 void GuidingManager::Init(const D3D* d3d, Heap* heap)
 {
@@ -174,7 +175,7 @@ void GuidingManager::updateSdTreeNode(D3D* d3d, const Heap* heap, uint32_t chann
             d3d->Flush();
 
 #ifndef NDEBUG
-            checkForException(d3d);
+            CheckForException(d3d);
 #endif
 
             SdTreeNode child0;
@@ -206,7 +207,7 @@ void GuidingManager::updateSdTreeNode(D3D* d3d, const Heap* heap, uint32_t chann
     updateSdTreeNode(d3d, heap, channel, node.ChildIdx[1], splitVertexCountThreshold);
 }
 
-void GuidingManager::checkForException(D3D* d3d)
+void GuidingManager::CheckForException(D3D* d3d)
 {
     UploadHeap uploadHeap;
     uploadHeap.Init(d3d->GetDevice(), Align(m_linearAllocatorRW.GetIntermediateSize(), 512));
@@ -224,16 +225,22 @@ void GuidingManager::checkForException(D3D* d3d)
 
     LinearAllocator allocatorData;
     m_linearAllocatorReadback.Readback(&allocatorData);
-    CherryAssert(!allocatorData.IsExceptionThrown);
+    CherryPrint("Guiding Allocator: Heap=" << allocatorData.CurrentHeapIdx << ", Tree=" << allocatorData.CurrentTreeIdx << ", Update=" << allocatorData.CurrentUpdateIdx);
+
+    if (allocatorData.ErrorCode != AllocatorErrorCodes::eNoError)
+        CherryPrint("[ERROR] Path Guiding Allocator Exception Thrown! Error Code: " << s_allocatorErrorCodeNames[static_cast<uint32_t>(allocatorData.ErrorCode)]);
+
+    CherryAssert(allocatorData.ErrorCode == AllocatorErrorCodes::eNoError);
 }
 
 void GuidingManager::UpdateTrees(D3D* d3d, const Heap* heap)
 {
-    // TODO: Path-Tracer SRVs/UAVs not updated post-tree update
     D12Resource* currentHeap = (m_iterationIndex & 1) == 0 ? &m_quadTreeHeapPing : &m_quadTreeHeapPong;
     D12Resource* nextHeap = (m_iterationIndex & 1) == 0 ? &m_quadTreeHeapPong : &m_quadTreeHeapPing;
 
     size_t numQuadTreeUpdates = 0;
+
+    CherryPrint("Updating Guiding Data Structure, Iteration: " << m_iterationIndex);
 
     // Readback Updates
     {
@@ -263,12 +270,20 @@ void GuidingManager::UpdateTrees(D3D* d3d, const Heap* heap)
         LinearAllocator allocatorData;
         m_linearAllocatorReadback.Readback(&allocatorData);
         numQuadTreeUpdates = allocatorData.CurrentUpdateIdx;
-        CherryAssert(!allocatorData.IsExceptionThrown);
+
+        CherryPrint("Guiding Allocator: Heap=" << allocatorData.CurrentHeapIdx << ", Tree=" << allocatorData.CurrentTreeIdx << ", Update=" << allocatorData.CurrentUpdateIdx);
+
+        if (allocatorData.ErrorCode != AllocatorErrorCodes::eNoError)
+            CherryPrint("[ERROR] Path Guiding Allocator Exception Thrown! Error Code: " << s_allocatorErrorCodeNames[static_cast<uint32_t>(allocatorData.ErrorCode)]);
+
+        CherryAssert(allocatorData.ErrorCode == AllocatorErrorCodes::eNoError);
         CherryAssert(numQuadTreeUpdates > 0);
     }
 
     // Sort updates
     {
+        CherryPrint("Guiding: Sorting Updates");
+
         const auto cmdListPtr = d3d->GetAvailableCmdList(D3D12_COMMAND_LIST_TYPE_DIRECT);
         const auto cmdList = cmdListPtr.Get();
         {
@@ -303,11 +318,13 @@ void GuidingManager::UpdateTrees(D3D* d3d, const Heap* heap)
     }
 
 #ifndef NDEBUG
-    checkForException(d3d);
+    CheckForException(d3d);
 #endif
 
     // Update & Rebuild QuadTrees
     {
+        CherryPrint("Guiding: Rebuilding Trees");
+
         const auto cmdListPtr = d3d->GetAvailableCmdList(D3D12_COMMAND_LIST_TYPE_DIRECT);
         const auto cmdList = cmdListPtr.Get();
         {
@@ -334,13 +351,15 @@ void GuidingManager::UpdateTrees(D3D* d3d, const Heap* heap)
     }
 
 #ifndef NDEBUG
-    checkForException(d3d);
+    CheckForException(d3d);
 #endif
 
     m_sdUploadHeap.FreeAssignedData();
 
     // Update SD-Tree
     {
+        CherryPrint("Guiding: Updating SD-Tree");
+
         constexpr float c = 12000;
         const float splitVertexCountThreshold = c * std::exp2(0.5f * static_cast<float>(m_iterationIndex));
         updateSdTreeNode(d3d, heap, 0, 0, splitVertexCountThreshold);
@@ -356,16 +375,18 @@ void GuidingManager::UpdateTrees(D3D* d3d, const Heap* heap)
     }
 
 #ifndef NDEBUG
-    checkForException(d3d);
+    CheckForException(d3d);
 #endif
 
     // Reset allocator
     {
+        CherryPrint("Guiding: Resetting Allocator");
+
         LinearAllocator allocator;
         allocator.CurrentHeapIdx = 0;
         allocator.CurrentUpdateIdx = 0;
         allocator.CurrentTreeIdx = m_quadTreeCount; // Preserve Tree Cursor
-        allocator.IsExceptionThrown = false;
+        allocator.ErrorCode = AllocatorErrorCodes::eNoError;
 
         UploadHeap uploadHeap;
         uploadHeap.Init(d3d->GetDevice(), Align(256, sizeof(LinearAllocator)));

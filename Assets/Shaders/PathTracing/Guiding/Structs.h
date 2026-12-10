@@ -1,6 +1,7 @@
 #ifndef H_GUIDING_STRUCTS_H
 #define H_GUIDING_STRUCTS_H
 
+#include "ErrorCodes/Processing.h"
 #include "Utils/HlslGlue.h"
 #include "Utils/Constants.h"
 
@@ -37,14 +38,13 @@ struct QuadTree
 
 struct QuadTreeNode
 {
-    hlsl::uint ChildIdx[4];
-    float ChildFlux[4];
-
     hlsl::uint IsLeafNode;
     hlsl::float2 MinBounds;
     float Width;
-
     float Flux;
+
+    hlsl::uint ChildIdx[4];
+    float ChildFlux[4];
 };
 
 struct QuadTreeUpdate
@@ -71,7 +71,7 @@ struct LinearAllocator
     hlsl::uint CurrentHeapIdx;
     hlsl::uint CurrentTreeIdx;
     hlsl::uint CurrentUpdateIdx;
-    hlsl::uint IsExceptionThrown;
+    AllocatorErrorCodes ErrorCode;
 };
 
 struct HeapIdxPair

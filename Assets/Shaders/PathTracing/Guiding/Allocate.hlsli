@@ -1,14 +1,17 @@
 #ifndef H_GUIDING_ALLOCATE_H
 #define H_GUIDING_ALLOCATE_H
 
+#include "PathTracing/Guiding/ErrorCodes/Processing.h"
+#include "PathTracing/FeatFlags/FeatFlags.hlsli"
+
 uint AllocateNode(RWStructuredBuffer<LinearAllocator> linearAllocator)
 {
     uint idx;
     InterlockedAdd(linearAllocator[0].CurrentHeapIdx, 1, idx);
 
-    if (idx >= QUAD_TREE_HEAP_SIZE)
+    if (FEAT_DBG(PathGuidingExceptions) && idx >= QUAD_TREE_HEAP_SIZE)
     {
-        linearAllocator[0].IsExceptionThrown = true;
+        linearAllocator[0].ErrorCode = AllocatorErrorCodes::eOOB_NODE_ALLOCATE;
         return UINT_MAX;
     }
 
@@ -20,9 +23,9 @@ uint AllocateTree(RWStructuredBuffer<LinearAllocator> linearAllocator)
     uint idx;
     InterlockedAdd(linearAllocator[0].CurrentTreeIdx, 1, idx);
 
-    if (idx >= MAX_QUAD_TREE_COUNT)
+    if (FEAT_DBG(PathGuidingExceptions) && idx >= MAX_QUAD_TREE_COUNT)
     {
-        linearAllocator[0].IsExceptionThrown = true;
+        linearAllocator[0].ErrorCode = AllocatorErrorCodes::eOOB_TREE_ALLOCATE;
         return UINT_MAX;
     }
 
@@ -34,9 +37,9 @@ uint AllocateUpdate(RWStructuredBuffer<LinearAllocator> linearAllocator)
     uint idx;
     InterlockedAdd(linearAllocator[0].CurrentUpdateIdx, 1, idx);
 
-    if (idx >= QUAD_TREE_MAX_UPDATES)
+    if (FEAT_DBG(PathGuidingExceptions) && idx >= QUAD_TREE_MAX_UPDATES)
     {
-        linearAllocator[0].IsExceptionThrown = true;
+        linearAllocator[0].ErrorCode = AllocatorErrorCodes::eOOB_UPDATE_ALLOCATE;
         return UINT_MAX;
     }
 
@@ -46,7 +49,16 @@ uint AllocateUpdate(RWStructuredBuffer<LinearAllocator> linearAllocator)
 template <typename TAnyStructuredBufferOfLinearAllocator>
 bool IsExceptionThrown(TAnyStructuredBufferOfLinearAllocator linearAllocator)
 {
-    return linearAllocator[0].IsExceptionThrown;
+	if (FEAT_DBG(PathGuidingExceptions))
+    	return linearAllocator[0].ErrorCode != AllocatorErrorCodes::eNoError;
+	return false;
+}
+
+template <typename TAnyStructuredBufferOfLinearAllocator>
+void ThrowException(TAnyStructuredBufferOfLinearAllocator linearAllocator, AllocatorErrorCodes errorCode)
+{
+	if (FEAT_DBG(PathGuidingExceptions) && linearAllocator[0].ErrorCode == AllocatorErrorCodes::eNoError)
+    	linearAllocator[0].ErrorCode = errorCode;
 }
 
 #endif

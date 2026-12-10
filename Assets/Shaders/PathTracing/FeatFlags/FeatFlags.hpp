@@ -50,6 +50,7 @@ static constexpr auto s_defaultFeatFlagsDBG = static_cast<FeatFlagsDBG>(
         //eDBG_GeometricNormalOnly |
         //eDBG_PathDumper |
         eDBG_OutputColor |
+        eDBG_PathGuidingExceptions |
         eDBG_Asserts
     );
 

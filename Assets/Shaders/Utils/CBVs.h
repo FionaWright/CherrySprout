@@ -17,7 +17,7 @@ struct CbvPathTracingSettings
     hlsl::uint RussianRouletteMinBounces;
     hlsl::uint SPP;
     hlsl::uint FrameIdx;
-    float p;
+    hlsl::uint IsPathGuidingUpdatesEnabled;
 
     float DofFocalDist;
     float DofLensRadius;
