@@ -29,9 +29,9 @@ class GuidingManager
 public:
     void Init(const D3D* d3d, Heap* heap);
     void ResetTrees(D3D* d3d, const Scene* scene, const std::vector<ObjectTransform>& transforms);
-    void UpdateTrees(D3D* d3d, const Heap* heap, bool updateSpatial, bool updateDirectional);
+    void UpdateTrees(D3D* d3d, const Heap* heap, bool updateSpatial, bool updateDirectional, bool crashOnException);
 
-    void CheckForException(D3D* d3d, bool verbose);
+    void CheckForException(D3D* d3d, bool verbose, bool crash);
 
     [[nodiscard]] D12Resource* GetSdTree() { return &m_sdTree; }
     [[nodiscard]] D12Resource* GetSdUpdateList() { return &m_sdTreeUpdatesRW; }
@@ -44,7 +44,7 @@ public:
     [[nodiscard]] uint32_t GetQuadTreeCount() const { return m_quadTreeCount; }
 
 private:
-    void updateSdTreeNode(D3D* d3d, const Heap* heap, uint32_t channel, uint32_t nodeIdx, float splitVertexCountThreshold);
+    void updateSdTreeNode(D3D* d3d, const Heap* heap, uint32_t channel, uint32_t nodeIdx, float splitVertexCountThreshold, bool crashOnException);
     void resetAllocator(D3D* d3d);
 
     uint32_t m_iterationIndex = 0;

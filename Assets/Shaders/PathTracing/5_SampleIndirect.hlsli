@@ -20,17 +20,21 @@ float3 SampleIndirectLighting(
 {
     BxdfEval bxdfEval;
 
-    if (FEAT_ADV(PathGuiding))
+    if (FEAT_ADV(PathGuiding) && Rand01Ex(rngInfo) > GUIDING_BXDF_PROB)
     {
         // TODO: RNG is very messy, likely to break shift mappings
 
         float2 leafRng = rng.LobeSelect; // Note: Reusing these RNG values
-        SampleFullTree(gSdTree, gQuadTreeHeap, gQuadTrees, rngInfo, leafRng, hitInfo.HitPos, wi, pdf);
+
+		float pdfGuiding;
+        SampleFullTree(gSdTree, gQuadTreeHeap, gQuadTrees, rngInfo, leafRng, hitInfo.HitPos, wi, pdfGuiding);
 
         lobe = LobeTag::eAll; // TODO: ?
         isDirac = false; // TODO: ?
 
         bxdfEval = BxDF::Evaluate(hitInfo, wo, wi, lobe);
+
+		pdf = (GUIDING_BXDF_PROB * bxdfEval.PDF) + ((1 - GUIDING_BXDF_PROB) * pdfGuiding);
     }
     else
     {
@@ -44,7 +48,14 @@ float3 SampleIndirectLighting(
         wi = bxdfSample.Wi;
         isDirac = bxdfSample.IsDirac;
         lobe = bxdfSample.Lobe;
-        pdf = bxdfEval.PDF;
+
+		if (FEAT_ADV(PathGuiding))
+		{
+			float pdfGuiding = EvaluateFullTree(gSdTree, gQuadTreeHeap, gQuadTrees, hitInfo.HitPos, wi);
+			pdf = (GUIDING_BXDF_PROB * bxdfEval.PDF) + ((1 - GUIDING_BXDF_PROB) * pdfGuiding);
+		}
+		else
+        	pdf = bxdfEval.PDF;
     }
 
     DBG_OUTPUT3(bxdfEval.Radiance,                 BxDF_f);

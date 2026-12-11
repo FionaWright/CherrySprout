@@ -29,7 +29,9 @@ void WriteQuadUpdate(
     update.UV = SphereToCylinder(wi);
     update.FluxSample = flux;
 
-    uint idx = AllocateUpdate(gLinearAllocator);
+	DBG_OUTPUT2(update.UV, GUIDING_WriteUV);
+
+	uint idx = AllocateUpdate(gLinearAllocator);
     quadUpdateList[idx] = update;
 }
 
@@ -45,15 +47,22 @@ void WriteUpdate(
         return;
 
     uint quadTreeIdx;
-    SampleSpatialTree(sdTree, hitPos, quadTreeIdx);
+    EvaluateSpatialTree(sdTree, hitPos, quadTreeIdx); // TODO: Could be cached in vertex info?
+
+	DBG_OUTPUT1(quadTreeIdx, GUIDING_WriteQuadTreeIdx);
 
     if (quadTreeIdx != UINT_MAX)
     {
-        uint _;
+		uint _;
         InterlockedAdd(sdUpdateList[quadTreeIdx].NumVertices, 1, _);
 
         WriteQuadUpdate(quadUpdateList, quadTreeIdx, wi, flux);
     }
+
+	{
+		ThrowException(gLinearAllocator, AllocatorErrorCodes::eNO_QUAD_TREE_FOUND);
+		return;
+	}
 }
 
 // TODO: Russian roulette messes this up
@@ -69,10 +78,18 @@ void WriteAllUpdates(
 
     for (uint i = 0; i < vList.NumVertices; i++)
     {
+		DBG_SET_CURRENT_RAY_DEPTH(i);
+        DBG_PATH_DUMP_MARK_EXPLORED();
+
         PathVertexInfo vInfo = vList.Array[i];
 
+		if (vInfo.Type != VertexType::eStandard && vInfo.Type != VertexType::eEmission)
+			break;
+
         float flux = Luminance(Lo);
-        Lo *= vInfo.PDF_BXDF / vInfo.IndirectContribution;
+        Lo *= vInfo.PDF_BXDF / max(1e-6f, vInfo.IndirectContribution);
+
+		DBG_OUTPUT1(flux, GUIDING_WriteFlux);
 
         WriteUpdate(sdTree, sdUpdateList, quadUpdateList, vInfo.Position, vInfo.Wi, flux);
     }

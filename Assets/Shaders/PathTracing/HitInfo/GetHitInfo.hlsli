@@ -83,6 +83,7 @@ void GetHitInfo(inout RayQuery<RAY_FLAGS> q, out HitInfo hitInfo)
             hitInfo.Emission = 1.0f;
         }
 
+        DBG_OUTPUT3(hitInfo.HitPos,                                                           Hit_Position);
         DBG_OUTPUT3(Palette(instanceIdx),                                                     Hit_InstanceIdx);
         DBG_OUTPUT3(Palette(instance.MaterialIndex),                                          Hit_MaterialIdx);
         DBG_OUTPUT3(Ns,                                                                       Hit_Normals);

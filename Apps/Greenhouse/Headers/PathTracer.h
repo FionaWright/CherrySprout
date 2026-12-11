@@ -78,6 +78,7 @@ private:
     PathGuidingState m_guidingState = PathGuidingState::eIdle;
     bool m_isGuidingSpatialUpdateEnabled = true;
     bool m_isGuidingDirUpdateEnabled = true;
+    bool m_guidingCrashOnException = true;
 
 #if CHERRY_DEBUG_FEATURES_ENABLED
     DebugManager m_debugManager;

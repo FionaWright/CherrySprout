@@ -156,8 +156,7 @@ void GuidingManager::ResetTrees(D3D* d3d, const Scene* scene, const std::vector<
     resetAllocator(d3d);
 }
 
-void GuidingManager::updateSdTreeNode(D3D* d3d, const Heap* heap, uint32_t channel, const uint32_t nodeIdx,
-                                      const float splitVertexCountThreshold)
+void GuidingManager::updateSdTreeNode(D3D* d3d, const Heap* heap, uint32_t channel, const uint32_t nodeIdx, const float splitVertexCountThreshold, const bool crashOnException)
 {
     D12Resource* nextHeap = (m_iterationIndex & 1) == 0 ? &m_quadTreeHeapPong : &m_quadTreeHeapPing;
 
@@ -196,7 +195,7 @@ void GuidingManager::updateSdTreeNode(D3D* d3d, const Heap* heap, uint32_t chann
             d3d->Flush();
 
 #ifndef NDEBUG
-            CheckForException(d3d, true);
+            CheckForException(d3d, true, crashOnException);
 #endif
 
             SdTreeNode child0;
@@ -224,11 +223,11 @@ void GuidingManager::updateSdTreeNode(D3D* d3d, const Heap* heap, uint32_t chann
     }
 
     channel = (channel + 1) % 3;
-    updateSdTreeNode(d3d, heap, channel, node.ChildIdx[0], splitVertexCountThreshold);
-    updateSdTreeNode(d3d, heap, channel, node.ChildIdx[1], splitVertexCountThreshold);
+    updateSdTreeNode(d3d, heap, channel, node.ChildIdx[0], splitVertexCountThreshold, crashOnException);
+    updateSdTreeNode(d3d, heap, channel, node.ChildIdx[1], splitVertexCountThreshold, crashOnException);
 }
 
-void GuidingManager::CheckForException(D3D* d3d, const bool verbose)
+void GuidingManager::CheckForException(D3D* d3d, const bool verbose, const bool crash)
 {
     UploadHeap uploadHeap;
     uploadHeap.Init(d3d->GetDevice(), Align(m_linearAllocatorRW.GetIntermediateSize(), 512));
@@ -249,16 +248,13 @@ void GuidingManager::CheckForException(D3D* d3d, const bool verbose)
     m_linearAllocatorReadback.Readback(&allocatorData);
 
     if (verbose)
-        CherryPrint(
-        "Guiding Allocator: Heap=" << allocatorData.CurrentHeapIdx << ", Tree=" << allocatorData.CurrentTreeIdx <<
-        ", Update=" << allocatorData.CurrentUpdateIdx);
+        CherryPrint("Guiding Allocator: Heap=" << allocatorData.CurrentHeapIdx << ", Tree=" << allocatorData.CurrentTreeIdx << ", Update=" << allocatorData.CurrentUpdateIdx);
 
     if (allocatorData.ErrorCode != static_cast<uint32_t>(AllocatorErrorCodes::eNoError))
-        CherryPrint(
-        "[ERROR] Path Guiding Allocator Exception Thrown! Error Code: " << s_allocatorErrorCodeNames[static_cast<
-            uint32_t>(allocatorData.ErrorCode)]);
+        CherryPrint("[ERROR] Path Guiding Allocator Exception Thrown! Error Code: " << s_allocatorErrorCodeNames[static_cast<uint32_t>(allocatorData.ErrorCode)]);
 
-    CherryAssert(allocatorData.ErrorCode == static_cast<uint32_t>(AllocatorErrorCodes::eNoError));
+    if (crash)
+        CherryAssert(allocatorData.ErrorCode == static_cast<uint32_t>(AllocatorErrorCodes::eNoError));
 }
 
 void GuidingManager::resetAllocator(D3D* d3d)
@@ -287,7 +283,7 @@ void GuidingManager::resetAllocator(D3D* d3d)
     }
 }
 
-void GuidingManager::UpdateTrees(D3D* d3d, const Heap* heap, const bool updateSpatial, const bool updateDirectional)
+void GuidingManager::UpdateTrees(D3D* d3d, const Heap* heap, const bool updateSpatial, const bool updateDirectional, const bool crashOnException)
 {
     D12Resource* currentHeap = (m_iterationIndex & 1) == 0 ? &m_quadTreeHeapPing : &m_quadTreeHeapPong;
     D12Resource* nextHeap = (m_iterationIndex & 1) == 0 ? &m_quadTreeHeapPong : &m_quadTreeHeapPing;
@@ -337,7 +333,8 @@ void GuidingManager::UpdateTrees(D3D* d3d, const Heap* heap, const bool updateSp
             "[ERROR] Path Guiding Allocator Exception Thrown! Error Code: " << s_allocatorErrorCodeNames[static_cast<
                 uint32_t>(allocatorData.ErrorCode)]);
 
-        CherryAssert(allocatorData.ErrorCode == static_cast<uint32_t>(AllocatorErrorCodes::eNoError));
+        if (crashOnException)
+            CherryAssert(allocatorData.ErrorCode == static_cast<uint32_t>(AllocatorErrorCodes::eNoError));
         CherryAssert(numQuadTreeUpdates > 0);
     }
 
@@ -384,7 +381,7 @@ void GuidingManager::UpdateTrees(D3D* d3d, const Heap* heap, const bool updateSp
         }
 
 #ifndef NDEBUG
-        CheckForException(d3d, true);
+        CheckForException(d3d, true, crashOnException);
 #endif
 
         // Update & Rebuild QuadTrees
@@ -422,7 +419,7 @@ void GuidingManager::UpdateTrees(D3D* d3d, const Heap* heap, const bool updateSp
         }
 
 #ifndef NDEBUG
-        CheckForException(d3d, true);
+        CheckForException(d3d, true, crashOnException);
 #endif
     }
 
@@ -436,7 +433,7 @@ void GuidingManager::UpdateTrees(D3D* d3d, const Heap* heap, const bool updateSp
 
             constexpr float c = 12000;
             const float splitVertexCountThreshold = c * std::exp2(0.5f * static_cast<float>(m_iterationIndex));
-            updateSdTreeNode(d3d, heap, 0, 0, splitVertexCountThreshold);
+            updateSdTreeNode(d3d, heap, 0, 0, splitVertexCountThreshold, crashOnException);
 
             const auto cmdListPtr = d3d->GetAvailableCmdList(D3D12_COMMAND_LIST_TYPE_DIRECT);
             const auto cmdList = cmdListPtr.Get();
@@ -449,7 +446,7 @@ void GuidingManager::UpdateTrees(D3D* d3d, const Heap* heap, const bool updateSp
         }
 
 #ifndef NDEBUG
-        CheckForException(d3d, true);
+        CheckForException(d3d, true, crashOnException);
 #endif
     }
 

@@ -29,6 +29,8 @@ public:
     void UnreserveData();
     void PostUpdate(D3D* d3d, const GreenHouseRenderInfo& renderInfo, uint32_t frameIdx, D12Resource* ptOutput);
 
+    void Dump() { ScheduledRunTransition(ScheduledRunState::eReadbackPathDump); }
+
     D12Resource* GetBufferGPUErrorInfoRW() { return &m_gpuErrorInfoRW; }
     D12Resource* GetBufferPathDumpRW() { return &m_pathDumpBufferRW; }
     D12Resource* GetBufferPathDumpOCRW() { return &m_pathDumpOCBufferRW; }

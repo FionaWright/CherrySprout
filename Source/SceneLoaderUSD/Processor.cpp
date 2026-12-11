@@ -112,8 +112,6 @@ void SceneLoaderUSD::Process(const char* usdPath, const ImporterContext& importe
         obj.VertexCount   = static_cast<uint32_t>(impObj.Vertices.size());
         obj.IndexCount    = static_cast<uint32_t>(impObj.Indices.size());
 
-        obj.BoundingSphereRadius = impObj.BoundingSphereRadius;
-
         Vertex* vAddr = scene->MegaBufferVertex + obj.MegaBufferVertexOffset;
         uint32_t* iAddr = scene->MegaBufferIndex + obj.MegaBufferIndexOffset;
         memcpy(vAddr, impObj.Vertices.data(), impObj.Vertices.size() * sizeof(Vertex));
@@ -166,6 +164,19 @@ void SceneLoaderUSD::Process(const char* usdPath, const ImporterContext& importe
             impObj.M[8], impObj.M[9], impObj.M[10], impObj.M[11],
             impObj.M[12], impObj.M[13], impObj.M[14], impObj.M[15]
         );
+
+        obj.BoundingSphereRadius = impObj.BoundingSphereRadius;
+
+        DirectX::XMVECTOR S;
+        DirectX::XMVECTOR _1;
+        DirectX::XMVECTOR _2;
+        if (DirectX::XMMatrixDecompose(&S, &_1, &_2, obj.M))
+        {
+            DirectX::XMFLOAT3 scale;
+            DirectX::XMStoreFloat3(&scale, S);
+            const float maxScale = std::max(scale.x, std::max(scale.y, scale.z));
+            obj.BoundingSphereRadius *= maxScale;
+        }
 
         obj.MaterialIndex = impObj.MaterialIndex;
 

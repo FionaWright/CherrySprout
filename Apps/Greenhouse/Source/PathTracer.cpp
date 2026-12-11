@@ -229,13 +229,13 @@ void PathTracer::PostUpdate(D3D* d3d, const GreenHouseRenderInfo& renderInfo)
 #ifndef NDEBUG
         if (m_guidingState == PathGuidingState::eFreeRoam || m_guidingState == PathGuidingState::eUpdateTrees)
         {
-            m_guidingManager.CheckForException(d3d, false); // Exception thrown by update allocation
+            m_guidingManager.CheckForException(d3d, false, m_guidingCrashOnException); // Exception thrown by update allocation
         }
 #endif
 
         if (m_guidingState == PathGuidingState::eUpdateTrees)
         {
-            m_guidingManager.UpdateTrees(d3d, renderInfo.Heap, m_isGuidingSpatialUpdateEnabled, m_isGuidingDirUpdateEnabled);
+            m_guidingManager.UpdateTrees(d3d, renderInfo.Heap, m_isGuidingSpatialUpdateEnabled, m_isGuidingDirUpdateEnabled, m_guidingCrashOnException);
 
             m_set.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 17, m_guidingManager.GetSdTree(), m_guidingManager.GetSdTreeNumNodes(), sizeof(SdTreeNode));
             m_set.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 18, m_guidingManager.GetCurrentQuadTreeHeap(), QUAD_TREE_HEAP_SIZE, sizeof(QuadTreeNode));

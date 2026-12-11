@@ -15,12 +15,17 @@ void PathTracer::GUI(GreenhouseConfig* config, bool& frameDirty)
         ImGui::SeparatorText("Path Guiding");
         ImGui::Indent(IM_GUI_INDENTATION);
         {
+            ImGui::Checkbox("Crash on Exception", &m_guidingCrashOnException);
+
             bool isFreeRoam = m_guidingState == PathGuidingState::eFreeRoam;
             if (ImGui::Checkbox("Free Roam Mode", &isFreeRoam))
                 m_guidingState = isFreeRoam ? PathGuidingState::eFreeRoam : PathGuidingState::eIdle;
 
             if (isFreeRoam)
                 ImGui::BeginDisabled(true);
+
+            static bool s_dumpOnUpdate = false;
+            ImGui::Checkbox("Dump On Update", &s_dumpOnUpdate);
 
             ImGui::Checkbox("Spatial Update Enabled", &m_isGuidingSpatialUpdateEnabled);
             ImGui::Checkbox("Directional Update Enabled", &m_isGuidingDirUpdateEnabled);
@@ -29,7 +34,12 @@ void PathTracer::GUI(GreenhouseConfig* config, bool& frameDirty)
                 m_guidingState = PathGuidingState::eReset;
 
             if (ImGui::Button("Run Iteration"))
+            {
+                if (s_dumpOnUpdate)
+                    m_debugManager.Dump();
+
                 m_guidingState = PathGuidingState::eRunPathTrace;
+            }
 
             if (isFreeRoam)
                 ImGui::EndDisabled();

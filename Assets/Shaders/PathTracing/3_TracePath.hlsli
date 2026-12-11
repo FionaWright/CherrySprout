@@ -183,11 +183,6 @@ PathSample TracePath(float3 origin, float3 dir, RngInfo rngInfo, uint2 pixelCoor
             pathSample.VertexList = vertexList;
     }
 
-    if (false && FEAT_ADV(RestirGI))
-    {
-        pathSample.Lo *= 0.5f;
-    }
-
     DBG_OUTPUT1(pathState.RaySegmentIdx == gSettings.MaxRayDepth, KilledByMaxDepth);
     DBG_OUTPUT_DUMP_DISABLE();
     {
