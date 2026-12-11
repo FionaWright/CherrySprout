@@ -217,7 +217,7 @@ void PathTracer::PostUpdate(D3D* d3d, const GreenHouseRenderInfo& renderInfo)
 {
 #if CHERRY_DEBUG_FEATURES_ENABLED
     const bool isMaxFramesReached = renderInfo.PathTracerConfig->MaxFrameCount != 0 && renderInfo.FrameIndex >= renderInfo.PathTracerConfig->MaxFrameCount;
-    uint32_t frameIdx = isMaxFramesReached ? renderInfo.FrameIndex - 1 : renderInfo.FrameIndex;
+    const uint32_t frameIdx = isMaxFramesReached ? renderInfo.FrameIndex - 1 : renderInfo.FrameIndex;
     m_debugManager.PostUpdate(d3d, renderInfo, frameIdx, &m_outputRgba8Unorm);
 
     if (renderInfo.PathTracerConfig->FeatFlagEnabledAdv(eADV_RestirDI))
@@ -230,9 +230,10 @@ void PathTracer::PostUpdate(D3D* d3d, const GreenHouseRenderInfo& renderInfo)
     if (pathGuidingEnabled)
     {
 #ifndef NDEBUG
-        if (m_guidingState == PathGuidingState::eFreeRoam || m_guidingState == PathGuidingState::eUpdateTrees)
+        if (m_guidingState != PathGuidingState::eIdle)
         {
-            m_guidingManager.CheckForException(d3d, false, m_guidingCrashOnException); // Exception thrown by update allocation
+            const bool verbose = m_guidingState != PathGuidingState::eFreeRoam;
+            m_guidingManager.CheckForException(d3d, verbose, m_guidingCrashOnException);
         }
 #endif
 
@@ -418,7 +419,25 @@ void PathTracer::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const Gree
     bool runPT = !isMaxFramesReached;
 
     if (pathGuidingEnabled)
-        runPT &= (m_guidingState == PathGuidingState::eRunPathTrace) || (m_guidingState == PathGuidingState::eFreeRoam);
+    {
+        runPT &= (m_guidingState == PathGuidingState::eRunPathTrace) || (m_guidingState == PathGuidingState::eRunPathTraceMultiple) || (m_guidingState == PathGuidingState::eFreeRoam);
+
+        if (m_guidingState == PathGuidingState::eRunPathTraceMultiple)
+        {
+            const uint32_t numFramesToRender = pow(2, m_guidingManager.GetIterationIndex());
+            if (renderInfo.FrameIndex > numFramesToRender)
+            {
+                CherryPrint("Guiding iteration Complete with " << numFramesToRender << " samples");
+
+                runPT = false;
+                m_guidingState = PathGuidingState::eUpdateTrees;
+            }
+            else
+            {
+                CherryPrint("Guiding iteration, PT sample: " << renderInfo.FrameIndex);
+            }
+        }
+    }
 
 #if CHERRY_DEBUG_FEATURES_ENABLED
     runPT &= !m_debugManager.IsScheduledRunState(ScheduledRunState::eDisplay);

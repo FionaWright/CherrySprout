@@ -51,6 +51,8 @@ public:
     [[nodiscard]] D12Resource* GetTexPrimal() { return &m_primal; }
     [[nodiscard]] D12Resource* GetHdrOutput() const { return m_finalHdrOutput; }
 
+    PathGuidingState GetPathGuidingState() const { return m_guidingState; }
+
     void ScheduleRestirClear() { m_restirClearScheduled = true; }
 
     void GUI(GreenhouseConfig* config, bool& frameDirty) override;

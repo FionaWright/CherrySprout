@@ -18,6 +18,7 @@ enum class PathGuidingState : uint32_t
 {
     eIdle,
     eRunPathTrace,
+    eRunPathTraceMultiple,
     eUpdateTrees,
     eFreeRoam,
     eReset,
@@ -42,6 +43,8 @@ public:
 
     [[nodiscard]] uint32_t GetSdTreeNumNodes() const { return m_sdTreeNodeCount; }
     [[nodiscard]] uint32_t GetQuadTreeCount() const { return m_quadTreeCount; }
+
+    [[nodiscard]] uint32_t GetIterationIndex() const { return m_iterationIndex; }
 
 private:
     void updateSdTreeNode(D3D* d3d, const Heap* heap, uint32_t channel, uint32_t nodeIdx, float splitVertexCountThreshold, bool crashOnException);

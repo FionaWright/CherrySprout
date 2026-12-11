@@ -21,7 +21,8 @@ void PathTracer::GUI(GreenhouseConfig* config, bool& frameDirty)
             if (ImGui::Checkbox("Free Roam Mode", &isFreeRoam))
                 m_guidingState = isFreeRoam ? PathGuidingState::eFreeRoam : PathGuidingState::eIdle;
 
-            if (isFreeRoam)
+            bool disableGUI = isFreeRoam || m_guidingState == PathGuidingState::eRunPathTraceMultiple;
+            if (disableGUI)
                 ImGui::BeginDisabled(true);
 
             static bool s_dumpOnUpdate = false;
@@ -33,15 +34,25 @@ void PathTracer::GUI(GreenhouseConfig* config, bool& frameDirty)
             if (ImGui::Button("Reset Trees"))
                 m_guidingState = PathGuidingState::eReset;
 
-            if (ImGui::Button("Run Iteration"))
+            if (ImGui::Button("Run Iteration (Single Sample)"))
             {
+                CherryPrint("\n=== Run Guiding Iteration (Single) ===\n");
+
                 if (s_dumpOnUpdate)
                     m_debugManager.Dump();
 
                 m_guidingState = PathGuidingState::eRunPathTrace;
             }
 
-            if (isFreeRoam)
+            if (ImGui::Button("Run Iteration (Full Sample)"))
+            {
+                CherryPrint("\n=== Run Guiding Iteration (Full) ===\n");
+
+                // TODO: Dump
+                m_guidingState = PathGuidingState::eRunPathTraceMultiple;
+            }
+
+            if (disableGUI)
                 ImGui::EndDisabled();
         }
         ImGui::Unindent(IM_GUI_INDENTATION);
