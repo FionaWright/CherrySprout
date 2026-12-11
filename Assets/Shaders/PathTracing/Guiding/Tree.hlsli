@@ -86,7 +86,10 @@ uint GetChildIdxFromUV(QuadTreeNode node, float2 uv)
     if (IsExceptionThrown(gLinearAllocator))
         return UINT_MAX;
 
-	if (any(uv < node.MinBounds) || any(uv > node.MinBounds + node.Width))
+    if (node.Flux == 0.0f) // TODO: Select child uniformly
+        return UINT_MAX;
+
+	if (any(uv < node.MinBounds - EPSILON) || any(uv > node.MinBounds + node.Width + EPSILON))
 	{
 		ThrowException(gLinearAllocator, AllocatorErrorCodes::eINVALID_SEARCH_UV);
 		return UINT_MAX;
@@ -95,18 +98,21 @@ uint GetChildIdxFromUV(QuadTreeNode node, float2 uv)
     bool leftX = uv.x < node.MinBounds.x + node.Width * 0.5f;
     bool bottomY = uv.y < node.MinBounds.y + node.Width * 0.5f;
 
-    if (!leftX && !bottomY)
-        return node.ChildIdx[QUAD_TREE_CHILD_NW];
-    if (!leftX && bottomY)
-        return node.ChildIdx[QUAD_TREE_CHILD_SW];
-    if (leftX && bottomY)
-        return node.ChildIdx[QUAD_TREE_CHILD_SE];
+    // TODO: Make sure correct
     if (leftX && !bottomY)
+        return node.ChildIdx[QUAD_TREE_CHILD_NW];
+
+    if (leftX && bottomY)
+        return node.ChildIdx[QUAD_TREE_CHILD_SW];
+
+    if (!leftX && bottomY)
+        return node.ChildIdx[QUAD_TREE_CHILD_SE];
+
+    if (!leftX && !bottomY)
         return node.ChildIdx[QUAD_TREE_CHILD_NE];
+
     return UINT_MAX;
 }
-
-// TODO: Handle zero flux
 
 float EvaluateQuadTree(StructuredBuffer<QuadTreeNode> quadHeap, QuadTreeNode node, float3 wi)
 {
@@ -119,6 +125,15 @@ float EvaluateQuadTree(StructuredBuffer<QuadTreeNode> quadHeap, QuadTreeNode nod
 	{
 		if (node.IsLeafNode)
         	return beta * (1.0f / (4.0f * PI));
+
+        if (node.Flux == 0.0f) // TODO
+            return 0.0f;
+
+        if (abs(node.Flux - node.ChildFlux[0] - node.ChildFlux[1] - node.ChildFlux[2] - node.ChildFlux[3]) > EPSILON)
+		{
+			ThrowException(gLinearAllocator, AllocatorErrorCodes::eINACCURATE_CHILD_FLUX);
+			return NAN;
+		}
 
         float2 uv = SphereToCylinder(wi);
         uint childIdx = GetChildIdxFromUV(node, uv);
@@ -253,6 +268,7 @@ void SampleQuadTree(
     inout RngInfo rngInfo,
     float2 leafRng,
     QuadTreeNode node,
+    float pdfBeta,
     out float3 wi,
     out float pdf) { wi = NAN; pdf = NAN; }
 uint GetChildIdxFromUV(QuadTreeNode node, float2 uv) { return UINT_MAX; }

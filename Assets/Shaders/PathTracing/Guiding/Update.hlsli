@@ -57,6 +57,7 @@ void WriteUpdate(
         InterlockedAdd(sdUpdateList[quadTreeIdx].NumVertices, 1, _);
 
         WriteQuadUpdate(quadUpdateList, quadTreeIdx, wi, flux);
+        return;
     }
 
 	{
@@ -87,6 +88,10 @@ void WriteAllUpdates(
 			break;
 
         float flux = Luminance(Lo);
+
+        if (flux <= 0.0f)
+            break;
+
         Lo *= vInfo.PDF_BXDF / max(1e-6f, vInfo.IndirectContribution);
 
 		DBG_OUTPUT1(flux, GUIDING_WriteFlux);
@@ -107,7 +112,7 @@ void PerformUpdate(RWStructuredBuffer<QuadTree> quadTrees, RWStructuredBuffer<Qu
     {
 		if (nodeIdx >= QUAD_TREE_HEAP_SIZE)
 		{
-			ThrowException(gLinearAllocator, AllocatorErrorCodes::eINVALID_SEARCH_UV);
+			ThrowException(gLinearAllocator, AllocatorErrorCodes::eINVALID_NODE_IDX);
 			return;
 		}
 
@@ -263,6 +268,7 @@ void RebuildTree(
         }
     }
 
+    if (!stack.IsEmpty())
 	{
 		ThrowException(gLinearAllocator, AllocatorErrorCodes::eREBUILD_TOO_LARGE);
 		return;
