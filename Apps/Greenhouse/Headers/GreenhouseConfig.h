@@ -115,7 +115,7 @@ struct PathTracerConfig
     float RestirSpatialDepthDivThreshold = 5.0f;
     float RestirSpatialRadius = 30.0f;
 
-    bool TrueRandomSeedMode = false;
+    bool TrueRandomSeedMode = true;
     bool PoissonReconstructionEnabled = false;
     bool ScreenSpaceGradients = false;
     bool DisplayGradientX = false;

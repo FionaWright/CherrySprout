@@ -109,6 +109,10 @@ void PathTracer::Init(D3D* d3d, Heap* heap, UploadHeap* uploadHeapCBV)
     m_restirManager.Init(d3d->GetDevice(), GetFeatFlag(featFlagsAdv, eADV_AreaRestir));
     m_guidingManager.Init(d3d, heap);
 
+    bool runGuidingFrame0 = false;
+    Config::SetBoolFromArg(&runGuidingFrame0, "--runGuidingFrame0");
+    m_guidingState = runGuidingFrame0 ? PathGuidingState::eRunPathTrace : PathGuidingState::eIdle;
+
     UpdatePipeline(d3d->GetDevice(),
                    featFlagsCore,
                    featFlagsAdv,
@@ -225,7 +229,7 @@ void PathTracer::PostUpdate(D3D* d3d, const GreenHouseRenderInfo& renderInfo)
 #ifndef NDEBUG
         if (m_guidingState == PathGuidingState::eFreeRoam || m_guidingState == PathGuidingState::eUpdateTrees)
         {
-            m_guidingManager.CheckForException(d3d); // Exception thrown by update allocation
+            m_guidingManager.CheckForException(d3d, false); // Exception thrown by update allocation
         }
 #endif
 

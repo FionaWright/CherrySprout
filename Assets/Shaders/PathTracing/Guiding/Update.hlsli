@@ -88,14 +88,27 @@ void PerformUpdate(RWStructuredBuffer<QuadTree> quadTrees, RWStructuredBuffer<Qu
 
     for (uint i = 0; i < QUAD_TREE_MAX_SEARCH_DEPTH; i++)
     {
+		if (nodeIdx >= QUAD_TREE_HEAP_SIZE)
+		{
+			ThrowException(gLinearAllocator, AllocatorErrorCodes::eINVALID_SEARCH_UV);
+			return;
+		}
+
         quadHeap[nodeIdx].Flux += update.FluxSample;
 
         if (quadHeap[nodeIdx].IsLeafNode)
-            break;
+            return;
 
         nodeIdx = GetChildIdxFromUV(quadHeap[nodeIdx], update.UV);
     }
+
+	{
+		ThrowException(gLinearAllocator, AllocatorErrorCodes::eUPDATE_TOO_LARGE);
+		return;
+	}
 }
+
+// TODO: Should rebuild WHILE updating, not after. Then after a split, UVs can be used to select specific children
 
 void RebuildTree(
     RWStructuredBuffer<QuadTree> quadTrees,
@@ -117,7 +130,7 @@ void RebuildTree(
 
     QuadTreeNode rootNode = quadHeap[tree.RootNodeIdx];
     uint newRootIdx = AllocateNode(gLinearAllocator);
-    if (newRootIdx == UINT_MAX)
+    if (newRootIdx >= QUAD_TREE_HEAP_SIZE)
     {
 		ThrowException(gLinearAllocator, AllocatorErrorCodes::eOOB_NODE_ALLOCATE);
 		return;
@@ -136,14 +149,25 @@ void RebuildTree(
 		return;
 	}
 
-    while (!stack.IsEmpty())
+	for (uint k = 0; k < REBUILD_QUAD_TREE_MAX_NODE_COUNT; k++)
     {
+		if (stack.IsEmpty())
+			return;
+
         HeapIdxPair pair = stack.Pop();
         QuadTreeNode node = quadHeapNext[pair.NewIdx];
 
         if (node.IsLeafNode)
         {
-            bool splitLeaf = node.Flux >= totalFlux1Percent;
+#if SUBDIVISION_ENABLED
+            bool splitLeaf =
+				totalFlux1Percent > 0.0f &&
+				node.Flux >= totalFlux1Percent &&
+				node.Width > EPSILON;
+#else
+			bool splitLeaf = false;
+#endif
+
             if (splitLeaf)
             {
                 float halfWidth = node.Width * 0.5f;
@@ -161,7 +185,7 @@ void RebuildTree(
                     newNode.MinBounds = node.MinBounds + halfWidth * OFFSETS[i];
 
                     uint newIdx = AllocateNode(gLinearAllocator);
-                    if (newIdx == UINT_MAX)
+                    if (newIdx >= QUAD_TREE_HEAP_SIZE)
                     {
 	                	ThrowException(gLinearAllocator, AllocatorErrorCodes::eOOB_NODE_ALLOCATE);
 	                	return;
@@ -188,7 +212,7 @@ void RebuildTree(
         QuadTreeNode oldNode = quadHeap[pair.OldIdx];
 
 #if PRUNING_ENABLED
-        bool pruneChildren = oldNode.Flux < totalFlux1Percent;
+        bool pruneChildren = totalFlux1Percent == 0.0f || oldNode.Flux < 0.5f * totalFlux1Percent; // TODO
         if (pruneChildren)
         {
             quadHeapNext[pair.NewIdx].IsLeafNode = true;
@@ -203,7 +227,7 @@ void RebuildTree(
             QuadTreeNode oldChild = quadHeap[oldChildIdx];
 
             uint newChildIdx = AllocateNode(gLinearAllocator);
-            if (newChildIdx == UINT_MAX)
+            if (newChildIdx >= QUAD_TREE_HEAP_SIZE)
             {
 				ThrowException(gLinearAllocator, AllocatorErrorCodes::eOOB_NODE_ALLOCATE);
 				return;
@@ -221,6 +245,11 @@ void RebuildTree(
 	        }
         }
     }
+
+	{
+		ThrowException(gLinearAllocator, AllocatorErrorCodes::eREBUILD_TOO_LARGE);
+		return;
+	}
 }
 
 void PerformAllUpdates(

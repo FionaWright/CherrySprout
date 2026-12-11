@@ -5,17 +5,17 @@
 #include "Utils/HlslGlue.h"
 #include "Utils/Constants.h"
 
-#define SD_TREE_MAX_DEPTH 10
+#define SD_TREE_MAX_DEPTH 100
 #define SD_TREE_MAX_NODES 4096
 #define QUAD_TREE_HEAP_SIZE 30000
-#define QUAD_TREE_MAX_SEARCH_DEPTH 30
+#define QUAD_TREE_MAX_SEARCH_DEPTH 100
 #define QUAD_TREE_MAX_UPDATES (1920 * 1080 * MAX_RAY_DEPTH)
 #define MAX_QUAD_TREE_COUNT (1000)
 #define COPY_QUAD_TREE_MAX_NODE_COUNT 1000
+#define REBUILD_QUAD_TREE_MAX_NODE_COUNT 1000
 
-#define PRUNING_ENABLED 0
-
-// TODO: Assert indices less than max
+#define SUBDIVISION_ENABLED 1
+#define PRUNING_ENABLED 1
 
 struct SdTreeNode
 {
@@ -71,7 +71,7 @@ struct LinearAllocator
     hlsl::uint CurrentHeapIdx;
     hlsl::uint CurrentTreeIdx;
     hlsl::uint CurrentUpdateIdx;
-    AllocatorErrorCodes ErrorCode;
+    hlsl::uint ErrorCode;
 };
 
 struct HeapIdxPair

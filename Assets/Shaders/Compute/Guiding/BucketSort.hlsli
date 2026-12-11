@@ -33,8 +33,8 @@ void BuildBucketOffsets()
 
     for (uint i = 0; i < treeCount; i++)
     {
-        cdf += gBucketInfo[i].UpdateCount;
         gBucketInfo[i].Offset = cdf;
+		cdf += gBucketInfo[i].UpdateCount;
     }
 }
 

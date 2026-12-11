@@ -10,18 +10,27 @@ void PathTracer::GUI(GreenhouseConfig* config, bool& frameDirty)
     m_debugManager.GUI(config->PathTracerConfig, frameDirty);
 #endif
 
-    ImGui::SeparatorText("Path Guiding");
-    ImGui::Indent(IM_GUI_INDENTATION);
+    if (config->PathTracerConfig.FeatFlagEnabledAdv(eADV_PathGuiding))
     {
-        bool isFreeRoam = m_guidingState == PathGuidingState::eFreeRoam;
-        if (ImGui::Checkbox("Free Roam Mode", &isFreeRoam))
-            m_guidingState = isFreeRoam ? PathGuidingState::eFreeRoam : PathGuidingState::eIdle;
+        ImGui::SeparatorText("Path Guiding");
+        ImGui::Indent(IM_GUI_INDENTATION);
+        {
+            bool isFreeRoam = m_guidingState == PathGuidingState::eFreeRoam;
+            if (ImGui::Checkbox("Free Roam Mode", &isFreeRoam))
+                m_guidingState = isFreeRoam ? PathGuidingState::eFreeRoam : PathGuidingState::eIdle;
 
-        if (ImGui::Button("Reset Trees"))
-            m_guidingState = PathGuidingState::eReset;
+            if (isFreeRoam)
+                ImGui::BeginDisabled(true);
 
-        if (ImGui::Button("Run Iteration"))
-            m_guidingState = PathGuidingState::eRunPathTrace;
+            if (ImGui::Button("Reset Trees"))
+                m_guidingState = PathGuidingState::eReset;
+
+            if (ImGui::Button("Run Iteration"))
+                m_guidingState = PathGuidingState::eRunPathTrace;
+
+            if (isFreeRoam)
+                ImGui::EndDisabled();
+        }
+        ImGui::Unindent(IM_GUI_INDENTATION);
     }
-    ImGui::Unindent(IM_GUI_INDENTATION);
 }

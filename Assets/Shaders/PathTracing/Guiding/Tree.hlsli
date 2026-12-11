@@ -9,6 +9,7 @@
 
 #include "Utils/Random.h"
 #include "PathTracing/Guiding/Allocate.hlsli"
+#include "PathTracing/Debug/Internal/OutputColorMacros.hlsli"
 
 void SampleQuadTree(
     StructuredBuffer<QuadTreeNode> quadHeap,
@@ -25,6 +26,8 @@ void SampleQuadTree(
     if (IsExceptionThrown(gLinearAllocator))
         return;
 
+	DBG_OUTPUT1(node.Flux, GUIDING_DirRootFlux);
+
     for (int k = 0; k < QUAD_TREE_MAX_SEARCH_DEPTH; k++)
     {
         if (node.IsLeafNode)
@@ -32,6 +35,14 @@ void SampleQuadTree(
             float2 uv = node.MinBounds + leafRng * node.Width;
             wi = CylinderToSphere(uv.x, uv.y);
             pdf = pdfBeta * (1.0f / (4.0f * PI));
+
+			DBG_OUTPUT2(uv, 									GUIDING_DirUV);
+			DBG_OUTPUT2(node.MinBounds, 						GUIDING_DirMinBounds);
+			DBG_OUTPUT1(node.Width, 							GUIDING_DirWidth);
+			DBG_OUTPUT1(k / float(QUAD_TREE_MAX_SEARCH_DEPTH), 	GUIDING_DirDepth);
+			DBG_OUTPUT3(wi, 	                                GUIDING_DirWi);
+			DBG_OUTPUT1(node.Flux,  							GUIDING_DirLeafFlux);
+			DBG_OUTPUT1(pdf, 	                                GUIDING_PDF);
             return;
         }
 
@@ -57,6 +68,11 @@ void SampleQuadTree(
             }
         }
     }
+
+	{
+		ThrowException(gLinearAllocator, AllocatorErrorCodes::eNO_QUAD_TREE_LEAVES_FOUND);
+		return;
+	}
 }
 
 uint GetChildIdxFromUV(QuadTreeNode node, float2 uv)
@@ -64,10 +80,11 @@ uint GetChildIdxFromUV(QuadTreeNode node, float2 uv)
     if (IsExceptionThrown(gLinearAllocator))
         return UINT_MAX;
 
-    //DBG_ASSERT_GEQ(uv.x, node.MinBounds.x, TODO);
-    //DBG_ASSERT_GEQ(uv.y, node.MinBounds.y, TODO);
-    //DBG_ASSERT_LEQ(uv.x, node.MinBounds.x + node.Width, TODO);
-    //DBG_ASSERT_LEQ(uv.y, node.MinBounds.y + node.Width, TODO);
+	if (any(uv < node.MinBounds) || any(uv > node.MinBounds + node.Width))
+	{
+		ThrowException(gLinearAllocator, AllocatorErrorCodes::eINVALID_SEARCH_UV);
+		return UINT_MAX;
+	}
 
     bool leftX = uv.x < node.MinBounds.x + node.Width * 0.5f;
     bool bottomY = uv.y < node.MinBounds.y + node.Width * 0.5f;
@@ -113,6 +130,10 @@ void SampleSpatialTree(StructuredBuffer<SdTreeNode> sdTree, float3 hitPos, out u
         if (node.QuadTreeIdx != UINT_MAX)
         {
             quadTreeIdx = node.QuadTreeIdx;
+
+			DBG_OUTPUT3(node.MinBounds, GUIDING_SpatialMinBounds);
+			DBG_OUTPUT1(node.Width, GUIDING_SpatialWidth);
+			DBG_OUTPUT1(i / (float)SD_TREE_MAX_DEPTH, GUIDING_SpatialDepth);
             return;
         }
 
@@ -122,6 +143,11 @@ void SampleSpatialTree(StructuredBuffer<SdTreeNode> sdTree, float3 hitPos, out u
         uint childIdx = hitPos[channel] < mid ? node.ChildIdx[0] : node.ChildIdx[1];
         node = sdTree[childIdx];
     }
+
+	{
+		ThrowException(gLinearAllocator, AllocatorErrorCodes::eNO_QUAD_TREE_FOUND);
+		return;
+	}
 }
 
 void SampleFullTree(
@@ -144,6 +170,8 @@ void SampleFullTree(
     uint quadTreeIdx;
     SampleSpatialTree(sdTree, hitPos, quadTreeIdx);
 
+	DBG_OUTPUT1(quadTreeIdx, GUIDING_QuadTreeIdx);
+
     if (quadTreeIdx != UINT_MAX)
     {
         float pdfBeta = 1.0f;
@@ -154,6 +182,11 @@ void SampleFullTree(
         SampleQuadTree(quadHeap, rngInfo, leafRng, rootNode, pdfBeta, wi, pdf);
         return;
     }
+
+	{
+		ThrowException(gLinearAllocator, AllocatorErrorCodes::eNO_QUAD_TREE_FOUND);
+		return;
+	}
 }
 
 #else
@@ -170,8 +203,8 @@ float EvaluateQuadTree(RWStructuredBuffer<QuadTreeNode> quadHeap, QuadTreeNode n
 void SampleSpatialTree(StructuredBuffer<SdTreeNode> sdTree, float3 hitPos, out uint quadTreeIdx) { quadTreeIdx = UINT_MAX; }
 void SampleFullTree(
     StructuredBuffer<SdTreeNode> sdTree,
-    RWStructuredBuffer<QuadTreeNode> quadHeap,
-    RWStructuredBuffer<QuadTree> quadTrees,
+    StructuredBuffer<QuadTreeNode> quadHeap,
+    StructuredBuffer<QuadTree> quadTrees,
     inout RngInfo rngInfo,
     float2 leafRng,
     float3 hitPos,

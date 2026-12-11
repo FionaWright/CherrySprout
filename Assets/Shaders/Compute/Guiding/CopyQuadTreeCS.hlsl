@@ -25,12 +25,18 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
 
     uint newTreeIdx = AllocateTree(gLinearAllocator);
     if (newTreeIdx == UINT_MAX)
-        return; // ERROR: OOB
+    {
+	    ThrowException(gLinearAllocator, AllocatorErrorCodes::eOOB_NODE_ALLOCATE);
+	    return;
+	}
 
     QuadTreeNode rootNode = gQuadTreeHeap[tree.RootNodeIdx];
     uint newRootIdx = AllocateNode(gLinearAllocator);
     if (newRootIdx == UINT_MAX)
-        return; // ERROR: OOB
+    {
+	    ThrowException(gLinearAllocator, AllocatorErrorCodes::eOOB_NODE_ALLOCATE);
+	    return;
+	}
 
     gQuadTreeHeap[newRootIdx] = rootNode;
 
@@ -38,7 +44,10 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
 
     Stack<HeapIdxPair> stack = CreateStack<HeapIdxPair>();
     if (!stack.Push(CreateHeapIdxPair( tree.RootNodeIdx, newRootIdx )))
-        return; // ERROR: OOB
+    {
+	    ThrowException(gLinearAllocator, AllocatorErrorCodes::eSTACK_OVERFLOW);
+	    return;
+	}
 
     for (uint k = 0; k < COPY_QUAD_TREE_MAX_NODE_COUNT; k++)
     {
@@ -57,7 +66,10 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
             uint oldChildIdx = node.ChildIdx[i];
             uint newChildIdx = AllocateNode(gLinearAllocator);
             if (newChildIdx == UINT_MAX)
-                return; // ERROR: OOB
+            {
+	            ThrowException(gLinearAllocator, AllocatorErrorCodes::eOOB_NODE_ALLOCATE);
+	            return;
+	        }
 
             gQuadTreeHeap[pair.NewIdx].ChildIdx[i] = newChildIdx;
 
@@ -66,7 +78,10 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
             if (!gQuadTreeHeap[newChildIdx].IsLeafNode)
             {
                 if (!stack.Push(CreateHeapIdxPair( oldChildIdx, newChildIdx )))
-                    return; // ERROR: OOB
+                {
+                    ThrowException(gLinearAllocator, AllocatorErrorCodes::eSTACK_OVERFLOW);
+                    return;
+                }
             }
         }
     }
