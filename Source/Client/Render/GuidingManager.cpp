@@ -197,22 +197,25 @@ void GuidingManager::updateSdTreeNode(D3D* d3d, const Heap* heap, uint32_t chann
 #endif
 
             const XMFLOAT3 range = node.MaxBounds - node.MinBounds;
-            const XMFLOAT3 mid = node.MinBounds + range * ((InputChannel(channel) * 0.5f) + (InputAntiChannel(channel)));
+            const XMFLOAT3 mid = node.MinBounds + range * 0.5f;
+            const XMFLOAT3 splitMin = (InputChannel(channel) * mid) + (InputAntiChannel(channel) * node.MinBounds);
+            const XMFLOAT3 splitMax = (InputChannel(channel) * mid) + (InputAntiChannel(channel) * node.MaxBounds);
 
             CherryAssert(mid.x >= node.MinBounds.x && mid.y >= node.MinBounds.y && mid.z >= node.MinBounds.z);
             CherryAssert(node.MaxBounds.x >= mid.x && node.MaxBounds.y >= mid.y && node.MaxBounds.z >= mid.z);
+            CherryAssert(node.MaxBounds.x > node.MinBounds.x && node.MaxBounds.y > node.MinBounds.y && node.MaxBounds.z > node.MinBounds.z);
 
             SdTreeNode child0;
             child0.QuadTreeIdx = node.QuadTreeIdx;
             child0.MinBounds = node.MinBounds;
-            child0.MaxBounds = mid;
+            child0.MaxBounds = splitMax;
             node.ChildIdx[0] = m_sdTreeNodeCount;
             m_cpuSdTree[m_sdTreeNodeCount] = child0;
             m_sdTreeNodeCount++;
 
             SdTreeNode child1;
             child1.QuadTreeIdx = m_quadTreeCount;
-            child1.MinBounds = mid;
+            child1.MinBounds = splitMin;
             child1.MaxBounds = node.MaxBounds;
             node.ChildIdx[1] = m_sdTreeNodeCount;
             m_cpuSdTree[m_sdTreeNodeCount] = child1;

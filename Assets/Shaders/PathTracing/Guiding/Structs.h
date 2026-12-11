@@ -17,7 +17,6 @@
 #define SUBDIVISION_ENABLED 1
 #define PRUNING_ENABLED 1
 
-// TODO
 #define GUIDING_BXDF_PROB 0.5f // TODO: Better system (Adam)
 
 struct SdTreeNode
