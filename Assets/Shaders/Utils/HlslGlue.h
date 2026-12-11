@@ -7,6 +7,56 @@
 #include <cmath>
 #include <DirectXMath.h>
 
+inline DirectX::XMFLOAT4 operator/(const DirectX::XMFLOAT4& v, float s)
+{
+    return { v.x / s, v.y / s, v.z / s, v.w / s };
+}
+
+inline DirectX::XMFLOAT4 operator*(float s, const DirectX::XMFLOAT4& v)
+{
+    return { s * v.x, s * v.y, s * v.z, s * v.w };
+}
+
+inline DirectX::XMFLOAT4 operator*(const DirectX::XMFLOAT4& v, float s)
+{
+    return { v.x * s, v.y * s, v.z * s, v.w * s };
+}
+
+inline DirectX::XMFLOAT4 operator*(const DirectX::XMFLOAT4& a, const DirectX::XMFLOAT4& b)
+{
+    return { a.x * b.x, a.y * b.y, a.z * b.z, a.w * b.w };
+}
+
+inline DirectX::XMFLOAT4 operator+(const DirectX::XMFLOAT4& a, const DirectX::XMFLOAT4& b)
+{
+    return { a.x + b.x, a.y + b.y, a.z + b.z, a.w + b.w };
+}
+
+inline DirectX::XMFLOAT4 operator-(const DirectX::XMFLOAT4& a, const DirectX::XMFLOAT4& b)
+{
+    return { a.x - b.x, a.y - b.y, a.z - b.z, a.w - b.w };
+}
+
+inline DirectX::XMFLOAT4 operator+(const DirectX::XMFLOAT4& v, float s)
+{
+    return { v.x + s, v.y + s, v.z + s, v.w + s };
+}
+
+inline DirectX::XMFLOAT4 operator+(float s, const DirectX::XMFLOAT4& v)
+{
+    return { s + v.x, s + v.y, s + v.z, s + v.w };
+}
+
+inline DirectX::XMFLOAT4 operator-(const DirectX::XMFLOAT4& v, float s)
+{
+    return { v.x - s, v.y - s, v.z - s, v.w - s };
+}
+
+inline DirectX::XMFLOAT4 operator-(float s, const DirectX::XMFLOAT4& v)
+{
+    return { s - v.x, s - v.y, s - v.z, s - v.w };
+}
+
 inline DirectX::XMFLOAT3 operator/(const DirectX::XMFLOAT3& v, float s)
 {
     return {
@@ -59,6 +109,94 @@ inline DirectX::XMFLOAT3 operator-(const DirectX::XMFLOAT3& a, const DirectX::XM
         a.y - b.y,
         a.z - b.z
     };
+}
+
+inline DirectX::XMFLOAT3 operator+(const DirectX::XMFLOAT3& v, float s)
+{
+    return { v.x + s, v.y + s, v.z + s };
+}
+
+inline DirectX::XMFLOAT3 operator+(float s, const DirectX::XMFLOAT3& v)
+{
+    return { s + v.x, s + v.y, s + v.z };
+}
+
+inline DirectX::XMFLOAT3 operator-(const DirectX::XMFLOAT3& v, float s)
+{
+    return { v.x - s, v.y - s, v.z - s };
+}
+
+inline DirectX::XMFLOAT3 operator-(float s, const DirectX::XMFLOAT3& v)
+{
+    return { s - v.x, s - v.y, s - v.z };
+}
+
+inline DirectX::XMFLOAT2 operator/(const DirectX::XMFLOAT2& v, float s)
+{
+    return {
+        v.x / s,
+        v.y / s
+    };
+}
+
+inline DirectX::XMFLOAT2 operator*(float s, const DirectX::XMFLOAT2& v)
+{
+    return {
+        v.x * s,
+        v.y * s
+    };
+}
+
+inline DirectX::XMFLOAT2 operator*(const DirectX::XMFLOAT2& v, float s)
+{
+    return {
+        v.x * s,
+        v.y * s
+    };
+}
+
+inline DirectX::XMFLOAT2 operator*(const DirectX::XMFLOAT2& v1, const DirectX::XMFLOAT2& v2)
+{
+    return {
+        v1.x * v2.x,
+        v1.y * v2.y
+    };
+}
+
+inline DirectX::XMFLOAT2 operator+(const DirectX::XMFLOAT2& a, const DirectX::XMFLOAT2& b)
+{
+    return {
+        a.x + b.x,
+        a.y + b.y
+    };
+}
+
+inline DirectX::XMFLOAT2 operator-(const DirectX::XMFLOAT2& a, const DirectX::XMFLOAT2& b)
+{
+    return {
+        a.x - b.x,
+        a.y - b.y
+    };
+}
+
+inline DirectX::XMFLOAT2 operator+(const DirectX::XMFLOAT2& v, float s)
+{
+    return { v.x + s, v.y + s };
+}
+
+inline DirectX::XMFLOAT2 operator+(float s, const DirectX::XMFLOAT2& v)
+{
+    return { s + v.x, s + v.y };
+}
+
+inline DirectX::XMFLOAT2 operator-(const DirectX::XMFLOAT2& v, float s)
+{
+    return { v.x - s, v.y - s };
+}
+
+inline DirectX::XMFLOAT2 operator-(float s, const DirectX::XMFLOAT2& v)
+{
+    return { s - v.x, s - v.y };
 }
 
 namespace hlsl

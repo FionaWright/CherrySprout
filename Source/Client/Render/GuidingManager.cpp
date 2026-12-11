@@ -7,6 +7,7 @@
 
 #include "PathTracing/FeatFlags/FeatFlags.hpp"
 #include "PathTracing/Guiding/ErrorCodes/Processing.h"
+#include "Utils/SharedUtils.h"
 
 void GuidingManager::Init(const D3D* d3d, Heap* heap)
 {
@@ -123,16 +124,13 @@ void GuidingManager::ResetTrees(D3D* d3d, const Scene* scene, const std::vector<
         maxBounds.z = std::max(max.z, maxBounds.z);
     }
 
-    const XMFLOAT3 range = maxBounds - minBounds;
-    const float sceneWidth = std::max(range.x, std::max(range.y, range.z));
-
     const auto cmdListPtr = d3d->GetAvailableCmdList(D3D12_COMMAND_LIST_TYPE_DIRECT);
     const auto cmdList = cmdListPtr.Get();
     {
         SdTreeNode root;
         root.QuadTreeIdx = 0;
         root.MinBounds = minBounds;
-        root.Width = sceneWidth;
+        root.MaxBounds = maxBounds;
         m_sdTree.UploadBuffer(cmdList, &uploadHeap, &root, sizeof(SdTreeNode));
 
         m_cpuSdTree[0] = root;
@@ -198,18 +196,24 @@ void GuidingManager::updateSdTreeNode(D3D* d3d, const Heap* heap, uint32_t chann
             CheckForException(d3d, true, crashOnException);
 #endif
 
+            const XMFLOAT3 range = node.MaxBounds - node.MinBounds;
+            const XMFLOAT3 mid = node.MinBounds + range * ((InputChannel(channel) * 0.5f) + (InputAntiChannel(channel)));
+
+            CherryAssert(mid.x >= node.MinBounds.x && mid.y >= node.MinBounds.y && mid.z >= node.MinBounds.z);
+            CherryAssert(node.MaxBounds.x >= mid.x && node.MaxBounds.y >= mid.y && node.MaxBounds.z >= mid.z);
+
             SdTreeNode child0;
             child0.QuadTreeIdx = node.QuadTreeIdx;
             child0.MinBounds = node.MinBounds;
-            child0.Width = node.Width * 0.5f;
+            child0.MaxBounds = mid;
             node.ChildIdx[0] = m_sdTreeNodeCount;
             m_cpuSdTree[m_sdTreeNodeCount] = child0;
             m_sdTreeNodeCount++;
 
             SdTreeNode child1;
             child1.QuadTreeIdx = m_quadTreeCount;
-            child1.MinBounds = node.MinBounds + InputChannel(channel) * node.Width * 0.5f;
-            child1.Width = node.Width * 0.5f;
+            child1.MinBounds = mid;
+            child1.MaxBounds = node.MaxBounds;
             node.ChildIdx[1] = m_sdTreeNodeCount;
             m_cpuSdTree[m_sdTreeNodeCount] = child1;
             m_sdTreeNodeCount++;
@@ -323,6 +327,11 @@ void GuidingManager::UpdateTrees(D3D* d3d, const Heap* heap, const bool updateSp
         LinearAllocator allocatorData;
         m_linearAllocatorReadback.Readback(&allocatorData);
         numQuadTreeUpdates = allocatorData.CurrentUpdateIdx;
+
+        uint32_t numSdTreeUpdates = 0;
+        for (uint32_t i = 0; i < m_quadTreeCount; i++)
+            numSdTreeUpdates += m_cpuSdTreeUpdates[i].NumVertices;
+        CherryAssert(numSdTreeUpdates == numQuadTreeUpdates);
 
         CherryPrint(
             "Guiding Allocator: Heap=" << allocatorData.CurrentHeapIdx << ", Tree=" << allocatorData.CurrentTreeIdx <<

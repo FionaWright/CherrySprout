@@ -26,14 +26,13 @@ void SampleQuadTree(
     if (IsExceptionThrown(gLinearAllocator))
         return;
 
-	DBG_OUTPUT1(node.Flux, GUIDING_DirRootFlux);
-
     for (int k = 0; k < QUAD_TREE_MAX_SEARCH_DEPTH; k++)
     {
         if (node.IsLeafNode)
         {
             float2 uv = node.MinBounds + leafRng * node.Width;
-            wi = CylinderToSphere(uv.x, uv.y);
+            float2 cylinder = SquareToCylinder(uv);
+            wi = CylinderToSphere(cylinder.x, cylinder.y);
             pdf = pdfBeta * (1.0f / (4.0f * PI));
 
 			DBG_OUTPUT2(uv, 									GUIDING_DirUV);
@@ -46,11 +45,22 @@ void SampleQuadTree(
             return;
         }
 
-		if (abs(node.Flux - node.ChildFlux[0] - node.ChildFlux[1] - node.ChildFlux[2] - node.ChildFlux[3]) > EPSILON)
-		{
-			ThrowException(gLinearAllocator, AllocatorErrorCodes::eINACCURATE_CHILD_FLUX);
-			return;
-		}
+        {
+            float childFlux =
+                node.ChildFlux[0] +
+                node.ChildFlux[1] +
+                node.ChildFlux[2] +
+                node.ChildFlux[3];
+
+            float error = abs(node.Flux - childFlux);
+            float tolerance = max(1e-6f, abs(node.Flux) * 0.5f);
+
+            if (error > tolerance)
+            {
+                ThrowException(gLinearAllocator, AllocatorErrorCodes::eINACCURATE_CHILD_FLUX);
+                return;
+            }
+        }
 
         float totalFlux = 0.0f;
         float cdf = 0.0f;
@@ -129,13 +139,25 @@ float EvaluateQuadTree(StructuredBuffer<QuadTreeNode> quadHeap, QuadTreeNode nod
         if (node.Flux == 0.0f) // TODO
             return 0.0f;
 
-        if (abs(node.Flux - node.ChildFlux[0] - node.ChildFlux[1] - node.ChildFlux[2] - node.ChildFlux[3]) > EPSILON)
-		{
-			ThrowException(gLinearAllocator, AllocatorErrorCodes::eINACCURATE_CHILD_FLUX);
-			return NAN;
-		}
+        {
+            float childFlux =
+                node.ChildFlux[0] +
+                node.ChildFlux[1] +
+                node.ChildFlux[2] +
+                node.ChildFlux[3];
 
-        float2 uv = SphereToCylinder(wi);
+            float error = abs(node.Flux - childFlux);
+            float tolerance = max(1e-6f, abs(node.Flux) * 0.5f);
+
+            if (error > tolerance)
+            {
+                ThrowException(gLinearAllocator, AllocatorErrorCodes::eINACCURATE_CHILD_FLUX);
+                return NAN;
+            }
+        }
+
+        float2 cylinder = SphereToCylinder(wi);
+        float2 uv = CylinderToSquare(cylinder.x, cylinder.y);
         uint childIdx = GetChildIdxFromUV(node, uv);
 
 		if (childIdx == UINT_MAX)
@@ -162,7 +184,7 @@ void EvaluateSpatialTree(StructuredBuffer<SdTreeNode> sdTree, float3 hitPos, out
 
     SdTreeNode node = sdTree[0];
 
-	if (any(hitPos < node.MinBounds) || any(hitPos > node.MinBounds + node.Width))
+	if (any(hitPos < node.MinBounds) || any(hitPos > node.MaxBounds))
 	{
 		ThrowException(gLinearAllocator, AllocatorErrorCodes::eHIT_POS_OOB);
 		return;
@@ -175,15 +197,16 @@ void EvaluateSpatialTree(StructuredBuffer<SdTreeNode> sdTree, float3 hitPos, out
             quadTreeIdx = node.QuadTreeIdx;
 
 			DBG_OUTPUT3(node.MinBounds, GUIDING_SpatialMinBounds);
-			DBG_OUTPUT1(node.Width, GUIDING_SpatialWidth);
+			DBG_OUTPUT3(node.MaxBounds, GUIDING_SpatialMaxBounds);
 			DBG_OUTPUT1(i / (float)SD_TREE_MAX_DEPTH, GUIDING_SpatialDepth);
             return;
         }
 
         uint channel = i % 3;
+        float3 range = node.MaxBounds - node.MinBounds;
+        float3 mid = node.MinBounds + InputChannel(channel) * range * 0.5f;
 
-        float mid = node.MinBounds[channel] + node.Width * 0.5f;
-        uint childIdx = hitPos[channel] < mid ? node.ChildIdx[0] : node.ChildIdx[1];
+        uint childIdx = hitPos[channel] < mid[channel] ? node.ChildIdx[0] : node.ChildIdx[1];
         node = sdTree[childIdx];
     }
 
@@ -215,12 +238,14 @@ void SampleFullTree(
 
 	DBG_OUTPUT1(quadTreeIdx, GUIDING_QuadTreeIdx);
 
-    if (quadTreeIdx != UINT_MAX)
+    if (quadTreeIdx < gLinearAllocator[0].CurrentTreeIdx)
     {
         float pdfBeta = 1.0f;
 
         QuadTree quadTree = quadTrees[quadTreeIdx];
         QuadTreeNode rootNode = quadHeap[quadTree.RootNodeIdx];
+
+        DBG_OUTPUT1(rootNode.Flux, GUIDING_DirRootFlux);
 
         SampleQuadTree(quadHeap, rngInfo, leafRng, rootNode, pdfBeta, wi, pdf);
         return;

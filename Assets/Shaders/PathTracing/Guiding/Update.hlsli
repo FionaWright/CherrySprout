@@ -24,9 +24,11 @@ void WriteQuadUpdate(
     if (IsExceptionThrown(gLinearAllocator))
         return;
 
+    float2 cylinder = SphereToCylinder(wi);
+
     QuadTreeUpdate update = INIT0(QuadTreeUpdate);
     update.QuadTreeIdx = quadTreeIdx;
-    update.UV = SphereToCylinder(wi);
+    update.UV = CylinderToSquare(cylinder.x, cylinder.y);
     update.FluxSample = flux;
 
 	DBG_OUTPUT2(update.UV, GUIDING_WriteUV);
@@ -121,7 +123,17 @@ void PerformUpdate(RWStructuredBuffer<QuadTree> quadTrees, RWStructuredBuffer<Qu
         if (quadHeap[nodeIdx].IsLeafNode)
             return;
 
-        nodeIdx = GetChildIdxFromUV(quadHeap[nodeIdx], update.UV);
+        uint childIdx = GetChildIdxFromUV(quadHeap[nodeIdx], update.UV);
+        [unroll]
+        for (uint j = 0; j < 4; j++)
+        {
+            if (quadHeap[nodeIdx].ChildIdx[j] == childIdx)
+            {
+                quadHeap[nodeIdx].ChildFlux[j] += update.FluxSample;
+                break;
+            }
+        }
+        nodeIdx = childIdx;
     }
 
 	{
@@ -238,6 +250,13 @@ void RebuildTree(
         if (pruneChildren)
         {
             quadHeapNext[pair.NewIdx].IsLeafNode = true;
+
+            [unroll]
+            for (uint i = 0; i < 4; i++)
+            {
+                quadHeapNext[pair.NewIdx].ChildIdx[i] = UINT_MAX;
+                quadHeapNext[pair.NewIdx].ChildFlux[i] = 0.0f;
+            }
             continue;
         }
 #endif
@@ -310,7 +329,6 @@ void WriteQuadUpdate(
     uint quadTreeIdx,
     float3 wi,
     float flux) { }
-
 void WriteUpdate(
     StructuredBuffer<SdTreeNode> sdTree,
     RWStructuredBuffer<SdTreeUpdate> sdUpdateList,
@@ -318,23 +336,18 @@ void WriteUpdate(
     float3 hitPos,
     float3 wi,
     float flux) { }
-
-// TODO: Russian roulette messes this up
 void WriteAllUpdates(
     StructuredBuffer<SdTreeNode> sdTree,
     RWStructuredBuffer<SdTreeUpdate> sdUpdateList,
     RWStructuredBuffer<QuadTreeUpdate> quadUpdateList,
     float3 Lo,
     PathVertexList vList) { }
-
 void PerformUpdate(RWStructuredBuffer<QuadTree> quadTrees, RWStructuredBuffer<QuadTreeNode> quadHeap, QuadTreeUpdate update) { }
-
 void RebuildTree(
     RWStructuredBuffer<QuadTree> quadTrees,
     RWStructuredBuffer<QuadTreeNode> quadHeap,
     RWStructuredBuffer<QuadTreeNode> quadHeapNext,
     uint treeIdx) { }
-
 void PerformAllUpdates(
     StructuredBuffer<QuadTreeUpdate> quadUpdateListSorted,
     StructuredBuffer<BucketInfo> bucketInfo,

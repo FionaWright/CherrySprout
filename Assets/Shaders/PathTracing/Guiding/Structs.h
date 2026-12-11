@@ -17,13 +17,14 @@
 #define SUBDIVISION_ENABLED 1
 #define PRUNING_ENABLED 1
 
+// TODO
 #define GUIDING_BXDF_PROB 0.5f // TODO: Better system (Adam)
 
 struct SdTreeNode
 {
     hlsl::uint QuadTreeIdx; // UINT_MAX -> Non-leaf node
     hlsl::float3 MinBounds;
-    float Width; // TODO: Needed? Always known when searching downwards
+    hlsl::float3 MaxBounds;
 
     hlsl::uint ChildIdx[2];
 };

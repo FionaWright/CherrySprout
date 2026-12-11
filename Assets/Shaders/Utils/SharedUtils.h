@@ -22,6 +22,16 @@ inline float SafeSqrt(float x)
     return sqrt(max(0.0f, x));
 }
 
+inline float RemapUtoS(const float v)  { return (v * 2.0f) - 1.0f; }
+inline hlsl::float2 RemapUtoS(const hlsl::float2 v) { return (v * 2.0f) - 1.0f; }
+inline hlsl::float3 RemapUtoS(const hlsl::float3 v) { return (v * 2.0f) - 1.0f; }
+inline hlsl::float4 RemapUtoS(const hlsl::float4 v) { return (v * 2.0f) - 1.0f; }
+
+inline float RemapStoU(const float v)  { return (v + 1.0f) * 0.5f; }
+inline hlsl::float2 RemapStoU(const hlsl::float2 v) { return (v + 1.0f) * 0.5f; }
+inline hlsl::float3 RemapStoU(const hlsl::float3 v) { return (v + 1.0f) * 0.5f; }
+inline hlsl::float4 RemapStoU(const hlsl::float4 v) { return (v + 1.0f) * 0.5f; }
+
 inline hlsl::float3 EaSquareToSphere(hlsl::float2 uv)
 {
     // Transform to [-1, 1]^2
@@ -194,6 +204,22 @@ inline hlsl::float2 SphereToCylinder(const hlsl::float3 dir)
     return hlsl::float2(cosTheta, phi);
 }
 
+inline hlsl::float2 CylinderToSquare(const float cosTheta, const float phi)
+{
+    return hlsl::float2(
+        RemapStoU(cosTheta),
+        phi / (2.0f * PI) + 0.5f
+    );
+}
+
+inline hlsl::float2 SquareToCylinder(const hlsl::float2 uv)
+{
+    return hlsl::float2(
+        RemapUtoS(uv.x),
+        (uv.y - 0.5f) * (2.0f * PI)
+    );
+}
+
 inline float Luminance(const hlsl::float3 color)
 {
     return dot(color, hlsl::float3(0.2126,0.7152,0.0722));
@@ -219,6 +245,24 @@ inline bool IsMaterialEmissive(const Material material)
 {
     const hlsl::float3 emission = material.EmissiveColor * material.EmissiveStrength;
     return emission.x > 0 || emission.y > 0 || emission.z > 0;
+}
+
+inline hlsl::float3 InputChannel(const hlsl::uint channel)
+{
+    if (channel == 0)
+        return hlsl::float3(1, 0, 0);
+    if (channel == 1)
+        return hlsl::float3(0, 1, 0);
+    return hlsl::float3(0, 0, 1);
+}
+
+inline hlsl::float3 InputAntiChannel(const hlsl::uint channel)
+{
+    if (channel == 0)
+        return hlsl::float3(0, 1, 1);
+    if (channel == 1)
+        return hlsl::float3(1, 0, 1);
+    return hlsl::float3(1, 1, 0);
 }
 
 #endif

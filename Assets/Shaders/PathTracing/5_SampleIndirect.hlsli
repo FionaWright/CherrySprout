@@ -52,15 +52,33 @@ float3 SampleIndirectLighting(
 		if (FEAT_ADV(PathGuiding))
 		{
 			float pdfGuiding = EvaluateFullTree(gSdTree, gQuadTreeHeap, gQuadTrees, hitInfo.HitPos, wi);
+			//float pdfGuiding = 0.0f;
 			pdf = (GUIDING_BXDF_PROB * bxdfEval.PDF) + ((1 - GUIDING_BXDF_PROB) * pdfGuiding);
 		}
 		else
         	pdf = bxdfEval.PDF;
     }
 
-    DBG_OUTPUT3(bxdfEval.Radiance,                 BxDF_f);
-    DBG_OUTPUT1(bxdfEval.PDF,                      BxDF_PDF);
-    DBG_OUTPUT3(wi,                                BxDF_L_w);
+    {
+        DBG_OUTPUT3(bxdfEval.Radiance,                 BxDF_f);
+        DBG_OUTPUT1(bxdfEval.PDF,                      BxDF_PDF);
+        DBG_OUTPUT3(wi,                                BxDF_L_w);
+        DBG_OUTPUT1(0.0f,                              GUIDING_QuadTreeIdx);
+        DBG_OUTPUT1(0.0f,                              GUIDING_SpatialMinBounds);
+        DBG_OUTPUT1(0.0f,                              GUIDING_SpatialMaxBounds);
+        DBG_OUTPUT1(0.0f,                              GUIDING_SpatialDepth);
+        DBG_OUTPUT1(0.0f,                              GUIDING_DirMinBounds);
+        DBG_OUTPUT1(0.0f,                              GUIDING_DirWidth);
+        DBG_OUTPUT1(0.0f,                              GUIDING_DirDepth);
+        DBG_OUTPUT1(0.0f,                              GUIDING_DirRootFlux);
+        DBG_OUTPUT1(0.0f,                              GUIDING_DirLeafFlux);
+        DBG_OUTPUT1(0.0f,                              GUIDING_DirUV);
+        DBG_OUTPUT1(0.0f,                              GUIDING_DirWi);
+        DBG_OUTPUT1(0.0f,                              GUIDING_PDF);
+        DBG_OUTPUT1(0.0f,                              GUIDING_WriteFlux);
+        DBG_OUTPUT1(0.0f,                              GUIDING_WriteQuadTreeIdx);
+        DBG_OUTPUT1(0.0f,                              GUIDING_WriteUV);
+    }
 
     if (pdf == 0.0f)
         return 0.0f;

@@ -2,6 +2,7 @@
 #define H_MATH_UTILS_H
 
 #include "Utils/Constants.h"
+#include "Utils/SharedUtils.h"
 
 float3 NormalizeSafe(float3 v, float3 fallback)
 {
@@ -71,16 +72,6 @@ bool Approx(float2 a, float2 b, float epsilon = 1e-5f)
     float2 d = a - b;
     return dot(d, d) <= epsilon * epsilon;
 }
-
-float  RemapUtoS(float v)  { return (v * 2.0f) - 1.0f; }
-float2 RemapUtoS(float2 v) { return (v * 2.0f) - 1.0f; }
-float3 RemapUtoS(float3 v) { return (v * 2.0f) - 1.0f; }
-float4 RemapUtoS(float4 v) { return (v * 2.0f) - 1.0f; }
-
-float  RemapStoU(float v)  { return (v + 1.0f) * 0.5f; }
-float2 RemapStoU(float2 v) { return (v + 1.0f) * 0.5f; }
-float3 RemapStoU(float3 v) { return (v + 1.0f) * 0.5f; }
-float4 RemapStoU(float4 v) { return (v + 1.0f) * 0.5f; }
 
 float LengthSquared(float v) { return dot(v, v); }
 float LengthSquared(float2 v) { return dot(v, v); }
