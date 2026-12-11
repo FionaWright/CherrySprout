@@ -73,8 +73,8 @@ void PathTracer::Init(D3D* d3d, Heap* heap, UploadHeap* uploadHeapCBV)
         m_rootSig.AddCbvRange(SPACE_B_DEBUG, 1);
         m_rootSig.AddSrvRange(SPACE_T_DEFAULT, 20);
         m_rootSig.AddUavRange(SPACE_U_DEFAULT, 8);
-        m_rootSig.AddUavRange(SPACE_U_RESTIR, 4);
         m_rootSig.AddUavRange(SPACE_U_DEBUG, 4);
+        m_rootSig.AddUavRange(SPACE_U_RESTIR, 4);
         m_rootSig.AddSrvRangeBindless(SPACE_T_SCENE_TEXTURES);
         m_rootSig.Init(d3d->GetDevice(), samplers, _countof(samplers));
     }
@@ -235,7 +235,7 @@ void PathTracer::PostUpdate(D3D* d3d, const GreenHouseRenderInfo& renderInfo)
 
         if (m_guidingState == PathGuidingState::eUpdateTrees)
         {
-            m_guidingManager.UpdateTrees(d3d, renderInfo.Heap);
+            m_guidingManager.UpdateTrees(d3d, renderInfo.Heap, m_isGuidingSpatialUpdateEnabled, m_isGuidingDirUpdateEnabled);
 
             m_set.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 17, m_guidingManager.GetSdTree(), m_guidingManager.GetSdTreeNumNodes(), sizeof(SdTreeNode));
             m_set.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 18, m_guidingManager.GetCurrentQuadTreeHeap(), QUAD_TREE_HEAP_SIZE, sizeof(QuadTreeNode));

@@ -29,7 +29,7 @@ class GuidingManager
 public:
     void Init(const D3D* d3d, Heap* heap);
     void ResetTrees(D3D* d3d, const Scene* scene, const std::vector<ObjectTransform>& transforms);
-    void UpdateTrees(D3D* d3d, const Heap* heap);
+    void UpdateTrees(D3D* d3d, const Heap* heap, bool updateSpatial, bool updateDirectional);
 
     void CheckForException(D3D* d3d, bool verbose);
 

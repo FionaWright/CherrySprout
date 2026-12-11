@@ -22,6 +22,9 @@ void PathTracer::GUI(GreenhouseConfig* config, bool& frameDirty)
             if (isFreeRoam)
                 ImGui::BeginDisabled(true);
 
+            ImGui::Checkbox("Spatial Update Enabled", &m_isGuidingSpatialUpdateEnabled);
+            ImGui::Checkbox("Directional Update Enabled", &m_isGuidingDirUpdateEnabled);
+
             if (ImGui::Button("Reset Trees"))
                 m_guidingState = PathGuidingState::eReset;
 

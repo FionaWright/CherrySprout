@@ -76,6 +76,8 @@ private:
 
     bool m_restirClearScheduled = false;
     PathGuidingState m_guidingState = PathGuidingState::eIdle;
+    bool m_isGuidingSpatialUpdateEnabled = true;
+    bool m_isGuidingDirUpdateEnabled = true;
 
 #if CHERRY_DEBUG_FEATURES_ENABLED
     DebugManager m_debugManager;
