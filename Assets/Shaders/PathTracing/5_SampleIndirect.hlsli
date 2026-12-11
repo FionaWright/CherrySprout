@@ -20,7 +20,7 @@ float3 SampleIndirectLighting(
 {
     BxdfEval bxdfEval;
 
-    if (FEAT_ADV(PathGuiding) && Rand01Ex(rngInfo) > GUIDING_BXDF_PROB)
+    if (FEAT_ADV(PathGuiding) && Rand01Ex(rngInfo) >= GUIDING_BXDF_PROB)
     {
         // TODO: RNG is very messy, likely to break shift mappings
 

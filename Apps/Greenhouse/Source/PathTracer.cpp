@@ -112,6 +112,9 @@ void PathTracer::Init(D3D* d3d, Heap* heap, UploadHeap* uploadHeapCBV)
     bool runGuidingFrame0 = false;
     Config::SetBoolFromArg(&runGuidingFrame0, "--runGuidingFrame0");
     m_guidingState = runGuidingFrame0 ? PathGuidingState::eRunPathTrace : PathGuidingState::eIdle;
+    Config::SetBoolFromArg(&m_guidingCrashOnException, "--guidingCrashOnException");
+    Config::SetBoolFromArg(&m_isGuidingSpatialUpdateEnabled, "--isGuidingSpatialUpdateEnabled");
+    Config::SetBoolFromArg(&m_isGuidingDirUpdateEnabled, "--isGuidingDirUpdateEnabled");
 
     UpdatePipeline(d3d->GetDevice(),
                    featFlagsCore,
