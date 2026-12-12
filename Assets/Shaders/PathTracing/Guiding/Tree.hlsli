@@ -45,14 +45,18 @@ void SampleQuadTree(
             return;
         }
 
-        {
-            float childFlux =
-                node.ChildFlux[0] +
-                node.ChildFlux[1] +
-                node.ChildFlux[2] +
-                node.ChildFlux[3];
+        float childFlux[4];
+        float totalChildFlux = 0.0f;
 
-            float error = abs(node.Flux - childFlux);
+        [unroll]
+        for (uint i = 0; i < 4; i++)
+        {
+            childFlux[i] = quadHeap[node.ChildIdx[i]].Flux;
+            totalChildFlux += childFlux[i];
+        }
+
+        {
+            float error = abs(node.Flux - totalChildFlux);
             float tolerance = max(1e-6f, abs(node.Flux) * 0.5f);
 
             if (error > tolerance)
@@ -62,19 +66,14 @@ void SampleQuadTree(
             }
         }
 
-        float totalFlux = 0.0f;
         float cdf = 0.0f;
 
         float randSelect = Rand01(rngInfo);
 
         [unroll]
         for (uint i = 0; i < 4; i++)
-            totalFlux += node.ChildFlux[i];
-
-        [unroll]
-        for (uint i = 0; i < 4; i++)
         {
-            cdf += node.ChildFlux[i] / totalFlux;
+            cdf += childFlux[i] / totalChildFlux;
             if (i == 3 || randSelect <= cdf)
             {
                 QuadTreeNode child = quadHeap[node.ChildIdx[i]];
@@ -146,14 +145,18 @@ void EvaluateQuadTree(StructuredBuffer<QuadTreeNode> quadHeap, QuadTreeNode node
         if (node.Flux == 0.0f) // TODO
             return;
 
-        {
-            float childFlux =
-                node.ChildFlux[0] +
-                node.ChildFlux[1] +
-                node.ChildFlux[2] +
-                node.ChildFlux[3];
+        float childFlux[4];
+        float totalChildFlux = 0.0f;
 
-            float error = abs(node.Flux - childFlux);
+        [unroll]
+        for (uint i = 0; i < 4; i++)
+        {
+            childFlux[i] = quadHeap[node.ChildIdx[i]].Flux;
+            totalChildFlux += childFlux[i];
+        }
+
+        {
+            float error = abs(node.Flux - totalChildFlux);
             float tolerance = max(1e-6f, abs(node.Flux) * 0.5f);
 
             if (error > tolerance)

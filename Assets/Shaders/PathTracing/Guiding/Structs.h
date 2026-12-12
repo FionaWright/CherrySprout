@@ -41,12 +41,12 @@ struct QuadTree
 struct QuadTreeNode
 {
     hlsl::uint IsLeafNode;
+
     hlsl::float2 MinBounds;
-    float Width;
+    float Width; // TODO: Width and MinBounds could be redundant
     float Flux;
 
     hlsl::uint ChildIdx[4];
-    float ChildFlux[4];
 };
 
 struct QuadTreeUpdate

@@ -120,17 +120,7 @@ void PropagateFlux(RWStructuredBuffer<QuadTree> quadTrees, RWStructuredBuffer<Qu
         if (quadHeap[nodeIdx].IsLeafNode)
             return;
 
-        uint childIdx = GetChildIdxFromUV(quadHeap[nodeIdx], update.UV);
-        [unroll]
-        for (uint j = 0; j < 4; j++) // TODO: Child fluxes can be fixed later, in Rebuild (BIG PERF BOOST!)
-        {
-            if (quadHeap[nodeIdx].ChildIdx[j] == childIdx)
-            {
-                quadHeap[nodeIdx].ChildFlux[j] += update.FluxSample;
-                break;
-            }
-        }
-        nodeIdx = childIdx;
+        nodeIdx = GetChildIdxFromUV(quadHeap[nodeIdx], update.UV);
     }
 
 	{
@@ -248,7 +238,6 @@ void RebuildTree(
                     quadHeapNext[newIdx] = newNode;
 
                     quadHeapNext[pair.NewIdx].ChildIdx[i] = newIdx;
-                    quadHeapNext[pair.NewIdx].ChildFlux[i] = newNode.Flux;
 
                     if (!stack.Push(CreateHeapIdxPair( UINT_MAX, newIdx )))
                     {
@@ -275,7 +264,6 @@ void RebuildTree(
             for (uint i = 0; i < 4; i++)
             {
                 quadHeapNext[pair.NewIdx].ChildIdx[i] = UINT_MAX;
-                quadHeapNext[pair.NewIdx].ChildFlux[i] = 0.0f;
             }
             continue;
         }
@@ -297,7 +285,6 @@ void RebuildTree(
             quadHeapNext[newChildIdx] = oldChild;
 
             quadHeapNext[pair.NewIdx].ChildIdx[i] = newChildIdx;
-            quadHeapNext[pair.NewIdx].ChildFlux[i] = oldChild.Flux;
 
             if (!stack.Push(CreateHeapIdxPair( oldChildIdx, newChildIdx )))
             {
