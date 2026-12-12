@@ -104,9 +104,6 @@ void WriteAllUpdates(
 
 void PropagateFlux(RWStructuredBuffer<QuadTree> quadTrees, RWStructuredBuffer<QuadTreeNode> quadHeap, QuadTreeUpdate update)
 {
-    if (IsExceptionThrown(gLinearAllocator))
-        return;
-
     uint treeIdx = update.QuadTreeIdx;
     uint nodeIdx = quadTrees[treeIdx].RootNodeIdx;
 
@@ -125,7 +122,7 @@ void PropagateFlux(RWStructuredBuffer<QuadTree> quadTrees, RWStructuredBuffer<Qu
 
         uint childIdx = GetChildIdxFromUV(quadHeap[nodeIdx], update.UV);
         [unroll]
-        for (uint j = 0; j < 4; j++)
+        for (uint j = 0; j < 4; j++) // TODO: Child fluxes can be fixed later, in Rebuild (BIG PERF BOOST!)
         {
             if (quadHeap[nodeIdx].ChildIdx[j] == childIdx)
             {
@@ -140,6 +137,31 @@ void PropagateFlux(RWStructuredBuffer<QuadTree> quadTrees, RWStructuredBuffer<Qu
 		ThrowException(gLinearAllocator, AllocatorErrorCodes::eUPDATE_TOO_LARGE);
 		return;
 	}
+}
+
+void PropagateAllFlux(
+    StructuredBuffer<QuadTreeUpdate> quadUpdateListSorted,
+    StructuredBuffer<BucketInfo> bucketInfo,
+    RWStructuredBuffer<QuadTree> quadTrees,
+    RWStructuredBuffer<QuadTreeNode> quadHeap,
+    uint treeIdx)
+{
+    if (IsExceptionThrown(gLinearAllocator))
+        return;
+
+    uint start = bucketInfo[treeIdx].Offset;
+    uint end = start + bucketInfo[treeIdx].UpdateCount;
+
+    for (uint i = start; i < end; i++)
+    {
+        QuadTreeUpdate update = quadUpdateListSorted[i];
+        if (treeIdx != update.QuadTreeIdx)
+        {
+            ThrowException(gLinearAllocator, AllocatorErrorCodes::eTREE_IDX_MISMATCH);
+            return;
+        }
+        PropagateFlux(quadTrees, quadHeap, update);
+    }
 }
 
 void RebuildTree(
@@ -290,31 +312,6 @@ void RebuildTree(
 		ThrowException(gLinearAllocator, AllocatorErrorCodes::eREBUILD_TOO_LARGE);
 		return;
 	}
-}
-
-void PropagateAllFlux(
-    StructuredBuffer<QuadTreeUpdate> quadUpdateListSorted,
-    StructuredBuffer<BucketInfo> bucketInfo,
-    RWStructuredBuffer<QuadTree> quadTrees,
-    RWStructuredBuffer<QuadTreeNode> quadHeap,
-    uint treeIdx)
-{
-    if (IsExceptionThrown(gLinearAllocator))
-        return;
-
-    uint start = bucketInfo[treeIdx].Offset;
-    uint end = start + bucketInfo[treeIdx].UpdateCount;
-
-    for (uint i = start; i < end; i++)
-    {
-        QuadTreeUpdate update = quadUpdateListSorted[i];
-		if (treeIdx != update.QuadTreeIdx)
-		{
-			ThrowException(gLinearAllocator, AllocatorErrorCodes::eTREE_IDX_MISMATCH);
-			return;
-		}
-        PropagateFlux(quadTrees, quadHeap, update);
-    }
 }
 
 #else

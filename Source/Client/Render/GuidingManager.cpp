@@ -9,6 +9,10 @@
 #include "PathTracing/Guiding/ErrorCodes/Processing.h"
 #include "Utils/SharedUtils.h"
 
+#if !NDEBUG
+#include "Debug/Profiler.h"
+#endif
+
 void GuidingManager::Init(const D3D* d3d, Heap* heap)
 {
     std::vector<std::string> compileArgs;
@@ -164,6 +168,10 @@ void GuidingManager::updateSdTreeNode(D3D* d3d, const Heap* heap, uint32_t chann
         const SdTreeUpdate update = m_cpuSdTreeUpdates[node.QuadTreeIdx];
         if (update.NumVertices > splitVertexCountThreshold)
         {
+#if !NDEBUG
+            Profiler::AddToStack("Guiding: Copy Quad-Tree");
+#endif
+
             // Copy QuadTree
             const auto cmdListPtr = d3d->GetAvailableCmdList(D3D12_COMMAND_LIST_TYPE_DIRECT);
             const auto cmdList = cmdListPtr.Get();
@@ -191,6 +199,10 @@ void GuidingManager::updateSdTreeNode(D3D* d3d, const Heap* heap, uint32_t chann
             V(cmdList->Close());
             d3d->ExecuteCommandList(cmdList);
             d3d->Flush();
+
+#if !NDEBUG
+            Profiler::PopAndPrint();
+#endif
 
 #ifndef NDEBUG
             CheckForException(d3d, true, crashOnException);
@@ -236,6 +248,10 @@ void GuidingManager::updateSdTreeNode(D3D* d3d, const Heap* heap, uint32_t chann
 
 void GuidingManager::CheckForException(D3D* d3d, const bool verbose, const bool crash)
 {
+#if !NDEBUG
+    Profiler::AddToStack("Guiding: Check for exception");
+#endif
+
     UploadHeap uploadHeap;
     uploadHeap.Init(d3d->GetDevice(), Align(m_linearAllocatorRW.GetIntermediateSize(), 512));
 
@@ -262,10 +278,18 @@ void GuidingManager::CheckForException(D3D* d3d, const bool verbose, const bool 
 
     if (crash)
         CherryAssert(allocatorData.ErrorCode == static_cast<uint32_t>(AllocatorErrorCodes::eNoError));
+
+#if !NDEBUG
+    Profiler::PopAndPrint();
+#endif
 }
 
 void GuidingManager::resetAllocator(D3D* d3d)
 {
+#if !NDEBUG
+    Profiler::AddToStack("Guiding: Reset Allocator");
+#endif
+
     // Reset allocator
     {
         CherryPrint("Guiding: Resetting Allocator");
@@ -288,10 +312,18 @@ void GuidingManager::resetAllocator(D3D* d3d)
         d3d->ExecuteCommandList(cmdList);
         d3d->Flush();
     }
+
+#if !NDEBUG
+    Profiler::PopAndPrint();
+#endif
 }
 
 void GuidingManager::PropagateQuadTreeFlux(D3D* d3d, const Heap* heap, const bool updateDirectional, const bool crashOnException)
 {
+#if !NDEBUG
+    Profiler::AddToStack("Guiding: Propagate Flux");
+#endif
+
     D12Resource* currentHeap = (m_iterationIndex & 1) == 0 ? &m_quadTreeHeapPing : &m_quadTreeHeapPong;
     D12Resource* nextHeap = (m_iterationIndex & 1) == 0 ? &m_quadTreeHeapPong : &m_quadTreeHeapPing;
 
@@ -301,6 +333,10 @@ void GuidingManager::PropagateQuadTreeFlux(D3D* d3d, const Heap* heap, const boo
 
     // Readback Updates
     {
+#if !NDEBUG
+        Profiler::AddToStack("Guiding: Readback Updates");
+#endif
+
         UploadHeap uploadHeap;
         uploadHeap.Init(d3d->GetDevice(), Align(m_sdTreeUpdatesRW.GetIntermediateSize(), 512));
 
@@ -332,12 +368,20 @@ void GuidingManager::PropagateQuadTreeFlux(D3D* d3d, const Heap* heap, const boo
         if (crashOnException)
             CherryAssert(allocatorData.ErrorCode == static_cast<uint32_t>(AllocatorErrorCodes::eNoError));
         CherryAssert(numQuadTreeUpdates > 0);
+
+#if !NDEBUG
+        Profiler::PopAndPrint();
+#endif
     }
 
     if (updateDirectional)
     {
         // Sort updates
         {
+#if !NDEBUG
+            Profiler::AddToStack("Guiding: Sort Updates");
+#endif
+
             CherryPrint("Guiding: Sorting Updates");
 
             const auto cmdListPtr = d3d->GetAvailableCmdList(D3D12_COMMAND_LIST_TYPE_DIRECT);
@@ -374,6 +418,10 @@ void GuidingManager::PropagateQuadTreeFlux(D3D* d3d, const Heap* heap, const boo
             V(cmdList->Close());
             d3d->ExecuteCommandList(cmdList);
             d3d->Flush();
+
+#if !NDEBUG
+            Profiler::PopAndPrint();
+#endif
         }
 
 #ifndef NDEBUG
@@ -382,6 +430,10 @@ void GuidingManager::PropagateQuadTreeFlux(D3D* d3d, const Heap* heap, const boo
 
         // Update QuadTrees (No Rebuild)
         {
+#if !NDEBUG
+            Profiler::AddToStack("Guiding: Propagate");
+#endif
+
             CherryPrint("Guiding: Propogating Flux");
 
             const auto cmdListPtr = d3d->GetAvailableCmdList(D3D12_COMMAND_LIST_TYPE_DIRECT);
@@ -412,6 +464,10 @@ void GuidingManager::PropagateQuadTreeFlux(D3D* d3d, const Heap* heap, const boo
             V(cmdList->Close());
             d3d->ExecuteCommandList(cmdList);
             d3d->Flush();
+
+#if !NDEBUG
+            Profiler::PopAndPrint();
+#endif
         }
 
 #ifndef NDEBUG
@@ -420,10 +476,18 @@ void GuidingManager::PropagateQuadTreeFlux(D3D* d3d, const Heap* heap, const boo
     }
 
     resetAllocator(d3d);
+
+#if !NDEBUG
+    Profiler::PopAndPrint();
+#endif
 }
 
 void GuidingManager::UpdateAndRebuildTrees(D3D* d3d, const Heap* heap, const bool updateSpatial, const bool updateDirectional, const bool crashOnException)
 {
+#if !NDEBUG
+    Profiler::AddToStack("Guiding: Update & Rebuild");
+#endif
+
     D12Resource* currentHeap = (m_iterationIndex & 1) == 0 ? &m_quadTreeHeapPing : &m_quadTreeHeapPong;
     D12Resource* nextHeap = (m_iterationIndex & 1) == 0 ? &m_quadTreeHeapPong : &m_quadTreeHeapPing;
 
@@ -433,6 +497,10 @@ void GuidingManager::UpdateAndRebuildTrees(D3D* d3d, const Heap* heap, const boo
 
     // Readback Updates
     {
+#if !NDEBUG
+        Profiler::AddToStack("Guiding: Readback Updates");
+#endif
+
         UploadHeap uploadHeap;
         uploadHeap.Init(d3d->GetDevice(), Align(m_sdTreeUpdatesRW.GetIntermediateSize(), 512));
 
@@ -479,12 +547,20 @@ void GuidingManager::UpdateAndRebuildTrees(D3D* d3d, const Heap* heap, const boo
         if (crashOnException)
             CherryAssert(allocatorData.ErrorCode == static_cast<uint32_t>(AllocatorErrorCodes::eNoError));
         CherryAssert(numQuadTreeUpdates > 0);
+
+#if !NDEBUG
+        Profiler::PopAndPrint();
+#endif
     }
 
     if (updateDirectional)
     {
         // Sort updates
         {
+#if !NDEBUG
+            Profiler::AddToStack("Guiding: Sort Updates");
+#endif
+
             CherryPrint("Guiding: Sorting Updates");
 
             const auto cmdListPtr = d3d->GetAvailableCmdList(D3D12_COMMAND_LIST_TYPE_DIRECT);
@@ -521,6 +597,10 @@ void GuidingManager::UpdateAndRebuildTrees(D3D* d3d, const Heap* heap, const boo
             V(cmdList->Close());
             d3d->ExecuteCommandList(cmdList);
             d3d->Flush();
+
+#if !NDEBUG
+            Profiler::PopAndPrint();
+#endif
         }
 
 #ifndef NDEBUG
@@ -529,6 +609,10 @@ void GuidingManager::UpdateAndRebuildTrees(D3D* d3d, const Heap* heap, const boo
 
         // Update & Rebuild QuadTrees
         {
+#if !NDEBUG
+            Profiler::AddToStack("Guiding: Rebuild Quad-Trees");
+#endif
+
             CherryPrint("Guiding: Rebuilding Trees");
 
             const auto cmdListPtr = d3d->GetAvailableCmdList(D3D12_COMMAND_LIST_TYPE_DIRECT);
@@ -559,6 +643,10 @@ void GuidingManager::UpdateAndRebuildTrees(D3D* d3d, const Heap* heap, const boo
             V(cmdList->Close());
             d3d->ExecuteCommandList(cmdList);
             d3d->Flush();
+
+#if !NDEBUG
+            Profiler::PopAndPrint();
+#endif
         }
 
 #ifndef NDEBUG
@@ -568,6 +656,10 @@ void GuidingManager::UpdateAndRebuildTrees(D3D* d3d, const Heap* heap, const boo
 
     if (updateSpatial)
     {
+#if !NDEBUG
+        Profiler::AddToStack("Guiding: Update Spatial-Tree");
+#endif
+
         m_sdUploadHeap.FreeAssignedData();
 
         // Update SD-Tree
@@ -588,6 +680,10 @@ void GuidingManager::UpdateAndRebuildTrees(D3D* d3d, const Heap* heap, const boo
             d3d->Flush();
         }
 
+#if !NDEBUG
+        Profiler::PopAndPrint();
+#endif
+
 #ifndef NDEBUG
         CheckForException(d3d, true, crashOnException);
 #endif
@@ -596,4 +692,8 @@ void GuidingManager::UpdateAndRebuildTrees(D3D* d3d, const Heap* heap, const boo
     resetAllocator(d3d);
 
     m_iterationIndex++;
+
+#if !NDEBUG
+    Profiler::PopAndPrint();
+#endif
 }

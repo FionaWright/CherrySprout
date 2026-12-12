@@ -38,7 +38,11 @@ void Profiler::PopAndPrint()
     const TrackedTask task = m_stack.top();
     m_stack.pop();
 
+    std::string name = " | " + task.Name;
+    for (uint32_t i = 0; i < m_stack.size(); i++)
+        name = "=" + name;
+
     const auto finish = std::chrono::high_resolution_clock::now();
     const auto millis = std::chrono::duration_cast<std::chrono::milliseconds>(finish - task.StartTime).count();
-    CherryPrint(task.Name << " took " << millis << " ms");
+    CherryPrint(name << " took " << millis << " ms");
 }
