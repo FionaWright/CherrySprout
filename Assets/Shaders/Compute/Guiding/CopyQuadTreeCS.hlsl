@@ -11,7 +11,7 @@ RWStructuredBuffer<QuadTreeNode> gQuadTreeHeap : register(u0);
 RWStructuredBuffer<LinearAllocator> gLinearAllocator : register(u1);
 RWStructuredBuffer<QuadTree> gQuadTrees : register(u2);
 
-ConstantBuffer<CbvQuadCopy> gCBV : register(b0);
+ConstantBuffer<CbvQuadTree> gCBV : register(b0);
 
 [numthreads(1,1,1)]
 void CSMain(uint3 DTid : SV_DispatchThreadID)
@@ -38,8 +38,8 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
 	    return;
 	}
 
+    rootNode.QuadTreeIdx = newTreeIdx;
     gQuadTreeHeap[newRootIdx] = rootNode;
-
     gQuadTrees[newTreeIdx].RootNodeIdx = newRootIdx;
 
     Stack<HeapIdxPair> stack = CreateStack<HeapIdxPair>();
@@ -73,7 +73,9 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
 
             gQuadTreeHeap[pair.NewIdx].ChildIdx[i] = newChildIdx;
 
-            gQuadTreeHeap[newChildIdx] = gQuadTreeHeap[oldChildIdx];
+            QuadTreeNode childNode = gQuadTreeHeap[oldChildIdx];
+            childNode.QuadTreeIdx = newTreeIdx;
+            gQuadTreeHeap[newChildIdx] = childNode;
 
             if (!gQuadTreeHeap[newChildIdx].IsLeafNode)
             {

@@ -11,6 +11,8 @@ RWStructuredBuffer<QuadTreeNode> gQuadTreeHeap : register(u1);
 RWStructuredBuffer<QuadTreeNode> gQuadTreeHeapNext : register(u2);
 RWStructuredBuffer<QuadTree> gQuadTrees : register(u3);
 
+ConstantBuffer<CbvQuadTree> gCBV : register(b0);
+
 #include "PathTracing/Guiding/Update.hlsli"
 
 [numthreads(64,1,1)]

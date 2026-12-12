@@ -55,6 +55,7 @@ private:
     uint32_t m_iterationIndex = 0;
     uint32_t m_quadTreeCount = 1;
     uint32_t m_sdTreeNodeCount = 1;
+    uint32_t m_quadHeapNodeCount = 1;
 
     D12Resource m_sdTree;
     D12Resource m_quadTrees;
@@ -84,6 +85,7 @@ private:
     Pipeline m_pipelinePropagate;
     RootSig m_rootSigPropagate;
     DescriptorSet m_setPropagate;
+    RootConstants m_rootConstantsPropagate;
 
     std::vector<SdTreeNode> m_cpuSdTree;
     std::vector<SdTreeUpdate> m_cpuSdTreeUpdates;

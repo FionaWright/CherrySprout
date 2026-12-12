@@ -154,6 +154,39 @@ void PropagateAllFlux(
     }
 }
 
+void PropagateAllFluxIntoNode(
+    StructuredBuffer<QuadTreeUpdate> quadUpdateListSorted,
+    StructuredBuffer<BucketInfo> bucketInfo,
+    RWStructuredBuffer<QuadTree> quadTrees,
+    RWStructuredBuffer<QuadTreeNode> quadHeap,
+    uint treeIdx,
+    uint nodeIdx)
+{
+    if (IsExceptionThrown(gLinearAllocator))
+        return;
+
+    uint start = bucketInfo[treeIdx].Offset;
+    uint end = start + bucketInfo[treeIdx].UpdateCount;
+
+    float2 minBounds = quadHeap[nodeIdx].MinBounds;
+    float2 maxBounds = quadHeap[nodeIdx].MinBounds + quadHeap[nodeIdx].Width;
+
+    for (uint i = start; i < end; i++)
+    {
+        QuadTreeUpdate update = quadUpdateListSorted[i];
+        if (treeIdx != update.QuadTreeIdx) // TODO: Remove for perf once confident
+        {
+            ThrowException(gLinearAllocator, AllocatorErrorCodes::eTREE_IDX_MISMATCH);
+            return;
+        }
+
+        if (any(update.UV < minBounds) || any(update.UV >= maxBounds))
+            continue;
+
+        quadHeap[nodeIdx].Flux += update.FluxSample;
+    }
+}
+
 void RebuildTree(
     RWStructuredBuffer<QuadTree> quadTrees,
     RWStructuredBuffer<QuadTreeNode> quadHeap,
@@ -181,10 +214,9 @@ void RebuildTree(
 	}
 
     quadHeapNext[newRootIdx] = rootNode;
+    quadTrees[treeIdx].RootNodeIdx = newRootIdx;
 
     float totalFlux1Percent = rootNode.Flux / 100.0f;
-
-    quadTrees[treeIdx].RootNodeIdx = newRootIdx;
 
     Stack<HeapIdxPair> stack = CreateStack<HeapIdxPair>();
     if (!stack.Push(CreateHeapIdxPair( tree.RootNodeIdx, newRootIdx )))
@@ -217,6 +249,7 @@ void RebuildTree(
                 float halfWidth = node.Width * 0.5f;
 
                 QuadTreeNode newNode = INIT0(QuadTreeNode);
+                newNode.QuadTreeIdx = treeIdx;
                 newNode.IsLeafNode = true;
                 newNode.Width = halfWidth;
                 newNode.Flux = node.Flux * 0.25f;

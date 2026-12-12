@@ -5,14 +5,14 @@
 #include "Utils/HlslGlue.h"
 #include "Utils/Constants.h"
 
-#define SD_TREE_MAX_DEPTH 100
+#define SD_TREE_MAX_DEPTH 1000
 #define SD_TREE_MAX_NODES 4096
-#define QUAD_TREE_HEAP_SIZE 30000
-#define QUAD_TREE_MAX_SEARCH_DEPTH 100
+#define QUAD_TREE_HEAP_SIZE 500000
+#define QUAD_TREE_MAX_SEARCH_DEPTH 1000
 #define QUAD_TREE_MAX_UPDATES (1920 * 1080 * MAX_RAY_DEPTH)
 #define MAX_QUAD_TREE_COUNT (1000)
-#define COPY_QUAD_TREE_MAX_NODE_COUNT 1000
-#define REBUILD_QUAD_TREE_MAX_NODE_COUNT 1000
+#define COPY_QUAD_TREE_MAX_NODE_COUNT 10000
+#define REBUILD_QUAD_TREE_MAX_NODE_COUNT 10000
 
 #define SUBDIVISION_ENABLED 1
 #define PRUNING_ENABLED 1
@@ -38,12 +38,14 @@ struct QuadTree
     hlsl::uint RootNodeIdx;
 };
 
+// TODO: Pack?
 struct QuadTreeNode
 {
-    hlsl::uint IsLeafNode;
+    hlsl::uint IsLeafNode; // TODO: Flags
+    hlsl::uint QuadTreeIdx;
 
     hlsl::float2 MinBounds;
-    float Width; // TODO: Width and MinBounds could be redundant
+    float Width; // TODO: Width and MinBounds could be redundant?
     float Flux;
 
     hlsl::uint ChildIdx[4];
