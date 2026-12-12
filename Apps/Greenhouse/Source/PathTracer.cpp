@@ -237,9 +237,26 @@ void PathTracer::PostUpdate(D3D* d3d, const GreenHouseRenderInfo& renderInfo)
         }
 #endif
 
+        if (m_guidingState == PathGuidingState::eRunPathTraceMultiple)
+        {
+            const uint32_t numFramesToRender = pow(2, m_guidingManager.GetIterationIndex());
+
+            CherryPrint("Guiding iteration, PT sample: " << renderInfo.FrameIndex << " / " << numFramesToRender);
+
+            if (renderInfo.FrameIndex >= numFramesToRender)
+            {
+                CherryPrint("Guiding iteration Complete!");
+                m_guidingState = PathGuidingState::eUpdateTrees;
+            }
+            else
+            {
+                m_guidingManager.PropagateQuadTreeFlux(d3d, renderInfo.Heap, m_isGuidingDirUpdateEnabled, m_guidingCrashOnException);
+            }
+        }
+
         if (m_guidingState == PathGuidingState::eUpdateTrees)
         {
-            m_guidingManager.UpdateTrees(d3d, renderInfo.Heap, m_isGuidingSpatialUpdateEnabled, m_isGuidingDirUpdateEnabled, m_guidingCrashOnException);
+            m_guidingManager.UpdateAndRebuildTrees(d3d, renderInfo.Heap, m_isGuidingSpatialUpdateEnabled, m_isGuidingDirUpdateEnabled, m_guidingCrashOnException);
 
             m_set.SetUAV_Buffer(d3d->GetDevice(), SPACE_U_DEFAULT, 5, m_guidingManager.GetSdUpdateList(), m_guidingManager.GetQuadTreeCount(), sizeof(SdTreeUpdate));
             m_set.SetUAV_Buffer(d3d->GetDevice(), SPACE_U_DEFAULT, 6, m_guidingManager.GetQuadUpdateList(), QUAD_TREE_MAX_UPDATES, sizeof(QuadTreeUpdate));
@@ -420,23 +437,10 @@ void PathTracer::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const Gree
 
     if (pathGuidingEnabled)
     {
+        if (m_guidingState == PathGuidingState::eScheduleRunPathTraceMultiple)
+            m_guidingState = PathGuidingState::eRunPathTraceMultiple;
+
         runPT &= (m_guidingState == PathGuidingState::eRunPathTrace) || (m_guidingState == PathGuidingState::eRunPathTraceMultiple) || (m_guidingState == PathGuidingState::eFreeRoam);
-
-        if (m_guidingState == PathGuidingState::eRunPathTraceMultiple)
-        {
-            const uint32_t numFramesToRender = pow(2, m_guidingManager.GetIterationIndex());
-            if (renderInfo.FrameIndex > numFramesToRender)
-            {
-                CherryPrint("Guiding iteration Complete with " << numFramesToRender << " samples");
-
-                runPT = false;
-                m_guidingState = PathGuidingState::eUpdateTrees;
-            }
-            else
-            {
-                CherryPrint("Guiding iteration, PT sample: " << renderInfo.FrameIndex);
-            }
-        }
     }
 
 #if CHERRY_DEBUG_FEATURES_ENABLED

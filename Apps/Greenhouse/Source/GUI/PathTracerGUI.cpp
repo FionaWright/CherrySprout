@@ -49,7 +49,7 @@ void PathTracer::GUI(GreenhouseConfig* config, bool& frameDirty)
                 CherryPrint("\n=== Run Guiding Iteration (Full) ===\n");
 
                 // TODO: Dump
-                m_guidingState = PathGuidingState::eRunPathTraceMultiple;
+                m_guidingState = PathGuidingState::eScheduleRunPathTraceMultiple;
             }
 
             if (disableGUI)

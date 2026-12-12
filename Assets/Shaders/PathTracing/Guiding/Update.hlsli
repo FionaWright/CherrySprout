@@ -102,7 +102,7 @@ void WriteAllUpdates(
     }
 }
 
-void PerformUpdate(RWStructuredBuffer<QuadTree> quadTrees, RWStructuredBuffer<QuadTreeNode> quadHeap, QuadTreeUpdate update)
+void PropagateFlux(RWStructuredBuffer<QuadTree> quadTrees, RWStructuredBuffer<QuadTreeNode> quadHeap, QuadTreeUpdate update)
 {
     if (IsExceptionThrown(gLinearAllocator))
         return;
@@ -141,8 +141,6 @@ void PerformUpdate(RWStructuredBuffer<QuadTree> quadTrees, RWStructuredBuffer<Qu
 		return;
 	}
 }
-
-// TODO: Should rebuild WHILE updating, not after. Then after a split, UVs can be used to select specific children
 
 void RebuildTree(
     RWStructuredBuffer<QuadTree> quadTrees,
@@ -294,12 +292,11 @@ void RebuildTree(
 	}
 }
 
-void PerformAllUpdates(
+void PropagateAllFlux(
     StructuredBuffer<QuadTreeUpdate> quadUpdateListSorted,
     StructuredBuffer<BucketInfo> bucketInfo,
     RWStructuredBuffer<QuadTree> quadTrees,
     RWStructuredBuffer<QuadTreeNode> quadHeap,
-    RWStructuredBuffer<QuadTreeNode> quadHeapNext,
     uint treeIdx)
 {
     if (IsExceptionThrown(gLinearAllocator))
@@ -316,10 +313,8 @@ void PerformAllUpdates(
 			ThrowException(gLinearAllocator, AllocatorErrorCodes::eTREE_IDX_MISMATCH);
 			return;
 		}
-        PerformUpdate(quadTrees, quadHeap, update);
+        PropagateFlux(quadTrees, quadHeap, update);
     }
-
-    RebuildTree(quadTrees, quadHeap, quadHeapNext, treeIdx);
 }
 
 #else
@@ -342,18 +337,17 @@ void WriteAllUpdates(
     RWStructuredBuffer<QuadTreeUpdate> quadUpdateList,
     float3 Lo,
     PathVertexList vList) { }
-void PerformUpdate(RWStructuredBuffer<QuadTree> quadTrees, RWStructuredBuffer<QuadTreeNode> quadHeap, QuadTreeUpdate update) { }
+void PropagateFlux(RWStructuredBuffer<QuadTree> quadTrees, RWStructuredBuffer<QuadTreeNode> quadHeap, QuadTreeUpdate update) { }
 void RebuildTree(
     RWStructuredBuffer<QuadTree> quadTrees,
     RWStructuredBuffer<QuadTreeNode> quadHeap,
     RWStructuredBuffer<QuadTreeNode> quadHeapNext,
     uint treeIdx) { }
-void PerformAllUpdates(
+void PropagateAllFlux(
     StructuredBuffer<QuadTreeUpdate> quadUpdateListSorted,
     StructuredBuffer<BucketInfo> bucketInfo,
     RWStructuredBuffer<QuadTree> quadTrees,
     RWStructuredBuffer<QuadTreeNode> quadHeap,
-    RWStructuredBuffer<QuadTreeNode> quadHeapNext,
     uint treeIdx) { }
 
 #endif

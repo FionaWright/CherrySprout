@@ -23,11 +23,10 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
     if (treeIdx >= treeCount)
         return;
 
-    PerformAllUpdates(
+    PropagateAllFlux(
         gQuadTreeUpdateListSorted,
         gBucketInfo,
         gQuadTrees,
         gQuadTreeHeap,
-        gQuadTreeHeapNext,
         treeIdx);
 }

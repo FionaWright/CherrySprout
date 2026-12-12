@@ -18,6 +18,7 @@ enum class PathGuidingState : uint32_t
 {
     eIdle,
     eRunPathTrace,
+    eScheduleRunPathTraceMultiple,
     eRunPathTraceMultiple,
     eUpdateTrees,
     eFreeRoam,
@@ -30,7 +31,8 @@ class GuidingManager
 public:
     void Init(const D3D* d3d, Heap* heap);
     void ResetTrees(D3D* d3d, const Scene* scene, const std::vector<ObjectTransform>& transforms);
-    void UpdateTrees(D3D* d3d, const Heap* heap, bool updateSpatial, bool updateDirectional, bool crashOnException);
+    void UpdateAndRebuildTrees(D3D* d3d, const Heap* heap, bool updateSpatial, bool updateDirectional, bool crashOnException);
+    void PropagateQuadTreeFlux(D3D* d3d, const Heap* heap, bool updateDirectional, bool crashOnException);
 
     void CheckForException(D3D* d3d, bool verbose, bool crash);
 
@@ -78,9 +80,10 @@ private:
     RootSig m_rootSigBucketSort;
     DescriptorSet m_setBucketSort;
 
-    Pipeline m_pipelineUpdateQuad;
-    RootSig m_rootSigUpdateQuad;
-    DescriptorSet m_setUpdateQuad;
+    Pipeline m_pipelinePropagateAndRebuild;
+    Pipeline m_pipelinePropagate;
+    RootSig m_rootSigPropagate;
+    DescriptorSet m_setPropagate;
 
     std::vector<SdTreeNode> m_cpuSdTree;
     std::vector<SdTreeUpdate> m_cpuSdTreeUpdates;
