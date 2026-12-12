@@ -92,22 +92,19 @@ void SampleQuadTree(
 
 uint GetChildIdxFromUV(QuadTreeNode node, float2 uv)
 {
-    if (IsExceptionThrown(gLinearAllocator))
-        return UINT_MAX;
-
     if (node.Flux == 0.0f) // TODO: Select child uniformly
         return UINT_MAX;
 
-	if (any(uv < node.MinBounds - EPSILON) || any(uv > node.MinBounds + node.Width + EPSILON))
-	{
-		ThrowException(gLinearAllocator, AllocatorErrorCodes::eINVALID_SEARCH_UV);
-		return UINT_MAX;
-	}
+    // Note: Disabled for performance
+	//if (any(uv < node.MinBounds - EPSILON) || any(uv > node.MinBounds + node.Width + EPSILON))
+	//{
+	//	ThrowException(gLinearAllocator, AllocatorErrorCodes::eINVALID_SEARCH_UV);
+	//	return UINT_MAX;
+	//}
 
     bool leftX = uv.x < node.MinBounds.x + node.Width * 0.5f;
     bool bottomY = uv.y < node.MinBounds.y + node.Width * 0.5f;
 
-    // TODO: Make sure correct
     if (leftX && !bottomY)
         return node.ChildIdx[QUAD_TREE_CHILD_NW];
 
