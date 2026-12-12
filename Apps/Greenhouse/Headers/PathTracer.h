@@ -81,6 +81,7 @@ private:
     bool m_isGuidingSpatialUpdateEnabled = true;
     bool m_isGuidingDirUpdateEnabled = true;
     bool m_guidingCrashOnException = true;
+    uint32_t m_guidingFrameProgress = 0;
 
 #if CHERRY_DEBUG_FEATURES_ENABLED
     DebugManager m_debugManager;

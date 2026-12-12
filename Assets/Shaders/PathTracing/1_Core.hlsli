@@ -16,6 +16,7 @@
 #include "PathTracing/Debug/Assert.hlsli"
 #include "PathTracing/Debug/Scales.hlsli"
 #include "PathTracing/Debug/Tests/BxdfCore.hlsli"
+#include "PathTracing/Debug/Tests/GuidingVis.hlsli"
 
 #include "Utils/Random.h"
 #include "Utils/HlslUtils.hlsli"
@@ -28,6 +29,12 @@ void Core(uint2 pixelCoord)
     if (FEAT_DBG(BxdfTestCore))
     {
         Test_BxdfCore(pixelCoord);
+        return;
+    }
+
+    if (FEAT_ADV(PathGuiding) && FEAT_DBG(PathGuidingQuadVis) && !gSettings.IsPathGuidingUpdatesEnabled)
+    {
+        GuidingVis(pixelCoord);
         return;
     }
 

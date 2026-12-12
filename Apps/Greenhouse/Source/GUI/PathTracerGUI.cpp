@@ -49,11 +49,23 @@ void PathTracer::GUI(GreenhouseConfig* config, bool& frameDirty)
                 CherryPrint("\n=== Run Guiding Iteration (Full) ===\n");
 
                 // TODO: Dump
+                m_guidingFrameProgress = 0;
                 m_guidingState = PathGuidingState::eScheduleRunPathTraceMultiple;
             }
 
             if (disableGUI)
                 ImGui::EndDisabled();
+
+            const float percent = 100.0f * m_guidingManager.GetIterationIndex() / 126.0f;
+            ImGui::Text("Iteration: %i / %i  (%.1f%%)", m_guidingManager.GetIterationIndex(), 126, percent);
+
+            const uint32_t numFramesToRender = pow(2, m_guidingManager.GetIterationIndex());
+            const float percentSample = 100.0f * m_guidingFrameProgress / static_cast<float>(numFramesToRender);
+
+            if (m_guidingState == PathGuidingState::eRunPathTraceMultiple)
+            {
+                ImGui::Text("Sample: %i / %i (%.1f%%)", m_guidingFrameProgress, numFramesToRender, percentSample);
+            }
         }
         ImGui::Unindent(IM_GUI_INDENTATION);
     }

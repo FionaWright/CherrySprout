@@ -49,7 +49,7 @@ void WriteUpdate(
         return;
 
     uint quadTreeIdx;
-    EvaluateSpatialTree(sdTree, hitPos, quadTreeIdx); // TODO: Could be cached in vertex info?
+    EvaluateSpatialTree(sdTree, hitPos, true, quadTreeIdx); // TODO: Could be cached in vertex info?
 
 	DBG_OUTPUT1(quadTreeIdx, GUIDING_WriteQuadTreeIdx);
 

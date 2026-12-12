@@ -265,4 +265,26 @@ bool IsCloserToCamera(float d1, float d2)
 #endif
 }
 
+bool RayBoxIntersect(
+    float3 rayOrigin,
+    float3 rayDir,
+    float3 boxMin,
+    float3 boxMax,
+    out float tEnter,
+    out float tExit)
+{
+    float3 invDir = 1.0 / rayDir;
+
+    float3 t0 = (boxMin - rayOrigin) * invDir;
+    float3 t1 = (boxMax - rayOrigin) * invDir;
+
+    float3 tMin = min(t0, t1);
+    float3 tMax = max(t0, t1);
+
+    tEnter = max(max(tMin.x, tMin.y), tMin.z);
+    tExit  = min(min(tMax.x, tMax.y), tMax.z);
+
+    return tExit >= max(tEnter, 0.0);
+}
+
 #endif

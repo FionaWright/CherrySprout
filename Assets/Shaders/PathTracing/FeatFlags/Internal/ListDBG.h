@@ -35,3 +35,4 @@ FLAG_PROCESS(BxdfTestFullMode, true)
 FLAG_PROCESS(EvaluatePathTest, true)
 
 FLAG_PROCESS(PathGuidingExceptions, true)
+FLAG_PROCESS(PathGuidingQuadVis, true)

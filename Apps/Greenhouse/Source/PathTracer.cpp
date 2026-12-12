@@ -240,8 +240,8 @@ void PathTracer::PostUpdate(D3D* d3d, const GreenHouseRenderInfo& renderInfo)
         if (m_guidingState == PathGuidingState::eRunPathTraceMultiple)
         {
             const uint32_t numFramesToRender = pow(2, m_guidingManager.GetIterationIndex());
-
             CherryPrint("Guiding iteration, PT sample: " << renderInfo.FrameIndex << " / " << numFramesToRender);
+            m_guidingFrameProgress = renderInfo.FrameIndex;
 
             if (renderInfo.FrameIndex >= numFramesToRender)
             {
