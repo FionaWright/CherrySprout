@@ -3,25 +3,6 @@
 
 #include "PathTracing/Guiding/Allocate.hlsli"
 
-void CountUpdates(uint treeIdx)
-{
-    if (IsExceptionThrown(gLinearAllocator))
-        return;
-
-    uint updateCount = gLinearAllocator[0].CurrentUpdateIdx;
-
-    uint count = 0;
-
-    for (uint i = 0; i < updateCount; i++)
-    {
-        if (gQuadTreeUpdateList[i].QuadTreeIdx == treeIdx)
-            count++;
-    }
-
-    gBucketInfo[treeIdx].UpdateCount = count;
-    gBucketInfo[treeIdx].Cursor = 0;
-}
-
 void BuildBucketOffsets()
 {
     if (IsExceptionThrown(gLinearAllocator))
@@ -31,10 +12,10 @@ void BuildBucketOffsets()
 
     uint cdf = 0;
 
-    for (uint i = 0; i < treeCount; i++)
+    for (uint treeIdx = 0; treeIdx < treeCount; treeIdx++)
     {
-        gBucketInfo[i].Offset = cdf;
-		cdf += gBucketInfo[i].UpdateCount;
+        gBucketInfo[treeIdx].Offset = cdf;
+		cdf += gSdUpdateList[treeIdx].NumVertices;
     }
 }
 

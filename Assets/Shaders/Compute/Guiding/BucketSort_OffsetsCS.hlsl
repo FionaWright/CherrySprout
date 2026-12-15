@@ -5,6 +5,7 @@
 
 StructuredBuffer<QuadTreeUpdate> gQuadTreeUpdateList : register(t0);
 StructuredBuffer<LinearAllocator> gLinearAllocator : register(t1);
+StructuredBuffer<SdTreeUpdate> gSdUpdateList : register(t2);
 
 RWStructuredBuffer<BucketInfo> gBucketInfo : register(u0);
 RWStructuredBuffer<QuadTreeUpdate> gQuadTreeUpdateListSorted : register(u1);

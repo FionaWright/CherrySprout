@@ -14,8 +14,13 @@
 #define COPY_QUAD_TREE_MAX_NODE_COUNT 10000
 #define REBUILD_QUAD_TREE_MAX_NODE_COUNT 10000
 
+#define QUAD_TREE_CHILD_FLUX_CHECK_ENABLED 0
+#define QUAD_TREE_CHILD_FLUX_CHECK_THRESHOLD 0.01f
+
 #define SUBDIVISION_ENABLED 1
 #define PRUNING_ENABLED 1
+
+#define DBG_GUIDING_PRINTING_ENABLED 0
 
 #define GUIDING_BXDF_PROB 0.5f // TODO: Better system (Adam)
 
@@ -65,7 +70,6 @@ struct SdTreeUpdate // One per leaf node
 
 struct BucketInfo
 {
-    hlsl::uint UpdateCount;
     hlsl::uint Offset;
     hlsl::uint Cursor;
 };

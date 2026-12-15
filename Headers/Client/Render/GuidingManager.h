@@ -50,7 +50,7 @@ public:
 
 private:
     void updateSdTreeNode(D3D* d3d, const Heap* heap, uint32_t channel, uint32_t nodeIdx, float splitVertexCountThreshold, bool crashOnException);
-    void resetAllocator(D3D* d3d);
+    void resetCounters(D3D* d3d);
 
     uint32_t m_iterationIndex = 0;
     uint32_t m_quadTreeCount = 1;
@@ -75,7 +75,6 @@ private:
     DescriptorSet m_setCopyQuad;
     RootConstants m_rootConstantsCopyQuad;
 
-    Pipeline m_pipelineBucketCount;
     Pipeline m_pipelineBucketOffsets;
     Pipeline m_pipelineBucketScatter;
     RootSig m_rootSigBucketSort;

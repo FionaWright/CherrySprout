@@ -55,9 +55,10 @@ void SampleQuadTree(
             totalChildFlux += childFlux[i];
         }
 
+        if (QUAD_TREE_CHILD_FLUX_CHECK_ENABLED)
         {
             float error = abs(node.Flux - totalChildFlux);
-            float tolerance = max(1e-6f, abs(node.Flux) * 0.5f);
+            float tolerance = max(1e-6f, abs(node.Flux) * QUAD_TREE_CHILD_FLUX_CHECK_THRESHOLD);
 
             if (error > tolerance)
             {
@@ -152,9 +153,10 @@ void EvaluateQuadTree(StructuredBuffer<QuadTreeNode> quadHeap, QuadTreeNode node
             totalChildFlux += childFlux[i];
         }
 
+        if (QUAD_TREE_CHILD_FLUX_CHECK_ENABLED)
         {
             float error = abs(node.Flux - totalChildFlux);
-            float tolerance = max(1e-6f, abs(node.Flux) * 0.5f);
+            float tolerance = max(1e-6f, abs(node.Flux) * QUAD_TREE_CHILD_FLUX_CHECK_THRESHOLD);
 
             if (error > tolerance)
             {

@@ -5,6 +5,7 @@
 
 StructuredBuffer<QuadTreeUpdate> gQuadTreeUpdateListSorted : register(t0);
 StructuredBuffer<BucketInfo> gBucketInfo : register(t1);
+StructuredBuffer<SdTreeUpdate> gSdUpdateList : register(t2);
 
 RWStructuredBuffer<LinearAllocator> gLinearAllocator : register(u0);
 RWStructuredBuffer<QuadTreeNode> gQuadTreeHeap : register(u1);
@@ -25,6 +26,6 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
     if (treeIdx >= treeCount)
         return;
 
-    PropagateAllFlux(gQuadTreeUpdateListSorted, gBucketInfo, gQuadTrees, gQuadTreeHeap, treeIdx);
+    PropagateAllFlux(gQuadTreeUpdateListSorted, gBucketInfo, gSdUpdateList, gQuadTrees, gQuadTreeHeap, treeIdx);
     RebuildTree(gQuadTrees, gQuadTreeHeap, gQuadTreeHeapNext, treeIdx);
 }
