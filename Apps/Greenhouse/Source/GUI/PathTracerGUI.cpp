@@ -71,6 +71,28 @@ void PathTracer::GUI(GreenhouseConfig* config, bool& frameDirty)
             {
                 ImGui::Text("Sample: %i / %i (%.1f%%)", m_guidingFrameProgress, numFramesToRender, percentSample);
             }
+
+            if (ImGui::BeginTable("GuidingStats", 2))
+            {
+                ImGui::TableSetupColumn("Property");
+                ImGui::TableSetupColumn("Value");
+
+                auto Row = [](const char* label, uint32_t value, uint32_t max)
+                {
+                    ImGui::TableNextRow();
+                    ImGui::TableNextColumn();
+                    ImGui::TextUnformatted(label);
+                    ImGui::TableNextColumn();
+                    ImGui::Text("%i / %i", value, max);
+                };
+
+                Row("Spatial-Tree Node Count", m_guidingManager.GetSdTreeNumNodes(), SD_TREE_MAX_NODES);
+                Row("Spatial-Tree Max Depth", m_guidingManager.GetSpatialTreeMaxDepth(), SD_TREE_MAX_DEPTH);
+                Row("Quad-Tree Count", m_guidingManager.GetQuadTreeCount(), MAX_QUAD_TREE_COUNT);
+                Row("Quad-Tree Heap Node Count", m_guidingManager.GetQuadHeapCount(), QUAD_TREE_HEAP_SIZE);
+
+                ImGui::EndTable();
+            }
         }
         ImGui::Unindent(IM_GUI_INDENTATION);
     }

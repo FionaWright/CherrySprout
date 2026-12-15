@@ -208,19 +208,24 @@ void GuidingManager::ResetTrees(D3D* d3d, const Scene* scene, const std::vector<
     m_sdTreeNodeCount = 1;
     m_quadTreeCount = 1;
     m_quadHeapNodeCount = 1;
+    m_spatialTreeMaxDepth = 1;
 
     resetCounters(d3d, true);
 }
 
-void GuidingManager::updateSdTreeNode(D3D* d3d, const Heap* heap, uint32_t channel, const uint32_t nodeIdx, const float splitVertexCountThreshold, const bool crashOnException)
+void GuidingManager::updateSdTreeNode(D3D* d3d, const Heap* heap, const uint32_t depth, const uint32_t nodeIdx, const float splitVertexCountThreshold, const bool crashOnException)
 {
     D12Resource* nextHeap = (m_iterationIndex & 1) == 0 ? &m_quadTreeHeapPong : &m_quadTreeHeapPing;
+
+    const uint32_t channel = depth % 3;
 
     SdTreeNode& node = m_cpuSdTree[nodeIdx];
     if (node.QuadTreeIdx != UINT_MAX)
     {
         const SdTreeUpdate update = m_cpuSdTreeUpdates[node.QuadTreeIdx];
-        if (static_cast<float>(update.NumVerticesOverIteration) > splitVertexCountThreshold)
+
+        const bool splitSpatialNode = static_cast<float>(update.NumVerticesOverIteration) > splitVertexCountThreshold;
+        if (splitSpatialNode)
         {
 #if !NDEBUG && DBG_GUIDING_PRINTING_ENABLED
             Profiler::AddToStack("Guiding: Copy Quad-Tree");
@@ -290,14 +295,14 @@ void GuidingManager::updateSdTreeNode(D3D* d3d, const Heap* heap, uint32_t chann
             node.QuadTreeIdx = UINT_MAX;
 
             m_quadTreeCount++;
+            m_spatialTreeMaxDepth = std::max(m_spatialTreeMaxDepth, depth+1);
         }
 
         return;
     }
 
-    channel = (channel + 1) % 3;
-    updateSdTreeNode(d3d, heap, channel, node.ChildIdx[0], splitVertexCountThreshold, crashOnException);
-    updateSdTreeNode(d3d, heap, channel, node.ChildIdx[1], splitVertexCountThreshold, crashOnException);
+    updateSdTreeNode(d3d, heap, depth+1, node.ChildIdx[0], splitVertexCountThreshold, crashOnException);
+    updateSdTreeNode(d3d, heap, depth+1, node.ChildIdx[1], splitVertexCountThreshold, crashOnException);
 }
 
 void GuidingManager::CheckForException(D3D* d3d, const bool verbose, const bool crash)
