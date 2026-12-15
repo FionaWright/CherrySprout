@@ -50,7 +50,7 @@ public:
 
 private:
     void updateSdTreeNode(D3D* d3d, const Heap* heap, uint32_t channel, uint32_t nodeIdx, float splitVertexCountThreshold, bool crashOnException);
-    void resetCounters(D3D* d3d);
+    void resetCounters(D3D* d3d, bool isEndOfIteration);
 
     uint32_t m_iterationIndex = 0;
     uint32_t m_quadTreeCount = 1;

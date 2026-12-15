@@ -21,6 +21,8 @@ struct SettingsSystem
 
     bool ProfilingEnabled = true;
     bool DebugHeapEnabled = false;
+
+    bool IsGpuValidationEnabled = false;
 };
 
 enum class DepthBufferType : uint32_t

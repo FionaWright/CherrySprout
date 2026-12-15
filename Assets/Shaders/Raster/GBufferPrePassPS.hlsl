@@ -43,7 +43,7 @@ GBufferOut PSMain(VsOut input)
 
     if (NORMALS_MAPS_ENABLED && mat.TexIdxNormal != -1)
     {
-        float3 bumpSample = gSceneTextures[mat.TexIdxNormal].Sample(gSampler, uv).rgb;
+        float3 bumpSample = gSceneTextures[NonUniformResourceIndex(mat.TexIdxNormal)].Sample(gSampler, uv).rgb;
         bumpSample = RemapUtoS(bumpSample);
         bumpSample.y = -bumpSample.y; // DX-convention
 

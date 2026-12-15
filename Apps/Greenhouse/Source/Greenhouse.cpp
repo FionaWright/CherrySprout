@@ -44,7 +44,7 @@ void Greenhouse::Init(D3D* d3d)
         maxCbvRequiredSize += EnvironmentMap::GetCbvRequiredSize();
     }
 
-    constexpr size_t numDescriptors = 10000; // TODO: Handle this properly
+    constexpr size_t numDescriptors = 15000; // TODO: Handle this properly
     constexpr size_t numSceneTextureDescriptors = 5000;
     m_heap.Init("Main Heap", d3d->GetDevice(), numDescriptors, numSceneTextureDescriptors, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
     m_uploadHeapCBV.Init(d3d->GetDevice(), maxCbvRequiredSize + 256); // TODO: Test without extra

@@ -52,7 +52,6 @@ float3 SampleIndirectLighting(
 		if (FEAT_ADV(PathGuiding))
 		{
 			float pdfGuiding = EvaluateFullTree(gSdTree, gQuadTreeHeap, gQuadTrees, hitInfo.HitPos, wi);
-			//float pdfGuiding = 0.0f;
 			pdf = (GUIDING_BXDF_PROB * bxdfEval.PDF) + ((1 - GUIDING_BXDF_PROB) * pdfGuiding);
 		}
 		else

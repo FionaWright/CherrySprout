@@ -60,6 +60,7 @@ void Config::ParseCommandLineArgs(const char* args)
     SetUIntFromArg(reinterpret_cast<uint32_t*>(&ms_settingsRender.DepthBufferType), "--depthType");
     SetBoolFromArg(&ms_settingsSystem.VSyncEnabled, "--vsync");
     SetBoolFromArg(&ms_settingsSystem.DebugHeapEnabled, "--debugHeap");
+    SetBoolFromArg(&ms_settingsSystem.IsGpuValidationEnabled, "--validation");
 }
 
 XMMATRIX Config::ComputeProjectionMatrix()

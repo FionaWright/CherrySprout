@@ -52,4 +52,7 @@ void TextureConverter::Convert(const D3D* d3d, Heap* heap, ID3D12GraphicsCommand
     set.SetDescriptorTables_Compute(cmdList);
 
     DispatchOverRegion(cmdList, 16, source->GetDesc().Width, source->GetDesc().Height);
+
+    dest1->Transition(cmdList, D3D12_RESOURCE_STATE_ALL_SHADER_RESOURCE);
+    dest4->Transition(cmdList, D3D12_RESOURCE_STATE_ALL_SHADER_RESOURCE);
 }

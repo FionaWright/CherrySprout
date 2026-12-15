@@ -56,7 +56,8 @@ void WriteUpdate(
     if (quadTreeIdx != UINT_MAX)
     {
 		uint _;
-        InterlockedAdd(sdUpdateList[quadTreeIdx].NumVertices, 1, _);
+        InterlockedAdd(sdUpdateList[quadTreeIdx].NumVerticesOverIteration, 1, _);
+        InterlockedAdd(sdUpdateList[quadTreeIdx].NumVerticesOverSample, 1, _);
 
         WriteQuadUpdate(quadUpdateList, quadTreeIdx, wi, flux);
         return;
@@ -79,6 +80,8 @@ void WriteAllUpdates(
     if (IsExceptionThrown(gLinearAllocator))
         return;
 
+    // TODO: NEE
+
     for (uint i = 0; i < vList.NumVertices; i++)
     {
 		DBG_SET_CURRENT_RAY_DEPTH(i);
@@ -94,11 +97,15 @@ void WriteAllUpdates(
         if (flux <= 0.0f)
             break;
 
-        Lo *= vInfo.PDF_BXDF / max(1e-6f, vInfo.IndirectContribution);
-
 		DBG_OUTPUT1(flux, GUIDING_WriteFlux);
 
         WriteUpdate(sdTree, sdUpdateList, quadUpdateList, vInfo.Position, vInfo.Wi, flux);
+
+        float3 E_indirect_i = vInfo.IndirectContribution / max(1e-6f, vInfo.PDF_BXDF);
+        if (all(E_indirect_i <= 0.0f))
+            break;
+
+        Lo /= E_indirect_i;
     }
 }
 
@@ -141,7 +148,7 @@ void PropagateAllFlux(
         return;
 
     uint start = bucketInfo[treeIdx].Offset;
-    uint end = start + sdUpdateList[treeIdx].NumVertices;
+    uint end = start + sdUpdateList[treeIdx].NumVerticesOverSample;
 
     if (start == end)
         return;
@@ -174,7 +181,7 @@ void PropagateAllFluxIntoNode(
         return;
 
     uint start = bucketInfo[treeIdx].Offset;
-    uint end = start + sdUpdateList[treeIdx].NumVertices;
+    uint end = start + sdUpdateList[treeIdx].NumVerticesOverSample;
 
     if (start == end)
         return;

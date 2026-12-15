@@ -137,4 +137,5 @@ D12Resource TextureLoader::LoadTexture2DHDR(ID3D12Device* device, const wchar_t*
 void TextureLoader::UploadTexture(ID3D12GraphicsCommandList* cmdList, UploadHeap* uploadHeap, const ScratchImage& scratchImage, D12Resource* texture)
 {
     texture->UploadTexture(cmdList, uploadHeap, scratchImage.GetPixels(), scratchImage.GetPixelsSize(), scratchImage.GetImage(0,0,0)->rowPitch);
+    texture->Transition(cmdList, D3D12_RESOURCE_STATE_ALL_SHADER_RESOURCE);
 }

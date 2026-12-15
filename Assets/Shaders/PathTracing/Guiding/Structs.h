@@ -65,7 +65,8 @@ struct QuadTreeUpdate
 
 struct SdTreeUpdate // One per leaf node
 {
-    hlsl::uint NumVertices; // TODO: uint16_t?
+    hlsl::uint NumVerticesOverIteration; // TODO: uint16_t?
+    hlsl::uint NumVerticesOverSample; // TODO: uint16_t?
 };
 
 struct BucketInfo

@@ -14,7 +14,7 @@ float SampleSceneTexture1(float2 uv, int idx, float fallback)
     if (idx == NO_TEXTURE)
         return fallback;
 
-    return gSceneTextures[idx].Sample(gSamplerLinearWrap, uv).r;
+    return gSceneTextures[NonUniformResourceIndex(idx)].Sample(gSamplerLinearWrap, uv).r;
 }
 
 float3 SampleSceneTexture3(float2 uv, int idx, float3 fallback)
@@ -22,7 +22,7 @@ float3 SampleSceneTexture3(float2 uv, int idx, float3 fallback)
     if (idx == NO_TEXTURE)
         return fallback;
 
-    return gSceneTextures[idx].Sample(gSamplerLinearWrap, uv).rgb;
+    return gSceneTextures[NonUniformResourceIndex(idx)].Sample(gSamplerLinearWrap, uv).rgb;
 }
 
 float4 SampleSceneTexture4(float2 uv, int idx, float4 fallback)
@@ -30,7 +30,7 @@ float4 SampleSceneTexture4(float2 uv, int idx, float4 fallback)
     if (idx == NO_TEXTURE)
         return fallback;
 
-    return gSceneTextures[idx].Sample(gSamplerLinearWrap, uv);
+    return gSceneTextures[NonUniformResourceIndex(idx)].Sample(gSamplerLinearWrap, uv);
 }
 
 void ApplyMaterialTextures(inout HitInfo hitInfo)
@@ -61,7 +61,7 @@ void ApplyNormalMap(float2 uv, uint texIdxNormal, inout float3 Ns, bool skipFeat
     if (texIdxNormal == NO_TEXTURE)
         return;
 
-    float3 bumpSample = gSceneTextures[texIdxNormal].Sample(gSamplerLinearWrap, uv).rgb;
+    float3 bumpSample = gSceneTextures[NonUniformResourceIndex(texIdxNormal)].Sample(gSamplerLinearWrap, uv).rgb;
     bumpSample = RemapUtoS(bumpSample);
     bumpSample.y = -bumpSample.y; // DX-convention
 

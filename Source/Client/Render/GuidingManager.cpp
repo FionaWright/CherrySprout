@@ -209,7 +209,7 @@ void GuidingManager::ResetTrees(D3D* d3d, const Scene* scene, const std::vector<
     m_quadTreeCount = 1;
     m_quadHeapNodeCount = 1;
 
-    resetCounters(d3d);
+    resetCounters(d3d, true);
 }
 
 void GuidingManager::updateSdTreeNode(D3D* d3d, const Heap* heap, uint32_t channel, const uint32_t nodeIdx, const float splitVertexCountThreshold, const bool crashOnException)
@@ -220,7 +220,7 @@ void GuidingManager::updateSdTreeNode(D3D* d3d, const Heap* heap, uint32_t chann
     if (node.QuadTreeIdx != UINT_MAX)
     {
         const SdTreeUpdate update = m_cpuSdTreeUpdates[node.QuadTreeIdx];
-        if (static_cast<float>(update.NumVertices) > splitVertexCountThreshold)
+        if (static_cast<float>(update.NumVerticesOverIteration) > splitVertexCountThreshold)
         {
 #if !NDEBUG && DBG_GUIDING_PRINTING_ENABLED
             Profiler::AddToStack("Guiding: Copy Quad-Tree");
@@ -340,46 +340,66 @@ void GuidingManager::CheckForException(D3D* d3d, const bool verbose, const bool 
         CherryAssert(allocatorData.ErrorCode == static_cast<uint32_t>(AllocatorErrorCodes::eNoError));
 }
 
-void GuidingManager::resetCounters(D3D* d3d)
+void GuidingManager::resetCounters(D3D* d3d, const bool isEndOfIteration)
 {
 #if !NDEBUG && DBG_GUIDING_PRINTING_ENABLED
     Profiler::AddToStack("Guiding: Reset Counters");
     CherryPrint("Guiding: Resetting Counters");
 #endif
 
+    uint32_t uploadHeapSize = 0;
+
+    LinearAllocator allocator{};
+    allocator.CurrentHeapIdx = 0;
+    allocator.CurrentUpdateIdx = 0;
+    allocator.CurrentTreeIdx = m_quadTreeCount;
+    allocator.ErrorCode = static_cast<uint32_t>(AllocatorErrorCodes::eNoError);
+    uploadHeapSize += Align(sizeof(LinearAllocator), 512);
+
+    BucketInfo bucketInfo{};
+    bucketInfo.Offset = 0;
+    bucketInfo.Cursor = 0;
+    const std::vector<BucketInfo> buckets(m_quadTreeCount, bucketInfo);
+    uploadHeapSize += Align(sizeof(BucketInfo) * m_quadTreeCount, 512);
+
+    std::vector<SdTreeUpdate> sdUpdates(m_quadTreeCount, {0});
+    if (!isEndOfIteration) // Preserve NumVerticesOverIteration, Reset NumVerticesOverSample
     {
-        uint32_t uploadHeapSize = 0;
-
-        LinearAllocator allocator{};
-        allocator.CurrentHeapIdx = 0;
-        allocator.CurrentUpdateIdx = 0;
-        allocator.CurrentTreeIdx = m_quadTreeCount;
-        allocator.ErrorCode = static_cast<uint32_t>(AllocatorErrorCodes::eNoError);
-        uploadHeapSize += Align(256, sizeof(LinearAllocator));
-
-        BucketInfo bucketInfo{};
-        bucketInfo.Offset = 0;
-        bucketInfo.Cursor = 0;
-        const std::vector<BucketInfo> buckets(m_quadTreeCount, bucketInfo);
-        uploadHeapSize += Align(512, sizeof(BucketInfo) * m_quadTreeCount);
-
-        std::vector<SdTreeUpdate> sdUpdates(m_quadTreeCount, {0});
-        uploadHeapSize += Align(512, sizeof(SdTreeUpdate) * m_quadTreeCount);
-
-        UploadHeap uploadHeap;
-        uploadHeap.Init(d3d->GetDevice(), uploadHeapSize);
-
+        d3d->Flush();
         const auto cmdListPtr = d3d->GetAvailableCmdList(D3D12_COMMAND_LIST_TYPE_DIRECT);
         const auto cmdList = cmdListPtr.Get();
         {
-            m_linearAllocatorRW.UploadBuffer(cmdList, &uploadHeap, &allocator, sizeof(LinearAllocator));
-            m_bucketInfo.UploadBuffer(cmdList, &uploadHeap, buckets.data(), sizeof(BucketInfo) * m_quadTreeCount);
-            m_sdTreeUpdatesRW.UploadBuffer(cmdList, &uploadHeap, sdUpdates.data(), sizeof(SdTreeUpdate) * m_quadTreeCount);
+            m_sdTreeUpdatesRW.Transition(cmdList, D3D12_RESOURCE_STATE_COPY_SOURCE);
+            m_sdTreeUpdatesReadback.Transition(cmdList, D3D12_RESOURCE_STATE_COPY_DEST);
+            cmdList->CopyBufferRegion(m_sdTreeUpdatesReadback.GetResource(), 0, m_sdTreeUpdatesRW.GetResource(), 0, sizeof(SdTreeUpdate) * MAX_QUAD_TREE_COUNT);
         }
         V(cmdList->Close());
         d3d->ExecuteCommandList(cmdList);
         d3d->Flush();
+
+        m_sdTreeUpdatesReadback.Readback(sdUpdates.data());
+
+        for (int i = 0; i < m_quadTreeCount; i++)
+        {
+            sdUpdates[i].NumVerticesOverSample = 0;
+        }
     }
+    uploadHeapSize += Align(m_sdTreeUpdatesRW.GetIntermediateSize(), 512);
+
+    UploadHeap uploadHeap;
+    uploadHeap.Init(d3d->GetDevice(), uploadHeapSize);
+
+    d3d->Flush();
+    const auto cmdListPtr = d3d->GetAvailableCmdList(D3D12_COMMAND_LIST_TYPE_DIRECT);
+    const auto cmdList = cmdListPtr.Get();
+    {
+        m_linearAllocatorRW.UploadBuffer(cmdList, &uploadHeap, &allocator, sizeof(LinearAllocator));
+        m_bucketInfo.UploadBuffer(cmdList, &uploadHeap, buckets.data(), sizeof(BucketInfo) * m_quadTreeCount);
+        m_sdTreeUpdatesRW.UploadBuffer(cmdList, &uploadHeap, sdUpdates.data(), sizeof(SdTreeUpdate) * m_quadTreeCount);
+    }
+    V(cmdList->Close());
+    d3d->ExecuteCommandList(cmdList);
+    d3d->Flush();
 
 #if !NDEBUG && DBG_GUIDING_PRINTING_ENABLED
     Profiler::PopAndPrint();
@@ -404,6 +424,7 @@ void GuidingManager::PropagateQuadTreeFlux(D3D* d3d, const Heap* heap, const boo
         Profiler::AddToStack("Guiding: Readback Updates");
 #endif
 
+        d3d->Flush();
         const auto cmdListPtr = d3d->GetAvailableCmdList(D3D12_COMMAND_LIST_TYPE_DIRECT);
         const auto cmdList = cmdListPtr.Get();
         {
@@ -533,7 +554,7 @@ void GuidingManager::PropagateQuadTreeFlux(D3D* d3d, const Heap* heap, const boo
 #endif
     }
 
-    resetCounters(d3d);
+    resetCounters(d3d, false);
 
 #if !NDEBUG && DBG_GUIDING_PRINTING_ENABLED
     Profiler::PopAndPrint();
@@ -561,6 +582,7 @@ void GuidingManager::UpdateAndRebuildTrees(D3D* d3d, const Heap* heap, const boo
         UploadHeap uploadHeap;
         uploadHeap.Init(d3d->GetDevice(), Align(m_sdTreeUpdatesRW.GetIntermediateSize(), 512));
 
+        d3d->Flush();
         const auto cmdListPtr = d3d->GetAvailableCmdList(D3D12_COMMAND_LIST_TYPE_DIRECT);
         const auto cmdList = cmdListPtr.Get();
         {
@@ -586,7 +608,7 @@ void GuidingManager::UpdateAndRebuildTrees(D3D* d3d, const Heap* heap, const boo
 
         uint32_t numSdTreeUpdates = 0;
         for (uint32_t i = 0; i < m_quadTreeCount; i++)
-            numSdTreeUpdates += m_cpuSdTreeUpdates[i].NumVertices;
+            numSdTreeUpdates += m_cpuSdTreeUpdates[i].NumVerticesOverSample;
         CherryAssert(numSdTreeUpdates == allocatorData.CurrentUpdateIdx);
         CherryAssert(m_quadTreeCount == allocatorData.CurrentTreeIdx);
         CherryAssert(numSdTreeUpdates > 0);
@@ -749,7 +771,7 @@ void GuidingManager::UpdateAndRebuildTrees(D3D* d3d, const Heap* heap, const boo
         CherryAssert(m_quadHeapNodeCount > 0);
     }
 
-    resetCounters(d3d);
+    resetCounters(d3d, true);
 
     m_iterationIndex++;
 

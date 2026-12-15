@@ -101,6 +101,16 @@ void D3D::Init(const size_t width, const size_t height)
         {
             debugController->EnableDebugLayer();
             dxgiFactoryFlags |= DXGI_CREATE_FACTORY_DEBUG;
+
+            if (Config::GetSystem().IsGpuValidationEnabled)
+            {
+                Microsoft::WRL::ComPtr<ID3D12Debug1> debugController1;
+                if (SUCCEEDED(debugController.As(&debugController1)))
+                {
+                    debugController1->SetEnableGPUBasedValidation(TRUE);
+                    debugController1->SetEnableSynchronizedCommandQueueValidation(TRUE);
+                }
+            }
         }
     }
 #endif

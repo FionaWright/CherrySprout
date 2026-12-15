@@ -74,7 +74,7 @@ void TraceRayShadow(float3 source, float3 dir, float lightDistance, out float sh
 
         float2 uv = ExtractUV(q, instance);
 
-        float4 albedoSample = mat.TexIdxAlbedo == -1 ? 1.0f : gSceneTextures[mat.TexIdxAlbedo].Sample(gSamplerLinearClamp, uv);
+        float4 albedoSample = mat.TexIdxAlbedo == -1 ? 1.0f : gSceneTextures[NonUniformResourceIndex(mat.TexIdxAlbedo)].Sample(gSamplerLinearClamp, uv);
         float alpha = albedoSample.w;
 
         // TODO: FEAT_CORE(AlphaTesting)
