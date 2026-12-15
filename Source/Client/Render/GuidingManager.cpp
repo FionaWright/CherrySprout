@@ -347,20 +347,16 @@ void GuidingManager::resetCounters(D3D* d3d, const bool isEndOfIteration)
     CherryPrint("Guiding: Resetting Counters");
 #endif
 
-    uint32_t uploadHeapSize = 0;
-
     LinearAllocator allocator{};
     allocator.CurrentHeapIdx = 0;
     allocator.CurrentUpdateIdx = 0;
     allocator.CurrentTreeIdx = m_quadTreeCount;
     allocator.ErrorCode = static_cast<uint32_t>(AllocatorErrorCodes::eNoError);
-    uploadHeapSize += Align(sizeof(LinearAllocator), 512);
 
     BucketInfo bucketInfo{};
     bucketInfo.Offset = 0;
     bucketInfo.Cursor = 0;
     const std::vector<BucketInfo> buckets(m_quadTreeCount, bucketInfo);
-    uploadHeapSize += Align(sizeof(BucketInfo) * m_quadTreeCount, 512);
 
     std::vector<SdTreeUpdate> sdUpdates(m_quadTreeCount, {0});
     if (!isEndOfIteration) // Preserve NumVerticesOverIteration, Reset NumVerticesOverSample
@@ -377,13 +373,18 @@ void GuidingManager::resetCounters(D3D* d3d, const bool isEndOfIteration)
         d3d->ExecuteCommandList(cmdList);
         d3d->Flush();
 
-        m_sdTreeUpdatesReadback.Readback(sdUpdates.data());
+        m_sdTreeUpdatesReadback.Readback(m_cpuSdTreeUpdates.data());
 
         for (int i = 0; i < m_quadTreeCount; i++)
         {
+            sdUpdates[i].NumVerticesOverIteration = m_cpuSdTreeUpdates[i].NumVerticesOverIteration;
             sdUpdates[i].NumVerticesOverSample = 0;
         }
     }
+
+    uint32_t uploadHeapSize = 0;
+    uploadHeapSize += Align(m_linearAllocatorRW.GetIntermediateSize(), 512);
+    uploadHeapSize += Align(m_bucketInfo.GetIntermediateSize(), 512);
     uploadHeapSize += Align(m_sdTreeUpdatesRW.GetIntermediateSize(), 512);
 
     UploadHeap uploadHeap;
@@ -615,13 +616,10 @@ void GuidingManager::UpdateAndRebuildTrees(D3D* d3d, const Heap* heap, const boo
 
 #if !NDEBUG && DBG_GUIDING_PRINTING_ENABLED
         CherryPrint(
-            "Guiding Allocator: Heap=" << allocatorData.CurrentHeapIdx << ", Tree=" << allocatorData.CurrentTreeIdx <<
-            ", Update=" << allocatorData.CurrentUpdateIdx);
+            "Guiding Allocator: Heap=" << allocatorData.CurrentHeapIdx << ", Tree=" << allocatorData.CurrentTreeIdx << ", Update=" << allocatorData.CurrentUpdateIdx);
 
         if (allocatorData.ErrorCode != static_cast<uint32_t>(AllocatorErrorCodes::eNoError))
-            CherryPrint(
-            "[ERROR] Path Guiding Allocator Exception Thrown! Error Code: " << s_allocatorErrorCodeNames[static_cast<
-                uint32_t>(allocatorData.ErrorCode)]);
+            CherryPrint("[ERROR] Path Guiding Allocator Exception Thrown! Error Code: " << s_allocatorErrorCodeNames[static_cast<uint32_t>(allocatorData.ErrorCode)]);
 
         Profiler::PopAndPrint();
 #endif
