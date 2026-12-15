@@ -50,6 +50,7 @@ Using CMAKE, C++, HLSL and Python
 - ReSTIR PT using Hybrid Shift Mappings
 - Area ReSTIR (Fast and Robust variants)
 - Gradient Domain Path-Tracing using Jacobi-Iterator Screened Poisson Reconstruction
+- Practical Path Guiding implementation 
 
 ### Debug Tools
 
