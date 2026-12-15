@@ -64,7 +64,7 @@ void Core(uint2 pixelCoord)
 
             if (FEAT_ADV(PathGuiding) && gSettings.IsPathGuidingUpdatesEnabled)
             {
-                WriteAllUpdates(gSdTree, gSdUpdateList, gQuadTreeUpdateList, pathSample.Lo, pathSample.VertexList);
+                WriteAllUpdates(gSdTree, gSdUpdateList, gQuadTreeUpdateList, pathSample.VertexList);
             }
 
             if (FEAT_ADV(GradientDomain))

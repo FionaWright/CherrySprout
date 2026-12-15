@@ -31,8 +31,6 @@ void WriteQuadUpdate(
     update.UV = CylinderToSquare(cylinder.x, cylinder.y);
     update.FluxSample = flux;
 
-	DBG_OUTPUT2(update.UV, GUIDING_WriteUV);
-
 	uint idx = AllocateUpdate(gLinearAllocator);
     quadUpdateList[idx] = update;
 }
@@ -50,8 +48,6 @@ void WriteUpdate(
 
     uint quadTreeIdx;
     EvaluateSpatialTree(sdTree, hitPos, true, quadTreeIdx); // TODO: Could be cached in vertex info?
-
-	DBG_OUTPUT1(quadTreeIdx, GUIDING_WriteQuadTreeIdx);
 
     if (quadTreeIdx != UINT_MAX)
     {
@@ -74,7 +70,6 @@ void WriteAllUpdates(
     StructuredBuffer<SdTreeNode> sdTree,
     RWStructuredBuffer<SdTreeUpdate> sdUpdateList,
     RWStructuredBuffer<QuadTreeUpdate> quadUpdateList,
-    float3 Lo,
     PathVertexList vList)
 {
     if (IsExceptionThrown(gLinearAllocator))
@@ -82,30 +77,30 @@ void WriteAllUpdates(
 
     // TODO: NEE
 
-    for (uint i = 0; i < vList.NumVertices; i++)
+    if (vList.NumVertices >= MAX_RAY_DEPTH)
     {
-		DBG_SET_CURRENT_RAY_DEPTH(i);
+        ThrowException(gLinearAllocator, AllocatorErrorCodes::eTOO_MANY_VERTICES);
+        return;
+    }
+
+    float3 radiance = vList.Array[vList.NumVertices - 1].DirectContribution;
+
+    for (int i = vList.NumVertices - 2; i >= 0; i--)
+    {
+        DBG_SET_CURRENT_RAY_DEPTH(i);
         DBG_PATH_DUMP_MARK_EXPLORED();
 
         PathVertexInfo vInfo = vList.Array[i];
 
-		if (vInfo.Type != VertexType::eStandard && vInfo.Type != VertexType::eEmission)
-			break;
-
-        float flux = Luminance(Lo);
-
+        float flux = Luminance(radiance);
         if (flux <= 0.0f)
             break;
 
-		DBG_OUTPUT1(flux, GUIDING_WriteFlux);
+        radiance /= max(1e-6f, vInfo.PDF_BXDF);
 
         WriteUpdate(sdTree, sdUpdateList, quadUpdateList, vInfo.Position, vInfo.Wi, flux);
 
-        float3 E_indirect_i = vInfo.IndirectContribution / max(1e-6f, vInfo.PDF_BXDF);
-        if (all(E_indirect_i <= 0.0f))
-            break;
-
-        Lo /= E_indirect_i;
+        radiance *= vInfo.IndirectContribution; // TODO: Multiple indirect before? Could also be valid?
     }
 }
 
@@ -365,7 +360,6 @@ void WriteAllUpdates(
     StructuredBuffer<SdTreeNode> sdTree,
     RWStructuredBuffer<SdTreeUpdate> sdUpdateList,
     RWStructuredBuffer<QuadTreeUpdate> quadUpdateList,
-    float3 Lo,
     PathVertexList vList) { }
 void PropagateFlux(RWStructuredBuffer<QuadTree> quadTrees, RWStructuredBuffer<QuadTreeNode> quadHeap, QuadTreeUpdate update) { }
 void RebuildTree(

@@ -70,13 +70,11 @@ float3 SampleIndirectLighting(
         DBG_OUTPUT1(0.0f,                              GUIDING_DirWidth);
         DBG_OUTPUT1(0.0f,                              GUIDING_DirDepth);
         DBG_OUTPUT1(0.0f,                              GUIDING_DirRootFlux);
+        DBG_OUTPUT1(0.0f,                              GUIDING_DirRelFlux);
         DBG_OUTPUT1(0.0f,                              GUIDING_DirLeafFlux);
         DBG_OUTPUT1(0.0f,                              GUIDING_DirUV);
         DBG_OUTPUT1(0.0f,                              GUIDING_DirWi);
         DBG_OUTPUT1(0.0f,                              GUIDING_PDF);
-        DBG_OUTPUT1(0.0f,                              GUIDING_WriteFlux);
-        DBG_OUTPUT1(0.0f,                              GUIDING_WriteQuadTreeIdx);
-        DBG_OUTPUT1(0.0f,                              GUIDING_WriteUV);
     }
 
     if (pdf == 0.0f)

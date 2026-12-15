@@ -18,9 +18,11 @@ void SampleQuadTree(
     QuadTreeNode node,
     float pdfBeta,
     out float3 wi,
+    out float flux,
     out float pdf)
 {
     wi = NAN;
+    flux = NAN;
     pdf = NAN;
 
     if (IsExceptionThrown(gLinearAllocator))
@@ -33,6 +35,7 @@ void SampleQuadTree(
             float2 uv = node.MinBounds + leafRng * node.Width;
             float2 cylinder = SquareToCylinder(uv);
             wi = CylinderToSphere(cylinder.x, cylinder.y);
+            flux = node.Flux;
             pdf = pdfBeta * (1.0f / (4.0f * PI));
 
 			DBG_OUTPUT2(uv, 									GUIDING_DirUV);
@@ -256,9 +259,11 @@ void SampleFullTree(
         QuadTree quadTree = quadTrees[quadTreeIdx];
         QuadTreeNode rootNode = quadHeap[quadTree.RootNodeIdx];
 
-        DBG_OUTPUT1(rootNode.Flux, GUIDING_DirRootFlux);
+        float flux;
+        SampleQuadTree(quadHeap, rngInfo, leafRng, rootNode, pdfBeta, wi, flux, pdf);
 
-        SampleQuadTree(quadHeap, rngInfo, leafRng, rootNode, pdfBeta, wi, pdf);
+        DBG_OUTPUT1(rootNode.Flux,        GUIDING_DirRootFlux);
+        DBG_OUTPUT1(flux / rootNode.Flux, GUIDING_DirRelFlux);
         return;
     }
 
@@ -311,7 +316,8 @@ void SampleQuadTree(
     QuadTreeNode node,
     float pdfBeta,
     out float3 wi,
-    out float pdf) { wi = NAN; pdf = NAN; }
+    out float flux,
+    out float pdf) { wi = NAN; flux = NAN; pdf = NAN; }
 uint GetChildIdxFromUV(QuadTreeNode node, float2 uv) { return UINT_MAX; }
 void EvaluateQuadTree(StructuredBuffer<QuadTreeNode> quadHeap, QuadTreeNode node, float3 wi, out float flux, out float pdf, out uint depth) { flux = NAN; pdf = NAN; depth = UINT_MAX; }
 void EvaluateSpatialTree(StructuredBuffer<SdTreeNode> sdTree, float3 hitPos, bool throwOobException, out uint quadTreeIdx) { quadTreeIdx = UINT_MAX; }

@@ -52,7 +52,7 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
     for (uint k = 0; k < COPY_QUAD_TREE_MAX_NODE_COUNT; k++)
     {
         if (stack.IsEmpty())
-            break;
+            return;
 
         HeapIdxPair pair = stack.Pop();
         QuadTreeNode node = gQuadTreeHeap[pair.OldIdx];
@@ -86,5 +86,10 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
                 }
             }
         }
+    }
+
+    {
+        ThrowException(gLinearAllocator, AllocatorErrorCodes::eCOPY_TOO_LARGE);
+        return;
     }
 }

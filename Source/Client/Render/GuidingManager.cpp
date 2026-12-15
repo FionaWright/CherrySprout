@@ -16,9 +16,10 @@
 void GuidingManager::Init(const D3D* d3d, Heap* heap)
 {
     std::vector<std::string> compileArgs;
-    FeatFlagsCORE featFlagsCore = static_cast<FeatFlagsCORE>(eCORE_None);
-    FeatFlagsADV featFlagsAdv = static_cast<FeatFlagsADV>(eADV_PathGuiding);
-    AddFeatFlagCompileArgs(compileArgs, featFlagsCore, featFlagsAdv);
+    const FeatFlagsCORE featFlagsCore = static_cast<FeatFlagsCORE>(eCORE_None);
+    const FeatFlagsADV featFlagsAdv = static_cast<FeatFlagsADV>(eADV_PathGuiding);
+    const FeatFlagsDBG featFlagsDbg = static_cast<FeatFlagsDBG>(eDBG_PathGuidingExceptions);
+    AddFeatFlagCompileArgs(compileArgs, featFlagsCore, featFlagsAdv, featFlagsDbg);
 
     constexpr size_t sdTreeBytes = sizeof(SdTreeNode) * SD_TREE_MAX_NODES;
     m_sdTree.Init_Buffer("SD-Tree", d3d->GetDevice(), sdTreeBytes, D3D12_RESOURCE_FLAG_NONE);
@@ -342,8 +343,7 @@ void GuidingManager::CheckForException(D3D* d3d, const bool verbose, const bool 
     {
         m_linearAllocatorRW.Transition(cmdList, D3D12_RESOURCE_STATE_COPY_SOURCE);
         m_linearAllocatorReadback.Transition(cmdList, D3D12_RESOURCE_STATE_COPY_DEST);
-        cmdList->CopyBufferRegion(m_linearAllocatorReadback.GetResource(), 0, m_linearAllocatorRW.GetResource(), 0,
-                                  sizeof(LinearAllocator));
+        cmdList->CopyBufferRegion(m_linearAllocatorReadback.GetResource(), 0, m_linearAllocatorRW.GetResource(), 0, sizeof(LinearAllocator));
     }
     V(cmdList->Close());
     d3d->ExecuteCommandList(cmdList);

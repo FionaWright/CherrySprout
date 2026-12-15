@@ -44,6 +44,8 @@ void PathTracer::GUI(GreenhouseConfig* config, bool& frameDirty)
                 m_guidingState = PathGuidingState::eRunPathTrace;
             }
 
+            static auto startTime = std::chrono::high_resolution_clock::now();
+
             if (ImGui::Button("Run Iteration (Full Sample)"))
             {
                 CherryPrint("\n=== Run Guiding Iteration (Full) ===\n");
@@ -51,6 +53,8 @@ void PathTracer::GUI(GreenhouseConfig* config, bool& frameDirty)
                 // TODO: Dump
                 m_guidingFrameProgress = 0;
                 m_guidingState = PathGuidingState::eScheduleRunPathTraceMultiple;
+
+                startTime = std::chrono::high_resolution_clock::now();
             }
 
             if (disableGUI)
@@ -65,11 +69,18 @@ void PathTracer::GUI(GreenhouseConfig* config, bool& frameDirty)
             ImGui::Text("Iteration: %i / %i  (%.1f%%)", m_guidingManager.GetIterationIndex(), 126, percent);
 
             const uint32_t numFramesToRender = pow(2, m_guidingManager.GetIterationIndex());
-            const float percentSample = 100.0f * m_guidingFrameProgress / static_cast<float>(numFramesToRender);
+            const float fracSample = m_guidingFrameProgress / static_cast<float>(numFramesToRender);
+            const float percentSample = 100.0f * fracSample;
 
             if (m_guidingState == PathGuidingState::eRunPathTraceMultiple)
             {
                 ImGui::Text("Sample: %i / %i (%.1f%%)", m_guidingFrameProgress, numFramesToRender, percentSample);
+
+                const auto finishTime = std::chrono::high_resolution_clock::now();
+                const auto millis = std::chrono::duration_cast<std::chrono::milliseconds>(finishTime - startTime).count();
+                const auto estimatedMillis = (millis / fracSample) * (1.0f - fracSample);
+
+                ImGui::Text("Estimated Time Remaining: %.3f s", estimatedMillis / 1000.0f);
             }
 
             if (ImGui::BeginTable("GuidingStats", 2))

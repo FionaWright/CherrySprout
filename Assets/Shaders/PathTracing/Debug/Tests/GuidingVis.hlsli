@@ -41,8 +41,8 @@ void GuidingVis(uint2 pixelCoord)
 
             float normalizedFlux = flux / rootNode.Flux;
             //gTexPrimal[pixelCoord].rgb = float3(normalizedFlux, pdf, 0);
-            //gTexPrimal[pixelCoord].rgb = float3(normalizedFlux, 0, 0);
-            gTexPrimal[pixelCoord].rgb = depth / 50.0f;
+            gTexPrimal[pixelCoord].rgb = float3(normalizedFlux, 0, 0);
+            //gTexPrimal[pixelCoord].rgb = depth / 50.0f;
             return;
         }
     }
