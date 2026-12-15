@@ -15,6 +15,8 @@ void BuildBucketOffsets()
     for (uint treeIdx = 0; treeIdx < treeCount; treeIdx++)
     {
         gBucketInfo[treeIdx].Offset = cdf;
+        gBucketInfo[treeIdx].Cursor = 0;
+
 		cdf += gSdUpdateList[treeIdx].NumVertices;
     }
 }

@@ -255,6 +255,9 @@ void GuidingManager::updateSdTreeNode(D3D* d3d, const Heap* heap, uint32_t chann
 
 void GuidingManager::CheckForException(D3D* d3d, const bool verbose, const bool crash)
 {
+    if (!DBG_GUIDING_PRINTING_ENABLED && !crash)
+        return;
+
 #if !NDEBUG && DBG_GUIDING_PRINTING_ENABLED
     if (verbose)
         Profiler::AddToStack("Guiding: Check for exception");
@@ -450,6 +453,8 @@ void GuidingManager::PropagateQuadTreeFlux(D3D* d3d, const Heap* heap, const boo
 
                 cmdList->SetComputeRootSignature(m_rootSigPropagate.Get());
 
+                CherryAssert(m_quadHeapNodeCount > 0);
+
                 CbvQuadTree cbv;
                 cbv.HeapNodeCount = m_quadHeapNodeCount;
                 m_rootConstantsPropagate.Bind_Compute(cmdList, &cbv);
@@ -536,6 +541,7 @@ void GuidingManager::UpdateAndRebuildTrees(D3D* d3d, const Heap* heap, const boo
         uint32_t numSdTreeUpdates = 0;
         for (uint32_t i = 0; i < m_quadTreeCount; i++)
             numSdTreeUpdates += m_cpuSdTreeUpdates[i].NumVertices;
+        CherryAssert(numSdTreeUpdates == allocatorData.CurrentUpdateIdx);
 
 #if !NDEBUG && DBG_GUIDING_PRINTING_ENABLED
         CherryPrint(
@@ -615,6 +621,8 @@ void GuidingManager::UpdateAndRebuildTrees(D3D* d3d, const Heap* heap, const boo
 
                 cmdList->SetComputeRootSignature(m_rootSigPropagate.Get());
 
+                CherryAssert(m_quadTreeCount > 0);
+
                 m_setPropagate.SetSRV_Buffer(d3d->GetDevice(), 0, 0, &m_quadTreeUpdatesSorted, numQuadTreeUpdates, sizeof(QuadTreeUpdate));
                 m_setPropagate.SetSRV_Buffer(d3d->GetDevice(), 0, 1, &m_bucketInfo, m_quadTreeCount, sizeof(BucketInfo));
                 m_setPropagate.SetSRV_Buffer(d3d->GetDevice(), 0, 2, &m_sdTreeUpdatesRW, m_quadTreeCount, sizeof(SdTreeUpdate));
@@ -642,6 +650,8 @@ void GuidingManager::UpdateAndRebuildTrees(D3D* d3d, const Heap* heap, const boo
                 LinearAllocator allocatorData;
                 m_linearAllocatorReadback.Readback(&allocatorData);
                 m_quadHeapNodeCount = allocatorData.CurrentHeapIdx;
+
+                CherryAssert(m_quadHeapNodeCount > 0);
             }
 
 #if !NDEBUG && DBG_GUIDING_PRINTING_ENABLED

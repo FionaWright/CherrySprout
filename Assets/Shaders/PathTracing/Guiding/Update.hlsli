@@ -143,6 +143,9 @@ void PropagateAllFlux(
     uint start = bucketInfo[treeIdx].Offset;
     uint end = start + sdUpdateList[treeIdx].NumVertices;
 
+    if (start == end)
+        return;
+
     for (uint i = start; i < end; i++)
     {
         QuadTreeUpdate update = quadUpdateListSorted[i];
@@ -169,6 +172,9 @@ void PropagateAllFluxIntoNode(
 
     uint start = bucketInfo[treeIdx].Offset;
     uint end = start + sdUpdateList[treeIdx].NumVertices;
+
+    if (start == end)
+        return;
 
     float2 minBounds = quadHeap[nodeIdx].MinBounds;
     float2 maxBounds = quadHeap[nodeIdx].MinBounds + quadHeap[nodeIdx].Width;
@@ -299,16 +305,6 @@ void RebuildTree(
         }
 #endif
 
-        // TODO: Was for reducing fp-imprecision issues, doesn't seem to do much though. Remove?
-        //float totalChildFlux = 0.0f;
-	    //[unroll]
-        //for (uint i = 0; i < 4; i++)
-        //{
-        //    uint oldChildIdx = oldNode.ChildIdx[i];
-        //    QuadTreeNode oldChild = quadHeap[oldChildIdx];
-        //    totalChildFlux += oldChild.Flux;
-        //}
-
         [unroll]
         for (uint i = 0; i < 4; i++)
         {
@@ -321,13 +317,6 @@ void RebuildTree(
 				ThrowException(gLinearAllocator, AllocatorErrorCodes::eOOB_NODE_ALLOCATE);
 				return;
 			}
-
-            //bool normalizeChildFlux = totalChildFlux > 0.0f;
-            //if (normalizeChildFlux)
-            //{
-            //    float childFluxFraction = oldChild.Flux / totalChildFlux;
-            //    oldChild.Flux = childFluxFraction * oldNode.Flux;
-            //}
 
             quadHeapNext[newChildIdx] = oldChild;
 
@@ -377,6 +366,7 @@ void RebuildTree(
 void PropagateAllFlux(
     StructuredBuffer<QuadTreeUpdate> quadUpdateListSorted,
     StructuredBuffer<BucketInfo> bucketInfo,
+    StructuredBuffer<SdTreeUpdate> sdUpdateList,
     RWStructuredBuffer<QuadTree> quadTrees,
     RWStructuredBuffer<QuadTreeNode> quadHeap,
     uint treeIdx) { }
