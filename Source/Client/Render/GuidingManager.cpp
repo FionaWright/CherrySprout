@@ -425,6 +425,9 @@ void GuidingManager::PropagateQuadTreeFlux(D3D* d3d, const Heap* heap, const boo
 
                 cmdList->SetPipelineState(m_pipelineBucketScatter.GetPSO());
                 DispatchOverRegion(cmdList, 64, numQuadTreeUpdates);
+
+                m_quadTreeUpdatesSorted.UavBarrier(cmdList);
+                m_bucketInfo.UavBarrier(cmdList);
             }
             V(cmdList->Close());
             d3d->ExecuteCommandList(cmdList);
@@ -542,6 +545,8 @@ void GuidingManager::UpdateAndRebuildTrees(D3D* d3d, const Heap* heap, const boo
         for (uint32_t i = 0; i < m_quadTreeCount; i++)
             numSdTreeUpdates += m_cpuSdTreeUpdates[i].NumVertices;
         CherryAssert(numSdTreeUpdates == allocatorData.CurrentUpdateIdx);
+        CherryAssert(m_quadTreeCount == allocatorData.CurrentTreeIdx);
+        CherryAssert(numSdTreeUpdates > 0);
 
 #if !NDEBUG && DBG_GUIDING_PRINTING_ENABLED
         CherryPrint(
@@ -593,9 +598,12 @@ void GuidingManager::UpdateAndRebuildTrees(D3D* d3d, const Heap* heap, const boo
 
                 cmdList->SetPipelineState(m_pipelineBucketScatter.GetPSO());
                 DispatchOverRegion(cmdList, 64, numQuadTreeUpdates);
+
+                m_quadTreeUpdatesSorted.UavBarrier(cmdList);
+                m_bucketInfo.UavBarrier(cmdList);
             }
             V(cmdList->Close());
-            d3d->ExecuteCommandList(cmdList);
+            d3d->ExecuteCommandList(cmdList); // TODO: Flushing not required here if use UAV barrier!!
             d3d->Flush();
 
 #if !NDEBUG && DBG_GUIDING_PRINTING_ENABLED
@@ -636,23 +644,10 @@ void GuidingManager::UpdateAndRebuildTrees(D3D* d3d, const Heap* heap, const boo
 
                 cmdList->SetPipelineState(m_pipelinePropagateAndRebuild.GetPSO());
                 DispatchOverRegion(cmdList, 64, m_quadTreeCount);
-
-                m_linearAllocatorRW.Transition(cmdList, D3D12_RESOURCE_STATE_COPY_SOURCE);
-                m_linearAllocatorReadback.Transition(cmdList, D3D12_RESOURCE_STATE_COPY_DEST);
-                cmdList->CopyBufferRegion(m_linearAllocatorReadback.GetResource(), 0, m_linearAllocatorRW.GetResource(), 0, sizeof(LinearAllocator));
             }
             V(cmdList->Close());
             d3d->ExecuteCommandList(cmdList);
             d3d->Flush();
-
-            // Get new total node count
-            {
-                LinearAllocator allocatorData;
-                m_linearAllocatorReadback.Readback(&allocatorData);
-                m_quadHeapNodeCount = allocatorData.CurrentHeapIdx;
-
-                CherryAssert(m_quadHeapNodeCount > 0);
-            }
 
 #if !NDEBUG && DBG_GUIDING_PRINTING_ENABLED
             Profiler::PopAndPrint();
@@ -683,6 +678,10 @@ void GuidingManager::UpdateAndRebuildTrees(D3D* d3d, const Heap* heap, const boo
             const auto cmdList = cmdListPtr.Get();
             {
                 m_sdTree.UploadBuffer(cmdList, &m_sdUploadHeap, m_cpuSdTree.data(), m_sdTreeNodeCount * sizeof(SdTreeNode));
+
+                m_linearAllocatorRW.Transition(cmdList, D3D12_RESOURCE_STATE_COPY_SOURCE);
+                m_linearAllocatorReadback.Transition(cmdList, D3D12_RESOURCE_STATE_COPY_DEST);
+                cmdList->CopyBufferRegion(m_linearAllocatorReadback.GetResource(), 0, m_linearAllocatorRW.GetResource(), 0, sizeof(LinearAllocator));
             }
             V(cmdList->Close());
             d3d->ExecuteCommandList(cmdList);
@@ -696,6 +695,15 @@ void GuidingManager::UpdateAndRebuildTrees(D3D* d3d, const Heap* heap, const boo
 #ifndef NDEBUG
         CheckForException(d3d, true, crashOnException);
 #endif
+    }
+
+    // Get new total node count
+    {
+        LinearAllocator allocatorData;
+        m_linearAllocatorReadback.Readback(&allocatorData);
+        m_quadHeapNodeCount = allocatorData.CurrentHeapIdx;
+
+        CherryAssert(m_quadHeapNodeCount > 0);
     }
 
     resetCounters(d3d);

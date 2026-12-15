@@ -102,7 +102,7 @@ void WriteAllUpdates(
     }
 }
 
-void PropagateFlux(RWStructuredBuffer<QuadTree> quadTrees, RWStructuredBuffer<QuadTreeNode> quadHeap, QuadTreeUpdate update)
+bool PropagateFlux(RWStructuredBuffer<QuadTree> quadTrees, RWStructuredBuffer<QuadTreeNode> quadHeap, QuadTreeUpdate update)
 {
     uint treeIdx = update.QuadTreeIdx;
     uint nodeIdx = quadTrees[treeIdx].RootNodeIdx;
@@ -112,20 +112,20 @@ void PropagateFlux(RWStructuredBuffer<QuadTree> quadTrees, RWStructuredBuffer<Qu
 		if (nodeIdx >= QUAD_TREE_HEAP_SIZE)
 		{
 			ThrowException(gLinearAllocator, AllocatorErrorCodes::eINVALID_NODE_IDX);
-			return;
+			return false;
 		}
 
         quadHeap[nodeIdx].Flux += update.FluxSample;
 
         if (quadHeap[nodeIdx].IsLeafNode)
-            return;
+            return true;
 
         nodeIdx = GetChildIdxFromUV(quadHeap[nodeIdx], update.UV);
     }
 
 	{
 		ThrowException(gLinearAllocator, AllocatorErrorCodes::eUPDATE_TOO_LARGE);
-		return;
+		return false;
 	}
 }
 
@@ -149,12 +149,15 @@ void PropagateAllFlux(
     for (uint i = start; i < end; i++)
     {
         QuadTreeUpdate update = quadUpdateListSorted[i];
+
         if (treeIdx != update.QuadTreeIdx)
         {
             ThrowException(gLinearAllocator, AllocatorErrorCodes::eTREE_IDX_MISMATCH);
             return;
         }
-        PropagateFlux(quadTrees, quadHeap, update);
+
+        if (!PropagateFlux(quadTrees, quadHeap, update))
+            return;
     }
 }
 
