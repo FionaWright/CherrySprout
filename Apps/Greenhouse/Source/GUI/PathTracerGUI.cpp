@@ -85,11 +85,40 @@ void PathTracer::GUI(GreenhouseConfig* config, bool& frameDirty)
                     ImGui::TableNextColumn();
                     ImGui::Text("%i / %i", value, max);
                 };
+                auto Rowf = [](const char* label, double bytes, double max)
+                {
+                    ImGui::TableNextRow();
+                    ImGui::TableNextColumn();
+                    ImGui::TextUnformatted(label);
+                    ImGui::TableNextColumn();
 
-                Row("Spatial-Tree Node Count", m_guidingManager.GetSdTreeNumNodes(), SD_TREE_MAX_NODES);
+                    double mBytes = (bytes / 1000.0) / 1000.0;
+                    double mBytesMax = (max / 1000.0) / 1000.0;
+                    ImGui::Text("%.3f MB / %.3f MB", mBytes, mBytesMax);
+                };
+                auto RowP = [](const char* label, uint32_t value, uint32_t max)
+                {
+                    ImGui::TableNextRow();
+                    ImGui::TableNextColumn();
+                    ImGui::TextUnformatted(label);
+                    ImGui::TableNextColumn();
+
+                    ImGui::Text("%.3f%%", 100.0f * value / float(max));
+                };
+
                 Row("Spatial-Tree Max Depth", m_guidingManager.GetSpatialTreeMaxDepth(), SD_TREE_MAX_DEPTH);
-                Row("Quad-Tree Count", m_guidingManager.GetQuadTreeCount(), MAX_QUAD_TREE_COUNT);
-                Row("Quad-Tree Heap Node Count", m_guidingManager.GetQuadHeapCount(), QUAD_TREE_HEAP_SIZE);
+                ImGui::TableNextRow();
+                RowP("Spatial-Tree Node", m_guidingManager.GetSdTreeNumNodes(), SD_TREE_MAX_NODES);
+                Row("Spatial-Tree Node", m_guidingManager.GetSdTreeNumNodes(), SD_TREE_MAX_NODES);
+                Rowf("Spatial-Tree Node (MB)", m_guidingManager.GetSdTreeNumNodes() * sizeof(SdTreeNode), SD_TREE_MAX_NODES * sizeof(SdTreeNode));
+                ImGui::TableNextRow();
+                RowP("Quad-Tree", m_guidingManager.GetQuadTreeCount(), MAX_QUAD_TREE_COUNT);
+                Row("Quad-Tree", m_guidingManager.GetQuadTreeCount(), MAX_QUAD_TREE_COUNT);
+                Rowf("Quad-Tree (MB)", m_guidingManager.GetQuadTreeCount() * sizeof(QuadTree), MAX_QUAD_TREE_COUNT * sizeof(QuadTree));
+                ImGui::TableNextRow();
+                RowP("Quad-Tree Heap", m_guidingManager.GetQuadHeapCount(), QUAD_TREE_HEAP_SIZE);
+                Row("Quad-Tree Heap", m_guidingManager.GetQuadHeapCount(), QUAD_TREE_HEAP_SIZE);
+                Rowf("Quad-Tree Heap (MB)", m_guidingManager.GetQuadHeapCount() * sizeof(QuadTreeNode), QUAD_TREE_HEAP_SIZE * sizeof(QuadTreeNode));
 
                 ImGui::EndTable();
             }

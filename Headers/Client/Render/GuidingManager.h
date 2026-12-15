@@ -30,7 +30,7 @@ class GuidingManager
 {
 public:
     void Init(const D3D* d3d, Heap* heap);
-    void ResetTrees(D3D* d3d, const Scene* scene, const std::vector<ObjectTransform>& transforms);
+    void ResetTrees(D3D* d3d, const Scene* scene);
     void UpdateAndRebuildTrees(D3D* d3d, const Heap* heap, bool updateSpatial, bool updateDirectional, bool crashOnException);
     void PropagateQuadTreeFlux(D3D* d3d, const Heap* heap, bool updateDirectional, bool crashOnException);
 
@@ -51,7 +51,8 @@ public:
     [[nodiscard]] uint32_t GetIterationIndex() const { return m_iterationIndex; }
 
 private:
-    void updateSdTreeNode(D3D* d3d, const Heap* heap, uint32_t channel, uint32_t nodeIdx, float splitVertexCountThreshold, bool crashOnException);
+    void subdivideSpatialNode(D3D* d3d, const Heap* heap, uint32_t nodeIdx, uint32_t channel, bool crashOnException);
+    void updateSpatialNode(D3D* d3d, const Heap* heap, uint32_t channel, uint32_t nodeIdx, float splitVertexCountThreshold, bool crashOnException);
     void resetCounters(D3D* d3d, bool isEndOfIteration);
 
     uint32_t m_iterationIndex = 0;

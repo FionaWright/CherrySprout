@@ -139,7 +139,7 @@ void TransformBounds(
     }
 }
 
-void GuidingManager::ResetTrees(D3D* d3d, const Scene* scene, const std::vector<ObjectTransform>& transforms)
+void GuidingManager::ResetTrees(D3D* d3d, const Scene* scene)
 {
     const size_t maxUploadSize = Align(m_sdTree.GetIntermediateSize(), 512) + 2 * Align(sizeof(QuadTreeNode), 512) + Align(m_quadTrees.GetIntermediateSize(), 512);
 
@@ -213,96 +213,118 @@ void GuidingManager::ResetTrees(D3D* d3d, const Scene* scene, const std::vector<
     resetCounters(d3d, true);
 }
 
-void GuidingManager::updateSdTreeNode(D3D* d3d, const Heap* heap, const uint32_t depth, const uint32_t nodeIdx, const float splitVertexCountThreshold, const bool crashOnException)
+void GuidingManager::subdivideSpatialNode(D3D* d3d, const Heap* heap, const uint32_t nodeIdx, const uint32_t channel, const bool crashOnException)
 {
+    CherryAssert(nodeIdx < SD_TREE_MAX_NODES);
+
     D12Resource* nextHeap = (m_iterationIndex & 1) == 0 ? &m_quadTreeHeapPong : &m_quadTreeHeapPing;
+    SdTreeNode& node = m_cpuSdTree.at(nodeIdx);
 
-    const uint32_t channel = depth % 3;
+#if !NDEBUG && DBG_GUIDING_PRINTING_ENABLED
+    Profiler::AddToStack("Guiding: Copy Quad-Tree");
+#endif
 
-    SdTreeNode& node = m_cpuSdTree[nodeIdx];
-    if (node.QuadTreeIdx != UINT_MAX)
+    // TODO: Add quad-tree required copies to a list and perform them all together? (How to make sure new quad tree idx is accurate?)
+
+    // Copy QuadTree
+    const auto cmdListPtr = d3d->GetAvailableCmdList(D3D12_COMMAND_LIST_TYPE_DIRECT);
+    const auto cmdList = cmdListPtr.Get();
     {
-        const SdTreeUpdate update = m_cpuSdTreeUpdates[node.QuadTreeIdx];
+        heap->Bind(cmdList);
+
+        cmdList->SetComputeRootSignature(m_rootSigCopyQuad.Get());
+        cmdList->SetPipelineState(m_pipelineCopyQuad.GetPSO());
+
+        CherryAssert(node.QuadTreeIdx < MAX_QUAD_TREE_COUNT);
+
+        CbvQuadTree cbv{};
+        cbv.QuadTreeIdx = node.QuadTreeIdx;
+        m_rootConstantsCopyQuad.Bind_Compute(cmdList, &cbv);
+
+        m_setCopyQuad.SetUAV_Buffer(d3d->GetDevice(), 0, 0, nextHeap, QUAD_TREE_HEAP_SIZE, sizeof(QuadTreeNode));
+        m_setCopyQuad.SetUAV_Buffer(d3d->GetDevice(), 0, 1, &m_linearAllocatorRW, 1, sizeof(LinearAllocator));
+        m_setCopyQuad.SetUAV_Buffer(d3d->GetDevice(), 0, 2, &m_quadTrees, MAX_QUAD_TREE_COUNT, sizeof(QuadTree));
+
+        m_setCopyQuad.TransitionAllSRVToShaderResource(cmdList);
+        m_setCopyQuad.SetDescriptorTables_Compute(cmdList);
+
+        cmdList->Dispatch(1, 1, 1);
+    }
+    V(cmdList->Close());
+    d3d->ExecuteCommandList(cmdList);
+
+#if !NDEBUG && DBG_GUIDING_PRINTING_ENABLED
+    Profiler::PopAndPrint();
+#endif
+
+#ifndef NDEBUG
+    CheckForException(d3d, true, crashOnException);
+#endif
+
+    const XMFLOAT3 range = node.MaxBounds - node.MinBounds;
+    const XMFLOAT3 mid = node.MinBounds + range * 0.5f;
+    const XMFLOAT3 splitMin = (InputChannel(channel) * mid) + (InputAntiChannel(channel) * node.MinBounds);
+    const XMFLOAT3 splitMax = (InputChannel(channel) * mid) + (InputAntiChannel(channel) * node.MaxBounds);
+
+    CherryAssert(mid.x >= node.MinBounds.x && mid.y >= node.MinBounds.y && mid.z >= node.MinBounds.z);
+    CherryAssert(node.MaxBounds.x >= mid.x && node.MaxBounds.y >= mid.y && node.MaxBounds.z >= mid.z);
+    CherryAssert(node.MaxBounds.x > node.MinBounds.x && node.MaxBounds.y > node.MinBounds.y && node.MaxBounds.z > node.MinBounds.z);
+
+    SdTreeNode child0{};
+    child0.QuadTreeIdx = node.QuadTreeIdx;
+    child0.MinBounds = node.MinBounds;
+    child0.MaxBounds = splitMax;
+    node.ChildIdx[0] = m_sdTreeNodeCount;
+    m_cpuSdTree[m_sdTreeNodeCount] = child0;
+    m_sdTreeNodeCount++;
+
+    SdTreeNode child1{};
+    child1.QuadTreeIdx = m_quadTreeCount;
+    child1.MinBounds = splitMin;
+    child1.MaxBounds = node.MaxBounds;
+    node.ChildIdx[1] = m_sdTreeNodeCount;
+    m_cpuSdTree[m_sdTreeNodeCount] = child1;
+    m_sdTreeNodeCount++;
+
+    m_cpuSdTreeUpdates[child0.QuadTreeIdx].NumVerticesOverIteration = m_cpuSdTreeUpdates[node.QuadTreeIdx].NumVerticesOverIteration / 2;
+    m_cpuSdTreeUpdates[child1.QuadTreeIdx].NumVerticesOverIteration = m_cpuSdTreeUpdates[node.QuadTreeIdx].NumVerticesOverIteration / 2;
+
+    node.QuadTreeIdx = UINT_MAX;
+}
+
+void GuidingManager::updateSpatialNode(D3D* d3d, const Heap* heap, const uint32_t depth, const uint32_t nodeIdx, const float splitVertexCountThreshold, const bool crashOnException)
+{
+    CherryAssert(depth <= QUAD_TREE_MAX_SEARCH_DEPTH);
+    const uint32_t quadTreeIdx = m_cpuSdTree[nodeIdx].QuadTreeIdx;
+
+    bool isLeafNode = quadTreeIdx != UINT_MAX;
+    if (isLeafNode)
+    {
+        const SdTreeUpdate update = m_cpuSdTreeUpdates[quadTreeIdx];
 
         const bool splitSpatialNode = static_cast<float>(update.NumVerticesOverIteration) > splitVertexCountThreshold;
         if (splitSpatialNode)
         {
-#if !NDEBUG && DBG_GUIDING_PRINTING_ENABLED
-            Profiler::AddToStack("Guiding: Copy Quad-Tree");
-#endif
+            const uint32_t channel = depth % 3;
 
-            // Copy QuadTree
-            const auto cmdListPtr = d3d->GetAvailableCmdList(D3D12_COMMAND_LIST_TYPE_DIRECT);
-            const auto cmdList = cmdListPtr.Get();
-            {
-                heap->Bind(cmdList);
-
-                cmdList->SetComputeRootSignature(m_rootSigCopyQuad.Get());
-                cmdList->SetPipelineState(m_pipelineCopyQuad.GetPSO());
-
-                CbvQuadTree cbv{};
-                cbv.QuadTreeIdx = node.QuadTreeIdx;
-                m_rootConstantsCopyQuad.Bind_Compute(cmdList, &cbv);
-
-                m_setCopyQuad.SetUAV_Buffer(d3d->GetDevice(), 0, 0, nextHeap, QUAD_TREE_HEAP_SIZE,
-                                            sizeof(QuadTreeNode));
-                m_setCopyQuad.SetUAV_Buffer(d3d->GetDevice(), 0, 1, &m_linearAllocatorRW, 1, sizeof(LinearAllocator));
-                m_setCopyQuad.SetUAV_Buffer(d3d->GetDevice(), 0, 2, &m_quadTrees, MAX_QUAD_TREE_COUNT,
-                                            sizeof(QuadTree));
-
-                m_setCopyQuad.TransitionAllSRVToShaderResource(cmdList);
-                m_setCopyQuad.SetDescriptorTables_Compute(cmdList);
-
-                cmdList->Dispatch(1, 1, 1);
-            }
-            V(cmdList->Close());
-            d3d->ExecuteCommandList(cmdList);
-            d3d->Flush();
-
-#if !NDEBUG && DBG_GUIDING_PRINTING_ENABLED
-            Profiler::PopAndPrint();
-#endif
-
-#ifndef NDEBUG
-            CheckForException(d3d, true, crashOnException);
-#endif
-
-            const XMFLOAT3 range = node.MaxBounds - node.MinBounds;
-            const XMFLOAT3 mid = node.MinBounds + range * 0.5f;
-            const XMFLOAT3 splitMin = (InputChannel(channel) * mid) + (InputAntiChannel(channel) * node.MinBounds);
-            const XMFLOAT3 splitMax = (InputChannel(channel) * mid) + (InputAntiChannel(channel) * node.MaxBounds);
-
-            CherryAssert(mid.x >= node.MinBounds.x && mid.y >= node.MinBounds.y && mid.z >= node.MinBounds.z);
-            CherryAssert(node.MaxBounds.x >= mid.x && node.MaxBounds.y >= mid.y && node.MaxBounds.z >= mid.z);
-            CherryAssert(node.MaxBounds.x > node.MinBounds.x && node.MaxBounds.y > node.MinBounds.y && node.MaxBounds.z > node.MinBounds.z);
-
-            SdTreeNode child0{};
-            child0.QuadTreeIdx = node.QuadTreeIdx;
-            child0.MinBounds = node.MinBounds;
-            child0.MaxBounds = splitMax;
-            node.ChildIdx[0] = m_sdTreeNodeCount;
-            m_cpuSdTree[m_sdTreeNodeCount] = child0;
-            m_sdTreeNodeCount++;
-
-            SdTreeNode child1{};
-            child1.QuadTreeIdx = m_quadTreeCount;
-            child1.MinBounds = splitMin;
-            child1.MaxBounds = node.MaxBounds;
-            node.ChildIdx[1] = m_sdTreeNodeCount;
-            m_cpuSdTree[m_sdTreeNodeCount] = child1;
-            m_sdTreeNodeCount++;
-
-            node.QuadTreeIdx = UINT_MAX;
+            subdivideSpatialNode(d3d, heap, nodeIdx, channel, crashOnException);
 
             m_quadTreeCount++;
             m_spatialTreeMaxDepth = std::max(m_spatialTreeMaxDepth, depth+1);
-        }
 
-        return;
+            if (UNLIMITED_S_DIV_PER_ITER_ENABLED)
+                isLeafNode = false;
+        }
     }
 
-    updateSdTreeNode(d3d, heap, depth+1, node.ChildIdx[0], splitVertexCountThreshold, crashOnException);
-    updateSdTreeNode(d3d, heap, depth+1, node.ChildIdx[1], splitVertexCountThreshold, crashOnException);
+    if (isLeafNode)
+        return;
+
+    const uint32_t childIdx0 = m_cpuSdTree[nodeIdx].ChildIdx[0];
+    const uint32_t childIdx1 = m_cpuSdTree[nodeIdx].ChildIdx[1];
+
+    updateSpatialNode(d3d, heap, depth+1, childIdx0, splitVertexCountThreshold, crashOnException);
+    updateSpatialNode(d3d, heap, depth+1, childIdx1, splitVertexCountThreshold, crashOnException);
 }
 
 void GuidingManager::CheckForException(D3D* d3d, const bool verbose, const bool crash)
@@ -350,6 +372,10 @@ void GuidingManager::resetCounters(D3D* d3d, const bool isEndOfIteration)
 #if !NDEBUG && DBG_GUIDING_PRINTING_ENABLED
     Profiler::AddToStack("Guiding: Reset Counters");
     CherryPrint("Guiding: Resetting Counters");
+#endif
+
+#ifndef NDEBUG
+    CheckForException(d3d, true, true);
 #endif
 
     LinearAllocator allocator{};
@@ -740,8 +766,9 @@ void GuidingManager::UpdateAndRebuildTrees(D3D* d3d, const Heap* heap, const boo
         {
             constexpr float c = 12000;
             const float splitVertexCountThreshold = c * std::exp2(0.5f * static_cast<float>(m_iterationIndex));
-            updateSdTreeNode(d3d, heap, 0, 0, splitVertexCountThreshold, crashOnException);
+            updateSpatialNode(d3d, heap, 0, 0, splitVertexCountThreshold, crashOnException);
 
+            d3d->Flush();
             const auto cmdListPtr = d3d->GetAvailableCmdList(D3D12_COMMAND_LIST_TYPE_DIRECT);
             const auto cmdList = cmdListPtr.Get();
             {
@@ -772,6 +799,7 @@ void GuidingManager::UpdateAndRebuildTrees(D3D* d3d, const Heap* heap, const boo
         m_quadHeapNodeCount = allocatorData.CurrentHeapIdx;
 
         CherryAssert(m_quadHeapNodeCount > 0);
+        CherryAssert(m_quadHeapNodeCount < QUAD_TREE_HEAP_SIZE);
     }
 
     resetCounters(d3d, true);

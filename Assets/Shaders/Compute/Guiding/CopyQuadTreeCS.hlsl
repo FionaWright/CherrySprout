@@ -24,7 +24,7 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
     QuadTree tree = gQuadTrees[gCBV.QuadTreeIdx];
 
     uint newTreeIdx = AllocateTree(gLinearAllocator);
-    if (newTreeIdx == UINT_MAX)
+    if (newTreeIdx >= MAX_QUAD_TREE_COUNT)
     {
 	    ThrowException(gLinearAllocator, AllocatorErrorCodes::eOOB_NODE_ALLOCATE);
 	    return;
@@ -32,7 +32,7 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
 
     QuadTreeNode rootNode = gQuadTreeHeap[tree.RootNodeIdx];
     uint newRootIdx = AllocateNode(gLinearAllocator);
-    if (newRootIdx == UINT_MAX)
+    if (newRootIdx >= QUAD_TREE_HEAP_SIZE)
     {
 	    ThrowException(gLinearAllocator, AllocatorErrorCodes::eOOB_NODE_ALLOCATE);
 	    return;

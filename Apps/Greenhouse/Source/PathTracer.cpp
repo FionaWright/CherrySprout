@@ -146,7 +146,7 @@ void PathTracer::LoadSceneData(D3D* d3d, UploadHeap* uploadHeapCBV, GreenHouseRe
         m_rtasBuilder.FlushAndBuild(d3d, scene, renderInfo.IsAnimationEnabled);
     }
 
-    m_guidingManager.ResetTrees(d3d, renderInfo.Scene, renderInfo.ObjectTransforms);
+    m_guidingManager.ResetTrees(d3d, renderInfo.Scene);
 
     m_set.SetUAV_Tex2D (d3d->GetDevice(), SPACE_U_DEFAULT, 0, &m_primal, m_primal.GetDesc().Format);
     m_set.SetUAV_Tex2D (d3d->GetDevice(), SPACE_U_DEFAULT, 1, m_gradientManager.GetGradientXF(), m_gradientManager.GetGradientXF()->GetDesc().Format);
@@ -297,7 +297,7 @@ void PathTracer::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const Gree
 
     if (m_guidingState == PathGuidingState::eReset)
     {
-        m_guidingManager.ResetTrees(d3d, renderInfo.Scene, renderInfo.ObjectTransforms);
+        m_guidingManager.ResetTrees(d3d, renderInfo.Scene);
         m_guidingState = PathGuidingState::eIdle;
     }
 
