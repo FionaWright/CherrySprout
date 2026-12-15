@@ -105,6 +105,40 @@ void GuidingManager::Init(const D3D* d3d, Heap* heap)
     }
 }
 
+void TransformBounds(
+    const XMFLOAT3& minBounds,
+    const XMFLOAT3& maxBounds,
+    const XMMATRIX& world,
+    XMFLOAT3& outMin,
+    XMFLOAT3& outMax)
+{
+    outMin = XMFLOAT3(INFINITY, INFINITY, INFINITY);
+    outMax = XMFLOAT3(-INFINITY, -INFINITY, -INFINITY);
+
+    for (int i = 0; i < 8; ++i)
+    {
+        XMFLOAT3 corner(
+            (i & 1) ? maxBounds.x : minBounds.x,
+            (i & 2) ? maxBounds.y : minBounds.y,
+            (i & 4) ? maxBounds.z : minBounds.z
+        );
+
+        XMVECTOR p = XMLoadFloat3(&corner);
+        p = XMVector3TransformCoord(p, world);
+
+        XMFLOAT3 transformed{};
+        XMStoreFloat3(&transformed, p);
+
+        outMin.x = std::min(outMin.x, transformed.x);
+        outMin.y = std::min(outMin.y, transformed.y);
+        outMin.z = std::min(outMin.z, transformed.z);
+
+        outMax.x = std::max(outMax.x, transformed.x);
+        outMax.y = std::max(outMax.y, transformed.y);
+        outMax.z = std::max(outMax.z, transformed.z);
+    }
+}
+
 void GuidingManager::ResetTrees(D3D* d3d, const Scene* scene, const std::vector<ObjectTransform>& transforms)
 {
     const size_t maxUploadSize = Align(m_sdTree.GetIntermediateSize(), 512) + 2 * Align(sizeof(QuadTreeNode), 512) + Align(m_quadTrees.GetIntermediateSize(), 512);
@@ -117,22 +151,35 @@ void GuidingManager::ResetTrees(D3D* d3d, const Scene* scene, const std::vector<
 
     for (uint32_t i = 0; i < scene->CPU.ObjectCount; i++)
     {
-        const float radiusMag = scene->CPU.Objects[i].BoundingSphereRadius * std::sqrt(3);
-        XMFLOAT3 min = transforms[i].Position - XMFLOAT3(radiusMag, radiusMag, radiusMag);
-        XMFLOAT3 max = transforms[i].Position + XMFLOAT3(radiusMag, radiusMag, radiusMag);
+        XMFLOAT3 objectMin{}, objectMax{};
+        TransformBounds(
+            scene->CPU.Objects[i].MinBounds,
+            scene->CPU.Objects[i].MaxBounds,
+            scene->CPU.Objects[i].M,
+            objectMin,
+            objectMax
+        );
 
-        minBounds.x = std::min(min.x, minBounds.x);
-        minBounds.y = std::min(min.y, minBounds.y);
-        minBounds.z = std::min(min.z, minBounds.z);
-        maxBounds.x = std::max(max.x, maxBounds.x);
-        maxBounds.y = std::max(max.y, maxBounds.y);
-        maxBounds.z = std::max(max.z, maxBounds.z);
+        minBounds.x = std::min(objectMin.x, minBounds.x);
+        minBounds.y = std::min(objectMin.y, minBounds.y);
+        minBounds.z = std::min(objectMin.z, minBounds.z);
+        maxBounds.x = std::max(objectMax.x, maxBounds.x);
+        maxBounds.y = std::max(objectMax.y, maxBounds.y);
+        maxBounds.z = std::max(objectMax.z, maxBounds.z);
     }
+
+    constexpr float PADDING = 0.5f;
+    minBounds.x -= PADDING;
+    minBounds.y -= PADDING;
+    minBounds.z -= PADDING;
+    maxBounds.x += PADDING;
+    maxBounds.y += PADDING;
+    maxBounds.z += PADDING;
 
     const auto cmdListPtr = d3d->GetAvailableCmdList(D3D12_COMMAND_LIST_TYPE_DIRECT);
     const auto cmdList = cmdListPtr.Get();
     {
-        SdTreeNode root;
+        SdTreeNode root{};
         root.QuadTreeIdx = 0;
         root.MinBounds = minBounds;
         root.MaxBounds = maxBounds;
@@ -140,7 +187,7 @@ void GuidingManager::ResetTrees(D3D* d3d, const Scene* scene, const std::vector<
 
         m_cpuSdTree[0] = root;
 
-        QuadTreeNode rootQuad;
+        QuadTreeNode rootQuad{};
         rootQuad.QuadTreeIdx = 0;
         rootQuad.Flux = 0.0f;
         rootQuad.IsLeafNode = true;
@@ -149,7 +196,7 @@ void GuidingManager::ResetTrees(D3D* d3d, const Scene* scene, const std::vector<
         m_quadTreeHeapPing.UploadBuffer(cmdList, &uploadHeap, &rootQuad, sizeof(QuadTreeNode));
         m_quadTreeHeapPong.UploadBuffer(cmdList, &uploadHeap, &rootQuad, sizeof(QuadTreeNode));
 
-        QuadTree quadTree;
+        QuadTree quadTree{};
         quadTree.RootNodeIdx = 0;
         m_quadTrees.UploadBuffer(cmdList, &uploadHeap, &quadTree, sizeof(QuadTree));
     }
@@ -173,7 +220,7 @@ void GuidingManager::updateSdTreeNode(D3D* d3d, const Heap* heap, uint32_t chann
     if (node.QuadTreeIdx != UINT_MAX)
     {
         const SdTreeUpdate update = m_cpuSdTreeUpdates[node.QuadTreeIdx];
-        if (update.NumVertices > splitVertexCountThreshold)
+        if (static_cast<float>(update.NumVertices) > splitVertexCountThreshold)
         {
 #if !NDEBUG && DBG_GUIDING_PRINTING_ENABLED
             Profiler::AddToStack("Guiding: Copy Quad-Tree");
@@ -188,7 +235,7 @@ void GuidingManager::updateSdTreeNode(D3D* d3d, const Heap* heap, uint32_t chann
                 cmdList->SetComputeRootSignature(m_rootSigCopyQuad.Get());
                 cmdList->SetPipelineState(m_pipelineCopyQuad.GetPSO());
 
-                CbvQuadTree cbv;
+                CbvQuadTree cbv{};
                 cbv.QuadTreeIdx = node.QuadTreeIdx;
                 m_rootConstantsCopyQuad.Bind_Compute(cmdList, &cbv);
 
@@ -224,7 +271,7 @@ void GuidingManager::updateSdTreeNode(D3D* d3d, const Heap* heap, uint32_t chann
             CherryAssert(node.MaxBounds.x >= mid.x && node.MaxBounds.y >= mid.y && node.MaxBounds.z >= mid.z);
             CherryAssert(node.MaxBounds.x > node.MinBounds.x && node.MaxBounds.y > node.MinBounds.y && node.MaxBounds.z > node.MinBounds.z);
 
-            SdTreeNode child0;
+            SdTreeNode child0{};
             child0.QuadTreeIdx = node.QuadTreeIdx;
             child0.MinBounds = node.MinBounds;
             child0.MaxBounds = splitMax;
@@ -232,7 +279,7 @@ void GuidingManager::updateSdTreeNode(D3D* d3d, const Heap* heap, uint32_t chann
             m_cpuSdTree[m_sdTreeNodeCount] = child0;
             m_sdTreeNodeCount++;
 
-            SdTreeNode child1;
+            SdTreeNode child1{};
             child1.QuadTreeIdx = m_quadTreeCount;
             child1.MinBounds = splitMin;
             child1.MaxBounds = node.MaxBounds;
@@ -275,19 +322,19 @@ void GuidingManager::CheckForException(D3D* d3d, const bool verbose, const bool 
     d3d->ExecuteCommandList(cmdList);
     d3d->Flush();
 
-    LinearAllocator allocatorData;
+    LinearAllocator allocatorData{};
     m_linearAllocatorReadback.Readback(&allocatorData);
 
 #if !NDEBUG && DBG_GUIDING_PRINTING_ENABLED
     if (verbose)
         CherryPrint("Guiding Allocator: Heap=" << allocatorData.CurrentHeapIdx << ", Tree=" << allocatorData.CurrentTreeIdx << ", Update=" << allocatorData.CurrentUpdateIdx);
 
-    if (allocatorData.ErrorCode != static_cast<uint32_t>(AllocatorErrorCodes::eNoError))
-        CherryPrint("[ERROR] Path Guiding Allocator Exception Thrown! Error Code: " << s_allocatorErrorCodeNames[static_cast<uint32_t>(allocatorData.ErrorCode)]);
-
     if (verbose)
         Profiler::PopAndPrint();
 #endif
+
+    if (allocatorData.ErrorCode != static_cast<uint32_t>(AllocatorErrorCodes::eNoError))
+        CherryPrint("[ERROR] Path Guiding Allocator Exception Thrown! Error Code: " << s_allocatorErrorCodeNames[static_cast<uint32_t>(allocatorData.ErrorCode)]);
 
     if (crash)
         CherryAssert(allocatorData.ErrorCode == static_cast<uint32_t>(AllocatorErrorCodes::eNoError));
@@ -303,14 +350,14 @@ void GuidingManager::resetCounters(D3D* d3d)
     {
         uint32_t uploadHeapSize = 0;
 
-        LinearAllocator allocator;
+        LinearAllocator allocator{};
         allocator.CurrentHeapIdx = 0;
         allocator.CurrentUpdateIdx = 0;
         allocator.CurrentTreeIdx = m_quadTreeCount;
         allocator.ErrorCode = static_cast<uint32_t>(AllocatorErrorCodes::eNoError);
         uploadHeapSize += Align(256, sizeof(LinearAllocator));
 
-        BucketInfo bucketInfo;
+        BucketInfo bucketInfo{};
         bucketInfo.Offset = 0;
         bucketInfo.Cursor = 0;
         const std::vector<BucketInfo> buckets(m_quadTreeCount, bucketInfo);
@@ -374,15 +421,11 @@ void GuidingManager::PropagateQuadTreeFlux(D3D* d3d, const Heap* heap, const boo
         numQuadTreeUpdates = allocatorData.CurrentUpdateIdx;
 
 #if DBG_GUIDING_PRINTING_ENABLED
-        CherryPrint(
-            "Guiding Allocator: Heap=" << allocatorData.CurrentHeapIdx << ", Tree=" << allocatorData.CurrentTreeIdx <<
-            ", Update=" << allocatorData.CurrentUpdateIdx);
+        CherryPrint("Guiding Allocator: Heap=" << allocatorData.CurrentHeapIdx << ", Tree=" << allocatorData.CurrentTreeIdx << ", Update=" << allocatorData.CurrentUpdateIdx);
+#endif
 
         if (allocatorData.ErrorCode != static_cast<uint32_t>(AllocatorErrorCodes::eNoError))
-            CherryPrint(
-            "[ERROR] Path Guiding Allocator Exception Thrown! Error Code: " << s_allocatorErrorCodeNames[static_cast<
-                uint32_t>(allocatorData.ErrorCode)]);
-#endif
+            CherryPrint("[ERROR] Path Guiding Allocator Exception Thrown! Error Code: " << s_allocatorErrorCodeNames[static_cast<uint32_t>(allocatorData.ErrorCode)]);
 
         if (crashOnException)
             CherryAssert(allocatorData.ErrorCode == static_cast<uint32_t>(AllocatorErrorCodes::eNoError));
@@ -458,7 +501,7 @@ void GuidingManager::PropagateQuadTreeFlux(D3D* d3d, const Heap* heap, const boo
 
                 CherryAssert(m_quadHeapNodeCount > 0);
 
-                CbvQuadTree cbv;
+                CbvQuadTree cbv{};
                 cbv.HeapNodeCount = m_quadHeapNodeCount;
                 m_rootConstantsPropagate.Bind_Compute(cmdList, &cbv);
 
@@ -537,7 +580,7 @@ void GuidingManager::UpdateAndRebuildTrees(D3D* d3d, const Heap* heap, const boo
 
         m_sdTreeUpdatesReadback.Readback(m_cpuSdTreeUpdates.data());
 
-        LinearAllocator allocatorData;
+        LinearAllocator allocatorData{};
         m_linearAllocatorReadback.Readback(&allocatorData);
         numQuadTreeUpdates = allocatorData.CurrentUpdateIdx;
 
@@ -699,7 +742,7 @@ void GuidingManager::UpdateAndRebuildTrees(D3D* d3d, const Heap* heap, const boo
 
     // Get new total node count
     {
-        LinearAllocator allocatorData;
+        LinearAllocator allocatorData{};
         m_linearAllocatorReadback.Readback(&allocatorData);
         m_quadHeapNodeCount = allocatorData.CurrentHeapIdx;
 

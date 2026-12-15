@@ -5,6 +5,37 @@
 #ifndef CHERRYSPROUT_IMPORTER_H
 #define CHERRYSPROUT_IMPORTER_H
 
+#pragma warning(push)
+#pragma warning(disable : 4244 4305 4996 4267 4003)
+
+#include "pxr/usd/usd/stage.h"
+#include "pxr/usd/usd/primRange.h"
+#include "pxr/usd/usdGeom/mesh.h"
+#include "pxr/usd/usdGeom/xformCache.h"
+#include "pxr/usd/usdGeom/primvarsAPI.h"
+#include "pxr/usd/usdGeom/primvar.h"
+#include "pxr/usd/usdGeom/pointInstancer.h"
+#include "pxr/usd/usdGeom/metrics.h"
+#include "pxr/usd/usdLux/lightAPI.h"
+#include "pxr/usd/usdLux/distantLight.h"
+#include "pxr/usd/usdShade/shader.h"
+#include "pxr/usd/usdShade/tokens.h"
+#include "pxr/usd/usdShade/material.h"
+#include "pxr/usd/usdShade/materialBindingAPI.h"
+#include "pxr/base/gf/matrix4d.h"
+#include "pxr/base/gf/matrix4f.h"
+#include "pxr/base/gf/rotation.h"
+#include "pxr/base/gf/vec3f.h"
+#include "pxr/base/tf/token.h"
+#include "pxr/usd/sdf/assetPath.h"
+#include <pxr/usd/usdSkel/cache.h>
+#include <pxr/usd/usdSkel/root.h>
+#include <pxr/usd/usdSkel/skeleton.h>
+#include <pxr/usd/usdSkel/animation.h>
+#include <pxr/usd/usdSkel/bindingAPI.h>
+
+#pragma warning(pop)
+
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -30,6 +61,8 @@ namespace SceneLoaderUSD
         int SkeletonIndex = -1;
 
         float BoundingSphereRadius = -1.0f;
+        pxr::GfVec3f MinBounds;
+        pxr::GfVec3f MaxBounds;
     };
 
     struct ImporterSkeleton

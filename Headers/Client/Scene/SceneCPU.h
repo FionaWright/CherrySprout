@@ -32,7 +32,9 @@ struct Object
     uint32_t MegaBufferBoneOffset{};
     uint32_t BoneCount{};
 
-    float BoundingSphereRadius;
+    float BoundingSphereRadius = -1;
+    DirectX::XMFLOAT3 MinBounds{};
+    DirectX::XMFLOAT3 MaxBounds{};
 };
 
 struct ObjectTransform

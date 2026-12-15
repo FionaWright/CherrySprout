@@ -166,13 +166,15 @@ void SceneLoaderUSD::Process(const char* usdPath, const ImporterContext& importe
         );
 
         obj.BoundingSphereRadius = impObj.BoundingSphereRadius;
+        memcpy(&obj.MinBounds, &impObj.MinBounds, sizeof(float)*3);
+        memcpy(&obj.MaxBounds, &impObj.MaxBounds, sizeof(float)*3);
 
         DirectX::XMVECTOR S;
         DirectX::XMVECTOR _1;
         DirectX::XMVECTOR _2;
         if (DirectX::XMMatrixDecompose(&S, &_1, &_2, obj.M))
         {
-            DirectX::XMFLOAT3 scale;
+            DirectX::XMFLOAT3 scale{};
             DirectX::XMStoreFloat3(&scale, S);
             const float maxScale = std::max(scale.x, std::max(scale.y, scale.z));
             obj.BoundingSphereRadius *= maxScale;

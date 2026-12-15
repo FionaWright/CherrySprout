@@ -145,6 +145,8 @@ namespace SceneLoaderUSD
         std::vector<int> MaterialIndices;
         std::vector<VertexBoneWeights> BoneWeights;
         float BoundingSphereRadius;
+        pxr::GfVec3f MinBounds;
+        pxr::GfVec3f MaxBounds;
     };
 
     inline ExtractedBuffers ExtractGeometry(const pxr::UsdPrim& prim, const std::unordered_map<std::string, size_t>& matPathToIdxMap, const bool flip, std::string& materialDebugName)
@@ -195,6 +197,8 @@ namespace SceneLoaderUSD
         }
 
         buffers.BoundingSphereRadius = -1.0f;
+        buffers.MinBounds = pxr::GfVec3f(INFINITY);
+        buffers.MaxBounds = pxr::GfVec3f(-INFINITY);
 
         struct PxrVertex
         {
@@ -325,6 +329,11 @@ namespace SceneLoaderUSD
 
                     float radius = pxrv.Position.GetLength();
                     buffers.BoundingSphereRadius = std::max(buffers.BoundingSphereRadius, radius);
+                    for (uint32_t c = 0; c < 3; ++c)
+                    {
+                        buffers.MinBounds[c] = std::min(buffers.MinBounds[c], pxrv.Position[c]);
+                        buffers.MaxBounds[c] = std::max(buffers.MaxBounds[c], pxrv.Position[c]);
+                    }
 
                     Vertex vertex;
                     memcpy(&vertex.Position, &pxrv.Position, sizeof(float) * 3);
