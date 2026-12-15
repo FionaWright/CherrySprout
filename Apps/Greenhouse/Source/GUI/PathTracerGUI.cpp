@@ -56,6 +56,11 @@ void PathTracer::GUI(GreenhouseConfig* config, bool& frameDirty)
             if (disableGUI)
                 ImGui::EndDisabled();
 
+            if (disableGUI && ImGui::Button("Cancel##PG"))
+            {
+                m_guidingState = PathGuidingState::eIdle;
+            }
+
             const float percent = 100.0f * m_guidingManager.GetIterationIndex() / 126.0f;
             ImGui::Text("Iteration: %i / %i  (%.1f%%)", m_guidingManager.GetIterationIndex(), 126, percent);
 
