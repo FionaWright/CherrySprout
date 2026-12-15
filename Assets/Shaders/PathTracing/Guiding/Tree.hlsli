@@ -121,10 +121,11 @@ uint GetChildIdxFromUV(QuadTreeNode node, float2 uv)
     return UINT_MAX;
 }
 
-void EvaluateQuadTree(StructuredBuffer<QuadTreeNode> quadHeap, QuadTreeNode node, float3 wi, out float flux, out float pdf)
+void EvaluateQuadTree(StructuredBuffer<QuadTreeNode> quadHeap, QuadTreeNode node, float3 wi, out float flux, out float pdf, out uint depth)
 {
     flux = NAN;
     pdf = NAN;
+    depth = 0;
 
     if (IsExceptionThrown(gLinearAllocator))
         return;
@@ -137,6 +138,7 @@ void EvaluateQuadTree(StructuredBuffer<QuadTreeNode> quadHeap, QuadTreeNode node
         {
             flux = node.Flux;
             pdf = beta * (1.0f / (4.0f * PI));
+            depth = k;
             return;
         }
 
@@ -288,7 +290,8 @@ float EvaluateFullTree(
 
         float flux;
         float pdf;
-        EvaluateQuadTree(quadHeap, rootNode, wi, flux, pdf);
+        uint depth;
+        EvaluateQuadTree(quadHeap, rootNode, wi, flux, pdf, depth);
 
         return pdf;
     }
@@ -310,7 +313,7 @@ void SampleQuadTree(
     out float3 wi,
     out float pdf) { wi = NAN; pdf = NAN; }
 uint GetChildIdxFromUV(QuadTreeNode node, float2 uv) { return UINT_MAX; }
-void EvaluateQuadTree(StructuredBuffer<QuadTreeNode> quadHeap, QuadTreeNode node, float3 wi, out float flux, out float pdf) { flux = NAN; pdf = NAN; }
+void EvaluateQuadTree(StructuredBuffer<QuadTreeNode> quadHeap, QuadTreeNode node, float3 wi, out float flux, out float pdf, out uint depth) { flux = NAN; pdf = NAN; depth = UINT_MAX; }
 void EvaluateSpatialTree(StructuredBuffer<SdTreeNode> sdTree, float3 hitPos, bool throwOobException, out uint quadTreeIdx) { quadTreeIdx = UINT_MAX; }
 void SampleFullTree(
     StructuredBuffer<SdTreeNode> sdTree,
