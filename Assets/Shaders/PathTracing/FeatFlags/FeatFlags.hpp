@@ -12,11 +12,11 @@ static constexpr auto s_defaultFeatFlagsCORE = static_cast<FeatFlagsCORE>(
         //eCORE_JitterPerFrame |
         eCORE_Accumulation |
         eCORE_NormalMaps |
-        eCORE_EnvironmentMap |
-        //eCORE_Transmission |
+        //eCORE_EnvironmentMap |
+        eCORE_Transmission |
         //eCORE_NEE |
         //eCORE_FireflyThreshold |
-        //eCORE_Emission |
+        eCORE_Emission |
         eCORE_Punctuals |
         eCORE_AliasTables |
         //eCORE_RussianRoulette
@@ -34,6 +34,8 @@ static constexpr auto s_defaultFeatFlagsADV = static_cast<FeatFlagsADV>(
         //eADV_RestirDI |
         eADV_RestirMis |
         eADV_PathGuiding |
+        eADV_GuidingSpatialStochasticFilter |
+        eADV_GuidingDirFilter |
         //eADV_RestirGI |
         eADV_RestirTargetVisibility
         //eADV_RestirPT |

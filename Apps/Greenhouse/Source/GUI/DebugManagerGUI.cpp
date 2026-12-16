@@ -224,6 +224,10 @@ void DebugManager::GUI(PathTracerConfig& config, bool& ptFrameDirty)
                 {
                     ImGui::Indent(IM_GUI_INDENTATION/2);
 
+                    std::string btnLabel = std::string("Copy all values##") + std::to_string(i);
+                    const bool copyAll = ImGui::Button(btnLabel.c_str());
+                    std::string fullCopyString = "";
+
                     char buf[64];
 
                     constexpr float MIN_ROW_HEIGHT = 20.0f;
@@ -252,6 +256,9 @@ void DebugManager::GUI(PathTracerConfig& config, bool& ptFrameDirty)
                             if (ImGui::IsItemClicked())
                                 ImGui::SetClipboardText(std::string(buf).substr(0, std::string(buf).find('#')).c_str());
 
+                            if (copyAll)
+                                fullCopyString += "   " + std::string(key) + ": " + std::string(buf).substr(0, std::string(buf).find('#')) + "\n";
+
                             rowIncrementer++;
                         };
 
@@ -266,6 +273,9 @@ void DebugManager::GUI(PathTracerConfig& config, bool& ptFrameDirty)
                             ImGui::Selectable(buf);
                             if (ImGui::IsItemClicked())
                                 ImGui::SetClipboardText(std::string(buf).substr(0, std::string(buf).find('#')).c_str());
+
+                            if (copyAll)
+                                fullCopyString += "   " + std::string(key) + ": " + std::string(buf).substr(0, std::string(buf).find('#')) + "\n";
 
                             rowIncrementer++;
                         };
@@ -288,6 +298,9 @@ void DebugManager::GUI(PathTracerConfig& config, bool& ptFrameDirty)
                             ImGui::Selectable(buf);
                             if (ImGui::IsItemClicked())
                                 ImGui::SetClipboardText(std::string(buf).substr(0, std::string(buf).find('#')).c_str());
+
+                            if (copyAll)
+                                fullCopyString += "   " + std::string(key) + ": " + std::string(buf).substr(0, std::string(buf).find('#')) + "\n";
 
                             ImGui::TableSetColumnIndex(2);
                             if (isAssignedValue)
@@ -317,6 +330,9 @@ void DebugManager::GUI(PathTracerConfig& config, bool& ptFrameDirty)
                             if (ImGui::IsItemClicked())
                                 ImGui::SetClipboardText(std::string(buf).substr(0, std::string(buf).find('#')).c_str());
 
+                            if (copyAll)
+                                fullCopyString += "   " + std::string(key) + ": " + std::string(buf).substr(0, std::string(buf).find('#')) + "\n";
+
                             ImGui::TableSetColumnIndex(2);
                             if (isAssignedValue)
                             {
@@ -334,6 +350,12 @@ void DebugManager::GUI(PathTracerConfig& config, bool& ptFrameDirty)
                             const std::string fullLabel = lab + std::string("##section-") + std::to_string(rowIncrementer);
                             rowIncrementer++;
 
+                            if (copyAll)
+                            {
+                                fullCopyString += std::string("Header: ") + lab + "\n";
+                                return true;
+                            }
+
                             return ImGui::TreeNodeEx(fullLabel.c_str(), ImGuiTreeNodeFlags_SpanAllColumns);
                         };
 
@@ -350,7 +372,8 @@ void DebugManager::GUI(PathTracerConfig& config, bool& ptFrameDirty)
                             RowBool("Is Terminal Ray", m_cpuPathDump[i].PathState.GetPathFlag(eIsTerminalRay));
                             RowBool("Last Ray Was Dirac", m_cpuPathDump[i].PathState.GetPathFlag(eLastRayWasDirac));
                             RowFloat("LastBxdfPdf", m_cpuPathDump[i].PathState.LastBxdfPdf, true);
-                            ImGui::TreePop();
+                            if (!copyAll)
+                                ImGui::TreePop();
                         }
 
                         if (RowSection("Path Vertex Info"))
@@ -371,7 +394,8 @@ void DebugManager::GUI(PathTracerConfig& config, bool& ptFrameDirty)
                             RowFloat3("Direct", m_cpuPathDump[i].PathVertex.DirectContribution, true);
                             RowFloat("PDF BxDF", m_cpuPathDump[i].PathVertex.PDF_BXDF, true);
                             RowFloat("PDF NEE", m_cpuPathDump[i].PathVertex.PDF_NEE, true);
-                            ImGui::TreePop();
+                            if (!copyAll)
+                                ImGui::TreePop();
                         }
 
                         std::string currentHeader;
@@ -393,7 +417,7 @@ void DebugManager::GUI(PathTracerConfig& config, bool& ptFrameDirty)
 
                                 if (currentHeader != newHeader)
                                 {
-                                    if (!currentHeader.empty() && currentHeaderOpen)
+                                    if (!copyAll && !currentHeader.empty() && currentHeaderOpen)
                                         ImGui::TreePop();
 
                                     currentHeader = newHeader;
@@ -402,13 +426,13 @@ void DebugManager::GUI(PathTracerConfig& config, bool& ptFrameDirty)
                             }
                             else if (!currentHeader.empty())
                             {
-                                if (currentHeaderOpen)
+                                if (!copyAll && currentHeaderOpen)
                                     ImGui::TreePop();
                                 currentHeader = "";
                                 currentHeaderOpen = false;
                             }
 
-                            if (!currentHeader.empty() && !currentHeaderOpen)
+                            if (!copyAll && !currentHeader.empty() && !currentHeaderOpen)
                                 continue;
 
                             if (value.x == value.y && value.x == value.z)
@@ -417,10 +441,13 @@ void DebugManager::GUI(PathTracerConfig& config, bool& ptFrameDirty)
                                 RowFloat3(name.c_str(), value, isAssignedValue);
                         }
 
-                        if (!currentHeader.empty() && currentHeaderOpen)
+                        if (!copyAll && !currentHeader.empty() && currentHeaderOpen)
                             ImGui::TreePop();
 
                         ImGui::EndTable();
+
+                        if (copyAll)
+                            ImGui::SetClipboardText(fullCopyString.c_str());
                     }
 
                     ImGui::Unindent(IM_GUI_INDENTATION/2);

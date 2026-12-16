@@ -483,14 +483,16 @@ void GuidingManager::PropagateQuadTreeFlux(D3D* d3d, const Heap* heap, const boo
 
         if (crashOnException)
             CherryAssert(allocatorData.ErrorCode == static_cast<uint32_t>(AllocatorErrorCodes::eNoError));
-        CherryAssert(numQuadTreeUpdates > 0);
 
 #if !NDEBUG && DBG_GUIDING_PRINTING_ENABLED
+        if (numQuadTreeUpdates == 0)
+            CherryPrint("[WARNING] No Quad Tree updates were found, is this a very difficult to sample scene?");
+
         Profiler::PopAndPrint();
 #endif
     }
 
-    if (updateDirectional)
+    if (updateDirectional && numQuadTreeUpdates > 0)
     {
         // Sort updates
         {
@@ -642,13 +644,14 @@ void GuidingManager::UpdateAndRebuildTrees(D3D* d3d, const Heap* heap, const boo
         uint32_t totalQuadTreeUpdates = 0;
         for (uint32_t i = 0; i < m_quadTreeCount; i++)
             totalQuadTreeUpdates += m_cpuSdTreeUpdates[i].NumQuadTreeUpdates;
-        CherryAssert(totalQuadTreeUpdates == allocatorData.CurrentUpdateIdx);
+        CherryAssert(totalQuadTreeUpdates == numQuadTreeUpdates);
         CherryAssert(m_quadTreeCount == allocatorData.CurrentTreeIdx);
-        CherryAssert(totalQuadTreeUpdates > 0);
 
 #if !NDEBUG && DBG_GUIDING_PRINTING_ENABLED
-        CherryPrint(
-            "Guiding Allocator: Heap=" << allocatorData.CurrentHeapIdx << ", Tree=" << allocatorData.CurrentTreeIdx << ", Update=" << allocatorData.CurrentUpdateIdx);
+        if (numQuadTreeUpdates == 0)
+            CherryPrint("[WARNING] No Quad Tree updates were found, is this a very difficult to sample scene?");
+
+        CherryPrint("Guiding Allocator: Heap=" << allocatorData.CurrentHeapIdx << ", Tree=" << allocatorData.CurrentTreeIdx << ", Update=" << allocatorData.CurrentUpdateIdx);
 
         if (allocatorData.ErrorCode != static_cast<uint32_t>(AllocatorErrorCodes::eNoError))
             CherryPrint("[ERROR] Path Guiding Allocator Exception Thrown! Error Code: " << s_allocatorErrorCodeNames[static_cast<uint32_t>(allocatorData.ErrorCode)]);
@@ -658,12 +661,12 @@ void GuidingManager::UpdateAndRebuildTrees(D3D* d3d, const Heap* heap, const boo
 
         if (crashOnException)
             CherryAssert(allocatorData.ErrorCode == static_cast<uint32_t>(AllocatorErrorCodes::eNoError));
-        CherryAssert(numQuadTreeUpdates > 0);
     }
 
     if (updateDirectional)
     {
         // Sort updates
+        if (numQuadTreeUpdates > 0)
         {
 #if !NDEBUG && DBG_GUIDING_PRINTING_ENABLED
             Profiler::AddToStack("Guiding: Sort Updates");
@@ -726,7 +729,7 @@ void GuidingManager::UpdateAndRebuildTrees(D3D* d3d, const Heap* heap, const boo
 
                 CherryAssert(m_quadTreeCount > 0);
 
-                m_setPropagate.SetSRV_Buffer(d3d->GetDevice(), 0, 0, &m_quadTreeUpdatesSorted, numQuadTreeUpdates, sizeof(QuadTreeUpdate));
+                m_setPropagate.SetSRV_Buffer(d3d->GetDevice(), 0, 0, &m_quadTreeUpdatesSorted, std::max(1ull, numQuadTreeUpdates), sizeof(QuadTreeUpdate));
                 m_setPropagate.SetSRV_Buffer(d3d->GetDevice(), 0, 1, &m_bucketInfo, m_quadTreeCount, sizeof(BucketInfo));
                 m_setPropagate.SetSRV_Buffer(d3d->GetDevice(), 0, 2, &m_sdTreeUpdatesRW, m_quadTreeCount, sizeof(SdTreeUpdate));
                 m_setPropagate.SetUAV_Buffer(d3d->GetDevice(), 0, 0, &m_linearAllocatorRW, 1, sizeof(LinearAllocator));

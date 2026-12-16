@@ -231,6 +231,14 @@ inline std::vector<SceneConfig> s_sceneConfigs = {
         .CameraPitchYaw = {0.0f, 0.0f},
         .SceneScale = 10.0f
     },
+
+    {
+        .Name = "Cornell Caustic",
+        .Filepath = "Scenes/USD/Cornell/CornellCaustic.usdc",
+        .CameraPosition = {0.093079, 1.183231, -2.560323},
+        .CameraPitchYaw = {0.111301, 0.025632},
+        .SceneScale = 1.0f
+    },
 };
 
 #endif

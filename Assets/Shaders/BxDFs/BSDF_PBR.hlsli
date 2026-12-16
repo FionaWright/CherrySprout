@@ -17,7 +17,7 @@ float GetReflectProb(float iorCurrent, float iorNext, float WdV)
 {
     if (FEAT_DBG(ForceReflect))
         return 1.0f;
-    else if (CheckTIR(iorCurrent, iorNext, abs(WdV)))
+    else if (CheckTIR(iorCurrent, iorNext, saturate(abs(WdV))))
         return 1.0f;
     else if (FEAT_DBG(ForceRefract))
         return 0.0f;
@@ -116,7 +116,7 @@ BxdfSample BxDF::Sample(
         }
         else
         {
-            TransmissiveLobe_Sample(hitInfo, mm, V_s, N_s, H_s, iorNCurrent, iorNNext, L_s, eval.Radiance, eval.PDF);
+            TransmissiveLobe_Sample(hitInfo, mm, V_s, N_s, H_s, iorNCurrent, iorNNext, L_s, eval.Radiance, eval.PDF, sample.IsDirac);
 
             sample.Lobe = LobeTag::eTransmissiveRefract;
 

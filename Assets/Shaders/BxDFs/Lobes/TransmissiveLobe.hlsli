@@ -12,9 +12,12 @@ void TransmissiveLobe_Sample(
 
         out float3 L_s,
         out float3 f,
-        out float pdf
+        out float pdf,
+        out bool isDiracDelta
     )
 {
+    isDiracDelta = false;
+
     float eta = nCurrent / nNext;
     float eta2 = eta * eta;
 
@@ -60,10 +63,11 @@ void TransmissiveLobe_Sample(
     //if (!hitInfo.IsEntering)
     //    f *= exp(-sigmaA * hitInfo.RayT);
 
-    // TODO: Wrong
-    if (false && hitInfo.Mat.Roughness < EPSILON)
+    if (hitInfo.Mat.Roughness < ROUGHNESS_DIRAC_THRESHOLD)
     {
+        isDiracDelta = true;
         f = (1 - F) * eta;
+        pdf = 1.0f;
         return;
     }
 
@@ -100,6 +104,17 @@ void TransmissiveLobe_Evaluate(
     float NdV = SSpaceCosTheta(V_s);
     float NdH = SSpaceCosTheta(H_s);
 
+    if (hitInfo.Mat.Roughness < ROUGHNESS_DIRAC_THRESHOLD)
+    {
+        float3 expectedL = refract(-V_s, H_s, eta);
+        float alignment = dot(normalize(L_s), normalize(expectedL));
+        bool isAligned = alignment > 1.0f - 1e-5f;
+
+        f = isAligned ? 1.0f : 0.0f;
+        pdf = 1;
+        return;
+    }
+
     bool sameHemisphere = LdH * VdH >= 0;
     if (sameHemisphere)
     {
@@ -125,13 +140,6 @@ void TransmissiveLobe_Evaluate(
     // TODO
     //if (!hitInfo.IsEntering)
     //    f *= exp(-sigmaA * hitInfo.RayT);
-
-    // TODO: Wrong
-    if (false && hitInfo.Mat.Roughness < EPSILON)
-    {
-        f = (1 - F) * eta;
-        return;
-    }
 
     f = (1 - F) * D * G * hitInfo.Mat.TransmissionColor;
     f *= (abs(VdH) / abs(NdV)) * (abs(LdH) / abs(NdL));

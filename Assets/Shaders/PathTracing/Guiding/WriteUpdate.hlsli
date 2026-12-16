@@ -167,6 +167,9 @@ void WriteUpdate(
         InterlockedAdd(sdUpdateList[quadTreeIdx].NumVerticesOverIteration, 1, _);
         InterlockedAdd(sdUpdateList[quadTreeIdx].NumVerticesOverSample, 1, _);
 
+        if (flux <= 0.0f)
+            return;
+
         if (FEAT_ADV(GuidingDirFilter))
             WriteQuadUpdateFiltered(quadTrees, quadHeap, quadUpdateList, sdUpdateList, quadTreeIdx, wi, flux);
         else
@@ -210,12 +213,9 @@ void WriteAllUpdates(
 
         PathVertexInfo vInfo = vList.Array[i];
 
-        float flux = Luminance(radiance);
-        if (flux <= 0.0f)
-            break;
-
         radiance /= max(1e-6f, vInfo.PDF_BXDF);
 
+        float flux = Luminance(radiance);
         WriteUpdate(rngInfo, sdTree, quadTrees, quadHeap, sdUpdateList, quadUpdateList, vInfo.Position, vInfo.Wi, flux);
 
         radiance *= vInfo.IndirectContribution; // TODO: Multiply indirect before? Could also be valid?
@@ -229,9 +229,18 @@ void WriteQuadUpdate(
     uint quadTreeIdx,
     float3 wi,
     float flux) { }
+void WriteQuadUpdateFiltered(
+    StructuredBuffer<QuadTree> quadTrees,
+    StructuredBuffer<QuadTreeNode> quadHeap,
+    RWStructuredBuffer<QuadTreeUpdate> quadUpdateList,
+    RWStructuredBuffer<SdTreeUpdate> sdUpdateList,
+    uint quadTreeIdx,
+    float3 wi,
+    float flux) { }
 void WriteUpdate(
     inout RngInfo rngInfo,
     StructuredBuffer<SdTreeNode> sdTree,
+    StructuredBuffer<QuadTree> quadTrees,
     StructuredBuffer<QuadTreeNode> quadHeap,
     RWStructuredBuffer<SdTreeUpdate> sdUpdateList,
     RWStructuredBuffer<QuadTreeUpdate> quadUpdateList,
@@ -241,6 +250,7 @@ void WriteUpdate(
 void WriteAllUpdates(
     inout RngInfo rngInfo,
     StructuredBuffer<SdTreeNode> sdTree,
+    StructuredBuffer<QuadTree> quadTrees,
     StructuredBuffer<QuadTreeNode> quadHeap,
     RWStructuredBuffer<SdTreeUpdate> sdUpdateList,
     RWStructuredBuffer<QuadTreeUpdate> quadUpdateList,
