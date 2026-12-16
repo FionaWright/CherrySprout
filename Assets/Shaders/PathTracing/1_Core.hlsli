@@ -54,7 +54,7 @@ void Core(uint2 pixelCoord)
 
         for (uint i = 0; i < gSettings.SPP; i++)
         {
-            const RngInfo rngInfo = InitializeRngInfo(pixelCoord, i, gSettings.FrameIdx, gSettings.Seed);
+            RngInfo rngInfo = InitializeRngInfo(pixelCoord, i, gSettings.FrameIdx, gSettings.Seed);
             DBG_OUTPUT1(Rand01_Const(rngInfo), RNG);
 
             PathSample pathSample = SamplePath(rngInfo, pixelCoord);
@@ -64,7 +64,7 @@ void Core(uint2 pixelCoord)
 
             if (FEAT_ADV(PathGuiding) && gSettings.IsPathGuidingUpdatesEnabled)
             {
-                WriteAllUpdates(gSdTree, gSdUpdateList, gQuadTreeUpdateList, pathSample.VertexList);
+                WriteAllUpdates(rngInfo, gSdTree, gSdUpdateList, gQuadTreeUpdateList, pathSample.VertexList);
             }
 
             if (FEAT_ADV(GradientDomain))

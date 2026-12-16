@@ -36,6 +36,7 @@ void WriteQuadUpdate(
 }
 
 void WriteUpdate(
+    inout RngInfo rngInfo,
     StructuredBuffer<SdTreeNode> sdTree,
     RWStructuredBuffer<SdTreeUpdate> sdUpdateList,
     RWStructuredBuffer<QuadTreeUpdate> quadUpdateList,
@@ -47,7 +48,10 @@ void WriteUpdate(
         return;
 
     uint quadTreeIdx;
-    EvaluateSpatialTree(sdTree, hitPos, true, quadTreeIdx); // TODO: Could be cached in vertex info?
+    if (FEAT_ADV(GuidingSpatialStochasticFilter))
+        EvaluateSpatialTreeStochasticFiltered(rngInfo, sdTree, hitPos, true, quadTreeIdx);
+    else
+        EvaluateSpatialTree(sdTree, hitPos, true, quadTreeIdx);
 
     if (quadTreeIdx != UINT_MAX)
     {
@@ -67,6 +71,7 @@ void WriteUpdate(
 
 // TODO: Russian roulette messes this up
 void WriteAllUpdates(
+    inout RngInfo rngInfo,
     StructuredBuffer<SdTreeNode> sdTree,
     RWStructuredBuffer<SdTreeUpdate> sdUpdateList,
     RWStructuredBuffer<QuadTreeUpdate> quadUpdateList,
@@ -98,9 +103,9 @@ void WriteAllUpdates(
 
         radiance /= max(1e-6f, vInfo.PDF_BXDF);
 
-        WriteUpdate(sdTree, sdUpdateList, quadUpdateList, vInfo.Position, vInfo.Wi, flux);
+        WriteUpdate(rngInfo, sdTree, sdUpdateList, quadUpdateList, vInfo.Position, vInfo.Wi, flux);
 
-        radiance *= vInfo.IndirectContribution; // TODO: Multiple indirect before? Could also be valid?
+        radiance *= vInfo.IndirectContribution; // TODO: Multiply indirect before? Could also be valid?
     }
 }
 
@@ -350,6 +355,7 @@ void WriteQuadUpdate(
     float3 wi,
     float flux) { }
 void WriteUpdate(
+    inout RngInfo rngInfo,
     StructuredBuffer<SdTreeNode> sdTree,
     RWStructuredBuffer<SdTreeUpdate> sdUpdateList,
     RWStructuredBuffer<QuadTreeUpdate> quadUpdateList,
@@ -357,6 +363,7 @@ void WriteUpdate(
     float3 wi,
     float flux) { }
 void WriteAllUpdates(
+    inout RngInfo rngInfo,
     StructuredBuffer<SdTreeNode> sdTree,
     RWStructuredBuffer<SdTreeUpdate> sdUpdateList,
     RWStructuredBuffer<QuadTreeUpdate> quadUpdateList,

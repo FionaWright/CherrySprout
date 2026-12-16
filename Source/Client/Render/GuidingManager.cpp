@@ -764,8 +764,7 @@ void GuidingManager::UpdateAndRebuildTrees(D3D* d3d, const Heap* heap, const boo
 
         // Update SD-Tree
         {
-            constexpr float c = 12000;
-            const float splitVertexCountThreshold = c * std::exp2(0.5f * static_cast<float>(m_iterationIndex));
+            const float splitVertexCountThreshold = GUIDING_SPATIAL_SPLIT_C * std::exp2(0.5f * static_cast<float>(m_iterationIndex));
             updateSpatialNode(d3d, heap, 0, 0, splitVertexCountThreshold, crashOnException);
 
             d3d->Flush();

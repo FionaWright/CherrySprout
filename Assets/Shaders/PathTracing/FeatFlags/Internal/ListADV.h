@@ -20,3 +20,4 @@ FLAG_PROCESS(AreaRestirRobust, true)
 FLAG_PROCESS(RestirMis, true)
 
 FLAG_PROCESS(PathGuiding, true)
+FLAG_PROCESS(GuidingSpatialStochasticFilter, true)
