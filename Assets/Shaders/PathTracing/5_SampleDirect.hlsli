@@ -23,6 +23,7 @@ float3 SampleDirectLighting(
     float shadowFactor = 0.0f;
 
     float3 radiance = 0.0f;
+    float3 lightDirection = 0.0f;
     float lightDistance = INF;
     float pdf_nee = 1.0f;
     float pdf_bxdf = 1.0f;
@@ -41,10 +42,12 @@ float3 SampleDirectLighting(
 
         E_direct += radiance;
         lightSample = lightSE.LightSample;
+        lightDistance = lightSE.LightEval.Distance;
+        lightDirection = lightSE.LightEval.Direction;
     }
     else
     {
-        radiance = SampleNEE(rng, hitInfo, gSettings.DirectNumSamples, wo, lightSample, lightDistance, shadowFactor, pdf_nee, pdf_bxdf, mis_nee);
+        radiance = SampleNEE(rng, hitInfo, gSettings.DirectNumSamples, wo, lightSample, lightDistance, lightDirection, shadowFactor, pdf_nee, pdf_bxdf, mis_nee);
 
         if (FEAT_DBG(NeeTestRevaluate))
         {
@@ -68,6 +71,7 @@ float3 SampleDirectLighting(
         vInfo.PDF_NEE = pdf_nee;
         vInfo.PDF_BXDF_at_NEE = pdf_bxdf;
         vInfo.MIS_NEE = mis_nee;
+        vInfo.NeeDirection = lightDirection;
     }
 
     if (FEAT_CORE(Transient))

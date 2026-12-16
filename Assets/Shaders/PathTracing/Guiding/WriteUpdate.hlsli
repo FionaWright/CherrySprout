@@ -12,6 +12,7 @@
 #include "PathTracing/Guiding/Tree.hlsli"
 #include "Utils/HlslUtils.hlsli"
 #include "Utils/Debug/NaNTests.hlsli"
+#include "PathTracing/NEE/SampleLight.hlsli"
 
 #define MAX_STACK_SIZE 512
 #include "Utils/Stack.hlsli"
@@ -63,6 +64,7 @@ void WriteQuadUpdateFiltered(
     uint depth;
     EvaluateQuadTreeNode(quadHeap, rootNode, wi, leafNode, pdf, depth);
 
+    // TODO: Saturate footprint and bounds? Otherwise total weights doesn't always sum to 1
     float2 minFootPrint = uv - leafNode.Width * 0.5f;
     float2 maxFootPrint = uv + leafNode.Width * 0.5f;
 
@@ -81,7 +83,7 @@ void WriteQuadUpdateFiltered(
         return;
     }
 
-    for (int k = 0; k < QUAD_TREE_MAX_SEARCH_DEPTH; k++)
+    for (int k = 0; k < QUAD_TREE_MAX_SEARCH_DEPTH; k++) // TODO: Doesn't represent depth anymore
     {
         if (stack.IsEmpty())
             return;
@@ -150,7 +152,9 @@ void WriteUpdate(
     RWStructuredBuffer<QuadTreeUpdate> quadUpdateList,
     float3 hitPos,
     float3 wi,
-    float flux)
+    float flux,
+    float3 neeWi,
+    float neeFlux)
 {
     if (IsExceptionThrown(gLinearAllocator))
         return;
@@ -174,6 +178,14 @@ void WriteUpdate(
             WriteQuadUpdateFiltered(quadTrees, quadHeap, quadUpdateList, sdUpdateList, quadTreeIdx, wi, flux);
         else
             WriteQuadUpdate(quadUpdateList, sdUpdateList, quadTreeIdx, wi, flux);
+
+        if (FEAT_CORE(NEE))
+        {
+            if (FEAT_ADV(GuidingDirFilter))
+                WriteQuadUpdateFiltered(quadTrees, quadHeap, quadUpdateList, sdUpdateList, quadTreeIdx, neeWi, neeFlux);
+            else
+                WriteQuadUpdate(quadUpdateList, sdUpdateList, quadTreeIdx, neeWi, neeFlux);
+        }
         return;
     }
 
@@ -206,6 +218,9 @@ void WriteAllUpdates(
 
     float3 radiance = vList.Array[vList.NumVertices - 1].DirectContribution;
 
+    if (FEAT_CORE(NEE))
+        radiance *= vList.Array[vList.NumVertices - 1].MIS_NEE;
+
     for (int i = vList.NumVertices - 2; i >= 0; i--)
     {
         DBG_SET_CURRENT_RAY_DEPTH(i);
@@ -213,10 +228,22 @@ void WriteAllUpdates(
 
         PathVertexInfo vInfo = vList.Array[i];
 
+        float neeFlux = NAN;
+        float3 neeWi = NAN;
+        if (FEAT_CORE(NEE))
+        {
+            float3 neeRadiance = vInfo.ShadowFactor * vInfo.DirectContribution;
+            neeRadiance /= max(1e-6f, vInfo.PDF_NEE);
+            neeRadiance *= vInfo.MIS_NEE;
+
+            neeFlux = Luminance(neeRadiance);
+            neeWi = vInfo.NeeDirection;
+        }
+
         radiance /= max(1e-6f, vInfo.PDF_BXDF);
 
         float flux = Luminance(radiance);
-        WriteUpdate(rngInfo, sdTree, quadTrees, quadHeap, sdUpdateList, quadUpdateList, vInfo.Position, vInfo.Wi, flux);
+        WriteUpdate(rngInfo, sdTree, quadTrees, quadHeap, sdUpdateList, quadUpdateList, vInfo.Position, vInfo.Wi, flux, neeWi, neeFlux);
 
         radiance *= vInfo.IndirectContribution; // TODO: Multiply indirect before? Could also be valid?
     }
@@ -246,7 +273,9 @@ void WriteUpdate(
     RWStructuredBuffer<QuadTreeUpdate> quadUpdateList,
     float3 hitPos,
     float3 wi,
-    float flux) { }
+    float flux,
+    float3 neeWi,
+    float neeFlux) { }
 void WriteAllUpdates(
     inout RngInfo rngInfo,
     StructuredBuffer<SdTreeNode> sdTree,

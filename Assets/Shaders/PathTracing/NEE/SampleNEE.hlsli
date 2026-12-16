@@ -14,6 +14,7 @@ float3 SampleNEE(
 
     out LightSample lightSample,
     out float lightDistance,
+    out float3 wi,
     out float shadowFactor,
     out float pdf_nee,
     out float pdf_bxdf,
@@ -28,6 +29,7 @@ float3 SampleNEE(
     lightSample = SampleLight(rng, hitInfo.HitPos, lightEval);
 
     lightDistance = lightEval.Distance;
+    wi = lightEval.Direction;
 
     float NdL = dot(hitInfo.Ns_ff, lightEval.Direction);
     if (NdL < 0.0f || length(lightEval.Radiance) == 0.0f)
@@ -74,7 +76,8 @@ float3 SampleNEE(
     LightSample _1;
     float _2;
     float _3;
-    return SampleNEE(rng, hitInfo, numSamples, wo, _1, _2, _3, pdf_nee, pdf_bxdf, mis);
+    float3 _4;
+    return SampleNEE(rng, hitInfo, numSamples, wo, _1, _2, _4, _3, pdf_nee, pdf_bxdf, mis);
 }
 
 float3 EvaluateNEE(
@@ -159,6 +162,7 @@ float3 SampleNEE(
 
     out LightSample lightSample,
     out float lightDistance,
+    out float3 wi,
     out float shadowFactor,
     out float pdf_nee,
     out float pdf_bxdf,

@@ -130,6 +130,10 @@ void PathTracer::GUI(GreenhouseConfig* config, bool& frameDirty)
                 RowP("Quad-Tree Heap", m_guidingManager.GetQuadHeapCount(), QUAD_TREE_HEAP_SIZE);
                 Row("Quad-Tree Heap", m_guidingManager.GetQuadHeapCount(), QUAD_TREE_HEAP_SIZE);
                 Rowf("Quad-Tree Heap (MB)", m_guidingManager.GetQuadHeapCount() * sizeof(QuadTreeNode), QUAD_TREE_HEAP_SIZE * sizeof(QuadTreeNode));
+                ImGui::TableNextRow();
+                RowP("Quad-Tree Updates", m_guidingManager.GetQuadTreeUpdateCount(), QUAD_TREE_MAX_UPDATES);
+                Row("Quad-Tree Updates", m_guidingManager.GetQuadTreeUpdateCount(), QUAD_TREE_MAX_UPDATES);
+                Rowf("Quad-Tree Updates (MB)", m_guidingManager.GetQuadTreeUpdateCount() * sizeof(QuadTreeUpdate), QUAD_TREE_MAX_UPDATES * sizeof(QuadTreeUpdate));
 
                 ImGui::EndTable();
             }

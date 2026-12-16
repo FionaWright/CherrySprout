@@ -540,6 +540,8 @@ void D3D::Flush()
 
     fence = Signal(D3D12_COMMAND_LIST_TYPE_COPY);
     WaitForSignal(fence, D3D12_COMMAND_LIST_TYPE_COPY);
+
+    V(m_device->GetDeviceRemovedReason());
 }
 
 void D3D::WaitForSignal(const UINT64 fence, const D3D12_COMMAND_LIST_TYPE type)

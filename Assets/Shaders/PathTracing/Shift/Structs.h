@@ -44,6 +44,9 @@ struct PathVertexInfo
 
     hlsl::float3 InitialBeta;
     float p2;
+
+    hlsl::float3 NeeDirection; // TODO: Only for path guiding, keep separate?
+    float p;
 };
 
 struct PathVertexList

@@ -47,6 +47,7 @@ public:
     [[nodiscard]] uint32_t GetQuadTreeCount() const { return m_quadTreeCount; }
     [[nodiscard]] uint32_t GetQuadHeapCount() const { return m_quadHeapNodeCount; }
     [[nodiscard]] uint32_t GetSpatialTreeMaxDepth() const { return m_spatialTreeMaxDepth; }
+    [[nodiscard]] uint32_t GetQuadTreeUpdateCount() const { return m_numQuadTreeUpdates; }
 
     [[nodiscard]] uint32_t GetIterationIndex() const { return m_iterationIndex; }
 
@@ -60,6 +61,7 @@ private:
     uint32_t m_sdTreeNodeCount = 1;
     uint32_t m_quadHeapNodeCount = 1;
     uint32_t m_spatialTreeMaxDepth = 1;
+    uint32_t m_numQuadTreeUpdates = 0;
 
     D12Resource m_sdTree;
     D12Resource m_quadTrees;
