@@ -49,7 +49,7 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
 	    return;
 	}
 
-    for (uint k = 0; k < COPY_QUAD_TREE_MAX_NODE_COUNT; k++)
+    for (uint k = 0; k < COPY_QUAD_TREE_MAX_ITERATIONS; k++)
     {
         if (stack.IsEmpty())
             return;

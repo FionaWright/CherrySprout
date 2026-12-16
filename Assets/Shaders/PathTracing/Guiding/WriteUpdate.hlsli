@@ -64,12 +64,11 @@ void WriteQuadUpdateFiltered(
     uint depth;
     EvaluateQuadTreeNode(quadHeap, rootNode, wi, leafNode, pdf, depth);
 
-    // TODO: Saturate footprint and bounds? Otherwise total weights doesn't always sum to 1
-    float2 minFootPrint = uv - leafNode.Width * 0.5f;
-    float2 maxFootPrint = uv + leafNode.Width * 0.5f;
+    float2 minFootPrint = saturate(uv - leafNode.Width * 0.5f);
+    float2 maxFootPrint = saturate(uv + leafNode.Width * 0.5f);
 
     float footPrintArea = (maxFootPrint.x - minFootPrint.x) * (maxFootPrint.y - minFootPrint.y);
-    if (footPrintArea <= 0.0f)
+    if (footPrintArea < 1e-8f)
         return;
 
     QuadTreeUpdate update = INIT0(QuadTreeUpdate);
@@ -83,7 +82,7 @@ void WriteQuadUpdateFiltered(
         return;
     }
 
-    for (int k = 0; k < QUAD_TREE_MAX_SEARCH_DEPTH; k++) // TODO: Doesn't represent depth anymore
+    for (int k = 0; k < WRITE_QUAD_FILTERED_MAX_ITERATIONS; k++)
     {
         if (stack.IsEmpty())
             return;
@@ -92,7 +91,6 @@ void WriteQuadUpdateFiltered(
 
         if (node.IsLeafNode)
         {
-            // TODO: Updates should be sorted according to node idx, will improve perf and make code simpler
             float2 psuedoUV = node.MinBounds + node.Width * 0.5f;
 
             float overlapArea = OverlappingSquareArea(minFootPrint, maxFootPrint, node.MinBounds, node.Width);
@@ -171,15 +169,15 @@ void WriteUpdate(
         InterlockedAdd(sdUpdateList[quadTreeIdx].NumVerticesOverIteration, 1, _);
         InterlockedAdd(sdUpdateList[quadTreeIdx].NumVerticesOverSample, 1, _);
 
-        if (flux <= 0.0f)
-            return;
+        if (flux > 0.0f)
+        {
+            if (FEAT_ADV(GuidingDirFilter))
+                WriteQuadUpdateFiltered(quadTrees, quadHeap, quadUpdateList, sdUpdateList, quadTreeIdx, wi, flux);
+            else
+                WriteQuadUpdate(quadUpdateList, sdUpdateList, quadTreeIdx, wi, flux);
+        }
 
-        if (FEAT_ADV(GuidingDirFilter))
-            WriteQuadUpdateFiltered(quadTrees, quadHeap, quadUpdateList, sdUpdateList, quadTreeIdx, wi, flux);
-        else
-            WriteQuadUpdate(quadUpdateList, sdUpdateList, quadTreeIdx, wi, flux);
-
-        if (FEAT_CORE(NEE))
+        if (FEAT_CORE(NEE) && neeFlux > 0.0f)
         {
             if (FEAT_ADV(GuidingDirFilter))
                 WriteQuadUpdateFiltered(quadTrees, quadHeap, quadUpdateList, sdUpdateList, quadTreeIdx, neeWi, neeFlux);
@@ -208,8 +206,6 @@ void WriteAllUpdates(
     if (IsExceptionThrown(gLinearAllocator))
         return;
 
-    // TODO: NEE
-
     if (vList.NumVertices >= MAX_RAY_DEPTH)
     {
         ThrowException(gLinearAllocator, AllocatorErrorCodes::eTOO_MANY_VERTICES);
@@ -220,6 +216,8 @@ void WriteAllUpdates(
 
     if (FEAT_CORE(NEE))
         radiance *= vList.Array[vList.NumVertices - 1].MIS_NEE;
+
+    uint numNeeUpdateWrites = 0;
 
     for (int i = vList.NumVertices - 2; i >= 0; i--)
     {
@@ -238,6 +236,13 @@ void WriteAllUpdates(
 
             neeFlux = Luminance(neeRadiance);
             neeWi = vInfo.NeeDirection;
+
+#ifdef MAX_NEE_UPDATES_PER_FRAME
+            if (numNeeUpdateWrites >= MAX_NEE_UPDATES_PER_FRAME)
+                neeFlux = 0.0f;
+            else
+                numNeeUpdateWrites++;
+#endif
         }
 
         radiance /= max(1e-6f, vInfo.PDF_BXDF);

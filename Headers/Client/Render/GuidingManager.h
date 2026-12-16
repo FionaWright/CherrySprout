@@ -86,7 +86,7 @@ private:
     RootSig m_rootSigBucketSort;
     DescriptorSet m_setBucketSort;
 
-    Pipeline m_pipelinePropagateAndRebuild;
+    Pipeline m_pipelineRebuild;
     Pipeline m_pipelinePropagate;
     RootSig m_rootSigPropagate;
     DescriptorSet m_setPropagate;

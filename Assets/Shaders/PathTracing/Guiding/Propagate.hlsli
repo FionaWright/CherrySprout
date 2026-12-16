@@ -59,6 +59,8 @@ void PropagateAllFlux(
     if (start == end)
         return;
 
+    end = min(end, start + MAX_UPDATES_PER_TREE_SEARCHED);
+
     for (uint i = start; i < end; i++)
     {
         QuadTreeUpdate update = quadUpdateListSorted[i];
@@ -91,6 +93,8 @@ void PropagateAllFluxIntoNode(
 
     if (start == end)
         return;
+
+    end = min(end, start + MAX_UPDATES_PER_TREE_SEARCHED);
 
     float2 minBounds = quadHeap[nodeIdx].MinBounds;
     float2 maxBounds = quadHeap[nodeIdx].MinBounds + quadHeap[nodeIdx].Width;
@@ -144,7 +148,7 @@ void RebuildTree(
 		return;
 	}
 
-	for (uint k = 0; k < REBUILD_QUAD_TREE_MAX_NODE_COUNT; k++)
+	for (uint k = 0; k < REBUILD_QUAD_TREE_MAX_ITERATIONS; k++)
     {
 		if (stack.IsEmpty())
 			return;
@@ -206,8 +210,9 @@ void RebuildTree(
 
         QuadTreeNode oldNode = quadHeap[pair.OldIdx];
 
+        // TODO: Pruning condition ?
 #if PRUNING_ENABLED
-        bool pruneChildren = totalFlux1Percent == 0.0f || oldNode.Flux < 0.5f * totalFlux1Percent; // TODO
+        bool pruneChildren = totalFlux1Percent == 0.0f || oldNode.Flux < 0.5f * totalFlux1Percent;
         if (pruneChildren)
         {
             quadHeapNext[pair.NewIdx].IsLeafNode = true;
@@ -225,6 +230,12 @@ void RebuildTree(
         for (uint i = 0; i < 4; i++)
         {
             uint oldChildIdx = oldNode.ChildIdx[i];
+            if (oldChildIdx >= QUAD_TREE_HEAP_SIZE)
+            {
+                ThrowException(gLinearAllocator, AllocatorErrorCodes::eINVALID_NODE_IDX);
+                return;
+            }
+
             QuadTreeNode oldChild = quadHeap[oldChildIdx];
 
             uint newChildIdx = AllocateNode(gLinearAllocator);

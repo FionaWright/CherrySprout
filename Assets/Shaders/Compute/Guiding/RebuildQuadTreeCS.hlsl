@@ -26,6 +26,5 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
     if (treeIdx >= treeCount)
         return;
 
-    PropagateAllFlux(gQuadTreeUpdateListSorted, gBucketInfo, gSdUpdateList, gQuadTrees, gQuadTreeHeap, treeIdx);
     RebuildTree(gQuadTrees, gQuadTreeHeap, gQuadTreeHeapNext, treeIdx);
 }
