@@ -31,8 +31,8 @@ void WriteQuadUpdate(
 
     QuadTreeUpdate update = INIT0(QuadTreeUpdate);
     update.QuadTreeIdx = quadTreeIdx;
-    update.UV = CylinderToSquare(cylinder.x, cylinder.y);
-    update.FluxSample = flux;
+    update.UV_or_MinFootprint = CylinderToSquare(cylinder.x, cylinder.y);
+    update.Irradiance = flux;
 
 	uint idx = AllocateUpdate(gLinearAllocator);
     quadUpdateList[idx] = update;
@@ -64,81 +64,24 @@ void WriteQuadUpdateFiltered(
     uint depth;
     EvaluateQuadTreeNode(quadHeap, rootNode, wi, leafNode, pdf, depth);
 
-    float2 minFootPrint = saturate(uv - leafNode.Width * 0.5f);
-    float2 maxFootPrint = saturate(uv + leafNode.Width * 0.5f);
+    float2 minFootprint = saturate(uv - leafNode.Width * 0.5f);
+    float2 maxFootprint = saturate(uv + leafNode.Width * 0.5f);
 
-    float footPrintArea = (maxFootPrint.x - minFootPrint.x) * (maxFootPrint.y - minFootPrint.y);
+    float footPrintArea = (maxFootprint.x - minFootprint.x) * (maxFootprint.y - minFootprint.y);
     if (footPrintArea < 1e-8f)
         return;
 
     QuadTreeUpdate update = INIT0(QuadTreeUpdate);
     update.QuadTreeIdx = quadTreeIdx;
+    update.UV_or_MinFootprint = minFootprint;
+    update.FootprintWidth = leafNode.Width;
+    update.Irradiance = flux / footPrintArea;
 
-    // Pushed nodes are confirmed within the footprint, but have had updates yet
-    Stack<QuadTreeNode> stack = CreateStack<QuadTreeNode>();
-    if (!stack.Push(rootNode))
-    {
-        ThrowException(gLinearAllocator, AllocatorErrorCodes::eSTACK_OVERFLOW);
-        return;
-    }
+    uint idx = AllocateUpdate(gLinearAllocator);
+    quadUpdateList[idx] = update;
 
-    for (int k = 0; k < WRITE_QUAD_FILTERED_MAX_ITERATIONS; k++)
-    {
-        if (stack.IsEmpty())
-            return;
-
-        QuadTreeNode node = stack.Pop();
-
-        if (node.IsLeafNode)
-        {
-            float2 psuedoUV = node.MinBounds + node.Width * 0.5f;
-
-            float overlapArea = OverlappingSquareArea(minFootPrint, maxFootPrint, node.MinBounds, node.Width);
-            float areaFraction = overlapArea / footPrintArea;
-
-            if (overlapArea <= 0.0f)
-            {
-                ThrowException(gLinearAllocator, AllocatorErrorCodes::eMISTAKEN_WITHIN_FOOTPRINT);
-                return;
-            }
-
-            update.UV = psuedoUV;
-            update.FluxSample = flux * areaFraction;
-
-            uint idx = AllocateUpdate(gLinearAllocator);
-            quadUpdateList[idx] = update;
-
-            uint _;
-            InterlockedAdd(sdUpdateList[quadTreeIdx].NumQuadTreeUpdates, 1, _);
-            continue;
-        }
-
-        if (node.Flux == 0.0f)
-            continue;
-
-        [unroll]
-        for (uint i = 0; i < 4; i++)
-        {
-            QuadTreeNode child = quadHeap[node.ChildIdx[i]];
-
-            float2 childMax = child.MinBounds + child.Width;
-            bool overlaps = all(child.MinBounds < maxFootPrint) && all(childMax > minFootPrint);
-
-            if (overlaps)
-            {
-                if (!stack.Push(child))
-                {
-                    ThrowException(gLinearAllocator, AllocatorErrorCodes::eSTACK_OVERFLOW);
-                    return;
-                }
-            }
-        }
-    }
-
-    {
-        ThrowException(gLinearAllocator, AllocatorErrorCodes::eQUAD_TREE_SEARCH_LIMIT_REACHED);
-        return;
-    }
+    uint _;
+    InterlockedAdd(sdUpdateList[quadTreeIdx].NumQuadTreeUpdates, 1, _);
 }
 
 void WriteUpdate(
@@ -217,8 +160,6 @@ void WriteAllUpdates(
     if (FEAT_CORE(NEE))
         radiance *= vList.Array[vList.NumVertices - 1].MIS_NEE;
 
-    uint numNeeUpdateWrites = 0;
-
     for (int i = vList.NumVertices - 2; i >= 0; i--)
     {
         DBG_SET_CURRENT_RAY_DEPTH(i);
@@ -236,13 +177,6 @@ void WriteAllUpdates(
 
             neeFlux = Luminance(neeRadiance);
             neeWi = vInfo.NeeDirection;
-
-#ifdef MAX_NEE_UPDATES_PER_FRAME
-            if (numNeeUpdateWrites >= MAX_NEE_UPDATES_PER_FRAME)
-                neeFlux = 0.0f;
-            else
-                numNeeUpdateWrites++;
-#endif
         }
 
         radiance /= max(1e-6f, vInfo.PDF_BXDF);

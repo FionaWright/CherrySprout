@@ -15,6 +15,8 @@
 #define MAX_STACK_SIZE 512
 #include "Utils/Stack.hlsli"
 
+// TODO
+/*
 bool PropagateFlux(RWStructuredBuffer<QuadTree> quadTrees, RWStructuredBuffer<QuadTreeNode> quadHeap, QuadTreeUpdate update)
 {
     uint treeIdx = update.QuadTreeIdx;
@@ -28,12 +30,12 @@ bool PropagateFlux(RWStructuredBuffer<QuadTree> quadTrees, RWStructuredBuffer<Qu
 			return false;
 		}
 
-        quadHeap[nodeIdx].Flux += update.FluxSample;
+        quadHeap[nodeIdx].Flux += update.Irradiance;
 
         if (quadHeap[nodeIdx].IsLeafNode)
             return true;
 
-        nodeIdx = GetChildIdxFromUV(quadHeap[nodeIdx], update.UV);
+        nodeIdx = GetChildIdxFromUV(quadHeap[nodeIdx], update.UV_or_MinFootprint);
     }
 
 	{
@@ -75,6 +77,7 @@ void PropagateAllFlux(
             return;
     }
 }
+*/
 
 void PropagateAllFluxIntoNode(
     StructuredBuffer<QuadTreeUpdate> quadUpdateListSorted,
@@ -103,10 +106,14 @@ void PropagateAllFluxIntoNode(
     {
         QuadTreeUpdate update = quadUpdateListSorted[i];
 
-        if (any(update.UV < minBounds) || any(update.UV >= maxBounds))
-            continue;
-
-        quadHeap[nodeIdx].Flux += update.FluxSample;
+        if (FEAT_ADV(GuidingDirFilter))
+        {
+            float area = OverlappingRectangleArea(update.UV_or_MinFootprint, update.UV_or_MinFootprint + update.FootprintWidth, minBounds, maxBounds);
+            if (area > 0.0f)
+                quadHeap[nodeIdx].Flux += update.Irradiance * area;
+        }
+        else if (all(update.UV_or_MinFootprint >= minBounds) && all(update.UV_or_MinFootprint < maxBounds))
+            quadHeap[nodeIdx].Flux += update.Irradiance; // Delta point, no area -> Irradiance == Flux
     }
 }
 

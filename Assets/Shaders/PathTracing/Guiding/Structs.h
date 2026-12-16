@@ -11,10 +11,10 @@
 #define QUAD_TREE_MAX_SEARCH_DEPTH 10000
 #define QUAD_TREE_MAX_UPDATES (1920 * 1080 * MAX_RAY_DEPTH)
 #define MAX_QUAD_TREE_COUNT (500000)
-#define COPY_QUAD_TREE_MAX_ITERATIONS 256
-#define REBUILD_QUAD_TREE_MAX_ITERATIONS 256
-#define WRITE_QUAD_FILTERED_MAX_ITERATIONS 256
-#define MAX_UPDATES_PER_TREE_SEARCHED 15000
+#define COPY_QUAD_TREE_MAX_ITERATIONS 10000
+#define REBUILD_QUAD_TREE_MAX_ITERATIONS 10000
+#define WRITE_QUAD_FILTERED_MAX_ITERATIONS 10000
+#define MAX_UPDATES_PER_TREE_SEARCHED 30000
 
 #define QUAD_TREE_CHILD_FLUX_CHECK_ENABLED 0
 #define QUAD_TREE_CHILD_FLUX_CHECK_THRESHOLD 0.01f
@@ -67,8 +67,10 @@ struct QuadTreeNode
 struct QuadTreeUpdate
 {
     hlsl::uint QuadTreeIdx;
-    hlsl::float2 UV;
-    float FluxSample;
+    float Irradiance; // Flux / m^2
+
+    hlsl::float2 UV_or_MinFootprint;
+    float FootprintWidth;
 };
 
 struct SdTreeUpdate // One per leaf node
