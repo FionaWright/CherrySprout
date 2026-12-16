@@ -10,6 +10,8 @@
 #include "Utils/Random.h"
 #include "PathTracing/Guiding/Allocate.hlsli"
 #include "PathTracing/Debug/Internal/OutputColorMacros.hlsli"
+#include "Utils/HlslUtils.hlsli"
+#include "Utils/Debug/NaNTests.hlsli"
 
 void SampleQuadTree(
     StructuredBuffer<QuadTreeNode> quadHeap,
@@ -124,14 +126,17 @@ uint GetChildIdxFromUV(QuadTreeNode node, float2 uv)
     return UINT_MAX;
 }
 
-void EvaluateQuadTree(StructuredBuffer<QuadTreeNode> quadHeap, QuadTreeNode node, float3 wi, out float flux, out float pdf, out uint depth)
+void EvaluateQuadTreeNode(StructuredBuffer<QuadTreeNode> quadHeap, QuadTreeNode node, float3 wi, out QuadTreeNode leafNode, out float pdf, out uint depth)
 {
-    flux = NAN;
+    leafNode = INIT0(QuadTreeNode);
     pdf = NAN;
     depth = 0;
 
     if (IsExceptionThrown(gLinearAllocator))
         return;
+
+    float2 cylinder = SphereToCylinder(wi);
+    float2 uv = CylinderToSquare(cylinder.x, cylinder.y);
 
 	float beta = 1.0f;
 
@@ -139,7 +144,7 @@ void EvaluateQuadTree(StructuredBuffer<QuadTreeNode> quadHeap, QuadTreeNode node
 	{
 		if (node.IsLeafNode)
         {
-            flux = node.Flux;
+            leafNode = node;
             pdf = beta * (1.0f / (4.0f * PI));
             depth = k;
             return;
@@ -170,8 +175,6 @@ void EvaluateQuadTree(StructuredBuffer<QuadTreeNode> quadHeap, QuadTreeNode node
             }
         }
 
-        float2 cylinder = SphereToCylinder(wi);
-        float2 uv = CylinderToSquare(cylinder.x, cylinder.y);
         uint childIdx = GetChildIdxFromUV(node, uv);
 
 		if (childIdx == UINT_MAX)
@@ -187,6 +190,27 @@ void EvaluateQuadTree(StructuredBuffer<QuadTreeNode> quadHeap, QuadTreeNode node
 		ThrowException(gLinearAllocator, AllocatorErrorCodes::eQUAD_TREE_SEARCH_LIMIT_REACHED);
 		return;
 	}
+}
+
+void EvaluateQuadTree(StructuredBuffer<QuadTreeNode> quadHeap, QuadTreeNode rootNode, float3 wi, out float flux, out float pdf, out uint depth)
+{
+    flux = NAN;
+    pdf = NAN;
+    depth = 0;
+
+    if (IsExceptionThrown(gLinearAllocator))
+        return;
+
+    QuadTreeNode leafNode;
+    EvaluateQuadTreeNode(quadHeap, rootNode, wi, leafNode, pdf, depth);
+
+    if (!leafNode.IsLeafNode || IsNaN(pdf))
+    {
+		ThrowException(gLinearAllocator, AllocatorErrorCodes::eINVALID_QUAD_TREE_LEAF);
+		return;
+	}
+
+	flux = leafNode.Flux;
 }
 
 void EvaluateSpatialTree(StructuredBuffer<SdTreeNode> sdTree, float3 hitPos, bool throwOobException, out uint quadTreeIdx)
@@ -277,8 +301,10 @@ void EvaluateSpatialTreeStochasticFiltered(
 		return;
 	}
 
-    float3 minFootPrint = hitPos - node.MinBounds;
-    float3 maxFootPrint = hitPos + node.MaxBounds;
+    float3 width = node.MaxBounds - node.MinBounds;
+
+    float3 minFootPrint = hitPos - width * 0.5f;
+    float3 maxFootPrint = hitPos + width * 0.5f;
     float3 rUnif = float3(Rand01(rngInfo), Rand01(rngInfo), Rand01(rngInfo));
     float3 jittered = lerp(minFootPrint, maxFootPrint, rUnif);
 

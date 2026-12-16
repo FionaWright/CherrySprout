@@ -15,100 +15,6 @@
 #define MAX_STACK_SIZE 512
 #include "Utils/Stack.hlsli"
 
-void WriteQuadUpdate(
-    RWStructuredBuffer<QuadTreeUpdate> quadUpdateList,
-    uint quadTreeIdx,
-    float3 wi,
-    float flux)
-{
-    if (IsExceptionThrown(gLinearAllocator))
-        return;
-
-    float2 cylinder = SphereToCylinder(wi);
-
-    QuadTreeUpdate update = INIT0(QuadTreeUpdate);
-    update.QuadTreeIdx = quadTreeIdx;
-    update.UV = CylinderToSquare(cylinder.x, cylinder.y);
-    update.FluxSample = flux;
-
-	uint idx = AllocateUpdate(gLinearAllocator);
-    quadUpdateList[idx] = update;
-}
-
-void WriteUpdate(
-    inout RngInfo rngInfo,
-    StructuredBuffer<SdTreeNode> sdTree,
-    RWStructuredBuffer<SdTreeUpdate> sdUpdateList,
-    RWStructuredBuffer<QuadTreeUpdate> quadUpdateList,
-    float3 hitPos,
-    float3 wi,
-    float flux)
-{
-    if (IsExceptionThrown(gLinearAllocator))
-        return;
-
-    uint quadTreeIdx;
-    if (FEAT_ADV(GuidingSpatialStochasticFilter))
-        EvaluateSpatialTreeStochasticFiltered(rngInfo, sdTree, hitPos, true, quadTreeIdx);
-    else
-        EvaluateSpatialTree(sdTree, hitPos, true, quadTreeIdx);
-
-    if (quadTreeIdx != UINT_MAX)
-    {
-		uint _;
-        InterlockedAdd(sdUpdateList[quadTreeIdx].NumVerticesOverIteration, 1, _);
-        InterlockedAdd(sdUpdateList[quadTreeIdx].NumVerticesOverSample, 1, _);
-
-        WriteQuadUpdate(quadUpdateList, quadTreeIdx, wi, flux);
-        return;
-    }
-
-	{
-		ThrowException(gLinearAllocator, AllocatorErrorCodes::eNO_QUAD_TREE_FOUND);
-		return;
-	}
-}
-
-// TODO: Russian roulette messes this up
-void WriteAllUpdates(
-    inout RngInfo rngInfo,
-    StructuredBuffer<SdTreeNode> sdTree,
-    RWStructuredBuffer<SdTreeUpdate> sdUpdateList,
-    RWStructuredBuffer<QuadTreeUpdate> quadUpdateList,
-    PathVertexList vList)
-{
-    if (IsExceptionThrown(gLinearAllocator))
-        return;
-
-    // TODO: NEE
-
-    if (vList.NumVertices >= MAX_RAY_DEPTH)
-    {
-        ThrowException(gLinearAllocator, AllocatorErrorCodes::eTOO_MANY_VERTICES);
-        return;
-    }
-
-    float3 radiance = vList.Array[vList.NumVertices - 1].DirectContribution;
-
-    for (int i = vList.NumVertices - 2; i >= 0; i--)
-    {
-        DBG_SET_CURRENT_RAY_DEPTH(i);
-        DBG_PATH_DUMP_MARK_EXPLORED();
-
-        PathVertexInfo vInfo = vList.Array[i];
-
-        float flux = Luminance(radiance);
-        if (flux <= 0.0f)
-            break;
-
-        radiance /= max(1e-6f, vInfo.PDF_BXDF);
-
-        WriteUpdate(rngInfo, sdTree, sdUpdateList, quadUpdateList, vInfo.Position, vInfo.Wi, flux);
-
-        radiance *= vInfo.IndirectContribution; // TODO: Multiply indirect before? Could also be valid?
-    }
-}
-
 bool PropagateFlux(RWStructuredBuffer<QuadTree> quadTrees, RWStructuredBuffer<QuadTreeNode> quadHeap, QuadTreeUpdate update)
 {
     uint treeIdx = update.QuadTreeIdx;
@@ -148,7 +54,7 @@ void PropagateAllFlux(
         return;
 
     uint start = bucketInfo[treeIdx].Offset;
-    uint end = start + sdUpdateList[treeIdx].NumVerticesOverSample;
+    uint end = start + sdUpdateList[treeIdx].NumQuadTreeUpdates;
 
     if (start == end)
         return;
@@ -181,7 +87,7 @@ void PropagateAllFluxIntoNode(
         return;
 
     uint start = bucketInfo[treeIdx].Offset;
-    uint end = start + sdUpdateList[treeIdx].NumVerticesOverSample;
+    uint end = start + sdUpdateList[treeIdx].NumQuadTreeUpdates;
 
     if (start == end)
         return;
@@ -349,25 +255,6 @@ void RebuildTree(
 
 #else
 
-void WriteQuadUpdate(
-    RWStructuredBuffer<QuadTreeUpdate> quadUpdateList,
-    uint quadTreeIdx,
-    float3 wi,
-    float flux) { }
-void WriteUpdate(
-    inout RngInfo rngInfo,
-    StructuredBuffer<SdTreeNode> sdTree,
-    RWStructuredBuffer<SdTreeUpdate> sdUpdateList,
-    RWStructuredBuffer<QuadTreeUpdate> quadUpdateList,
-    float3 hitPos,
-    float3 wi,
-    float flux) { }
-void WriteAllUpdates(
-    inout RngInfo rngInfo,
-    StructuredBuffer<SdTreeNode> sdTree,
-    RWStructuredBuffer<SdTreeUpdate> sdUpdateList,
-    RWStructuredBuffer<QuadTreeUpdate> quadUpdateList,
-    PathVertexList vList) { }
 void PropagateFlux(RWStructuredBuffer<QuadTree> quadTrees, RWStructuredBuffer<QuadTreeNode> quadHeap, QuadTreeUpdate update) { }
 void RebuildTree(
     RWStructuredBuffer<QuadTree> quadTrees,

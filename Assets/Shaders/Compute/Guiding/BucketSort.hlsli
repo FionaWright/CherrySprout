@@ -17,7 +17,7 @@ void BuildBucketOffsets()
         gBucketInfo[treeIdx].Offset = cdf;
         gBucketInfo[treeIdx].Cursor = 0;
 
-		cdf += gSdUpdateList[treeIdx].NumVerticesOverSample;
+		cdf += gSdUpdateList[treeIdx].NumQuadTreeUpdates;
     }
 }
 

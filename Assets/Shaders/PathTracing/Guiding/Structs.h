@@ -24,7 +24,8 @@
 
 #define DBG_GUIDING_PRINTING_ENABLED 0
 
-#define GUIDING_SPATIAL_SPLIT_C 12000
+//#define GUIDING_SPATIAL_SPLIT_C 12000
+#define GUIDING_SPATIAL_SPLIT_C 4000
 #define GUIDING_BXDF_PROB 0.5f // TODO: Better system (Adam)
 
 struct SdTreeNode
@@ -47,6 +48,7 @@ struct QuadTree
 };
 
 // TODO: Pack?
+// TODO: Use higher precision method for Width? Fixed point?
 struct QuadTreeNode
 {
     hlsl::uint IsLeafNode; // TODO: Flags
@@ -68,8 +70,9 @@ struct QuadTreeUpdate
 
 struct SdTreeUpdate // One per leaf node
 {
-    hlsl::uint NumVerticesOverIteration; // TODO: uint16_t?
-    hlsl::uint NumVerticesOverSample; // TODO: uint16_t?
+    hlsl::uint NumVerticesOverIteration;
+    hlsl::uint NumVerticesOverSample; // TODO: uint16_t? Is it even used anymore?
+    hlsl::uint NumQuadTreeUpdates;
 };
 
 struct BucketInfo

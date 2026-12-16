@@ -10,7 +10,7 @@
 #include "PathTracing/GradientDomain/SetTexGradients.hlsli"
 #include "PathTracing/Utils.hlsli"
 #include "PathTracing/ReSTIR/PT.hlsli"
-#include "PathTracing/Guiding/Update.hlsli"
+#include "PathTracing/Guiding/WriteUpdate.hlsli"
 
 #include "PathTracing/Debug/Globals.hlsli"
 #include "PathTracing/Debug/Assert.hlsli"
@@ -64,7 +64,7 @@ void Core(uint2 pixelCoord)
 
             if (FEAT_ADV(PathGuiding) && gSettings.IsPathGuidingUpdatesEnabled)
             {
-                WriteAllUpdates(rngInfo, gSdTree, gSdUpdateList, gQuadTreeUpdateList, pathSample.VertexList);
+                WriteAllUpdates(rngInfo, gSdTree, gQuadTrees, gQuadTreeHeap, gSdUpdateList, gQuadTreeUpdateList, pathSample.VertexList);
             }
 
             if (FEAT_ADV(GradientDomain))

@@ -287,4 +287,24 @@ bool RayBoxIntersect(
     return tExit >= max(tEnter, 0.0);
 }
 
+float OverlappingRectangleArea(float2 aMin, float2 aMax, float2 bMin, float2 bMax)
+{
+    float w = max(0.0f, min(aMax.x, bMax.x) - max(aMin.x, bMin.x));
+    float h = max(0.0f, min(aMax.y, bMax.y) - max(aMin.y, bMin.y));
+    return w * h;
+}
+
+float OverlappingSquareArea(float2 aMin, float aWidth, float2 bMin, float bWidth)
+{
+    float2 aMax = aMin + aWidth;
+    float2 bMax = bMin + bWidth;
+    return OverlappingRectangleArea(aMin, aMax, bMin, bMax);
+}
+
+float OverlappingSquareArea(float2 aMin, float2 aMax, float2 bMin, float bWidth)
+{
+    float2 bMax = bMin + bWidth;
+    return OverlappingRectangleArea(aMin, aMax, bMin, bMax);
+}
+
 #endif

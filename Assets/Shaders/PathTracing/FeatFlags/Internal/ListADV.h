@@ -21,3 +21,4 @@ FLAG_PROCESS(RestirMis, true)
 
 FLAG_PROCESS(PathGuiding, true)
 FLAG_PROCESS(GuidingSpatialStochasticFilter, true)
+FLAG_PROCESS(GuidingDirFilter, true)
