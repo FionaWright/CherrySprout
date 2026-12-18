@@ -3,7 +3,7 @@
 
 #include "PathTracing/Debug/PathDumper.hlsli"
 
-#if FEAT_DBG_D(OutputColor)
+#if FEAT_DBG_D(OutputColor) && defined(PT_BUFFERS_DEFINED)
 
 #include "PathTracing/Debug/Internal/OutputColor.h"
 #include "PathTracing/Debug/OutputColorRemap.h"

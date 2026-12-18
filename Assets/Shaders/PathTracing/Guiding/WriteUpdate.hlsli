@@ -64,17 +64,26 @@ void WriteQuadUpdateFiltered(
     uint depth;
     EvaluateQuadTreeNode(quadHeap, rootNode, wi, leafNode, pdf, depth);
 
-    float2 minFootprint = saturate(uv - leafNode.Width * 0.5f);
-    float2 maxFootprint = saturate(uv + leafNode.Width * 0.5f);
+    // Note: No clipping (Why?)
+    float2 minFootprint = uv - leafNode.Width * 0.5f;
+    float2 maxFootprint = uv + leafNode.Width * 0.5f;
 
-    float footPrintArea = (maxFootprint.x - minFootprint.x) * (maxFootprint.y - minFootprint.y);
+    float2 footprintSize = maxFootprint - minFootprint;
+    float footPrintArea = footprintSize.x * footprintSize.x;
     if (footPrintArea < 1e-8f)
         return;
+
+    bool nonSquareFootprint = abs(footprintSize.x - footprintSize.y) > 1e-3f;
+    if (nonSquareFootprint)
+    {
+        ThrowException(gLinearAllocator, AllocatorErrorCodes::eINVALID_FOOTPRINT);
+        return;
+    }
 
     QuadTreeUpdate update = INIT0(QuadTreeUpdate);
     update.QuadTreeIdx = quadTreeIdx;
     update.UV_or_MinFootprint = minFootprint;
-    update.FootprintWidth = leafNode.Width;
+    update.FootprintWidth = footprintSize.x;
     update.Irradiance = flux / footPrintArea;
 
     uint idx = AllocateUpdate(gLinearAllocator);

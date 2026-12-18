@@ -30,6 +30,7 @@ class GuidingManager
 {
 public:
     void Init(const D3D* d3d, Heap* heap);
+    void UpdatePipelines(ID3D12Device* device, const std::vector<std::string>& compileArgs);
     void ResetTrees(D3D* d3d, const Scene* scene);
     void UpdateAndRebuildTrees(D3D* d3d, const Heap* heap, bool updateSpatial, bool updateDirectional, bool crashOnException);
     void PropagateQuadTreeFlux(D3D* d3d, const Heap* heap, bool updateDirectional, bool crashOnException);

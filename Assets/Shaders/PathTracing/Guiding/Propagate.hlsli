@@ -108,12 +108,17 @@ void PropagateAllFluxIntoNode(
 
         if (FEAT_ADV(GuidingDirFilter))
         {
-            float area = OverlappingRectangleArea(update.UV_or_MinFootprint, update.UV_or_MinFootprint + update.FootprintWidth, minBounds, maxBounds);
-            if (area > 0.0f)
-                quadHeap[nodeIdx].Flux += update.Irradiance * area;
+            float2 minFootprint = update.UV_or_MinFootprint;
+            float2 maxFootprint = update.UV_or_MinFootprint + update.FootprintWidth;
+            float area = OverlappingRectangleArea(minFootprint, maxFootprint, minBounds, maxBounds);
+            quadHeap[nodeIdx].Flux += update.Irradiance * area;
         }
-        else if (all(update.UV_or_MinFootprint >= minBounds) && all(update.UV_or_MinFootprint < maxBounds))
-            quadHeap[nodeIdx].Flux += update.Irradiance; // Delta point, no area -> Irradiance == Flux
+        else
+        {
+            float2 uv = update.UV_or_MinFootprint;
+            if (all(uv >= minBounds) && all(uv < maxBounds))
+                quadHeap[nodeIdx].Flux += update.Irradiance; // Delta point, no area -> Irradiance == Flux
+        }
     }
 }
 

@@ -15,12 +15,6 @@
 
 void GuidingManager::Init(const D3D* d3d, Heap* heap)
 {
-    std::vector<std::string> compileArgs;
-    const FeatFlagsCORE featFlagsCore = static_cast<FeatFlagsCORE>(eCORE_None);
-    const FeatFlagsADV featFlagsAdv = static_cast<FeatFlagsADV>(eADV_PathGuiding);
-    const FeatFlagsDBG featFlagsDbg = static_cast<FeatFlagsDBG>(eDBG_PathGuidingExceptions); // TODO: Need to be able to disable this for performance
-    AddFeatFlagCompileArgs(compileArgs, featFlagsCore, featFlagsAdv, featFlagsDbg);
-
     constexpr size_t sdTreeBytes = sizeof(SdTreeNode) * SD_TREE_MAX_NODES;
     m_sdTree.Init_Buffer("SD-Tree", d3d->GetDevice(), sdTreeBytes, D3D12_RESOURCE_FLAG_NONE);
 
@@ -63,9 +57,6 @@ void GuidingManager::Init(const D3D* d3d, Heap* heap)
 
         m_setCopyQuad.Init(heap);
         m_setCopyQuad.SetHasRootConstants();
-
-        V(m_pipelineCopyQuad.InitCompute(d3d->GetDevice(), "Compute/Guiding/CopyQuadTreeCS.hlsl",
-                                         m_rootSigCopyQuad.Get(), compileArgs));
     }
 
     {
@@ -83,11 +74,6 @@ void GuidingManager::Init(const D3D* d3d, Heap* heap)
         m_setBucketSort.SetSRV_Buffer(d3d->GetDevice(), 0, 2, &m_sdTreeUpdatesRW, MAX_QUAD_TREE_COUNT, sizeof(SdTreeUpdate));
         m_setBucketSort.SetUAV_Buffer(d3d->GetDevice(), 0, 0, &m_bucketInfo, MAX_QUAD_TREE_COUNT, sizeof(BucketInfo));
         m_setBucketSort.SetUAV_Buffer(d3d->GetDevice(), 0, 1, &m_quadTreeUpdatesSorted, QUAD_TREE_MAX_UPDATES, sizeof(QuadTreeUpdate));
-
-        V(m_pipelineBucketOffsets.InitCompute(d3d->GetDevice(), "Compute/Guiding/BucketSort_OffsetsCS.hlsl",
-                                              m_rootSigBucketSort.Get(), compileArgs));
-        V(m_pipelineBucketScatter.InitCompute(d3d->GetDevice(), "Compute/Guiding/BucketSort_ScatterCS.hlsl",
-                                              m_rootSigBucketSort.Get(), compileArgs));
     }
 
     {
@@ -100,10 +86,16 @@ void GuidingManager::Init(const D3D* d3d, Heap* heap)
 
         m_setPropagate.Init(heap);
         m_setPropagate.SetHasRootConstants();
-
-        V(m_pipelineRebuild.InitCompute(d3d->GetDevice(), "Compute/Guiding/RebuildQuadTreeCS.hlsl", m_rootSigPropagate.Get(), compileArgs));
-        V(m_pipelinePropagate.InitCompute(d3d->GetDevice(), "Compute/Guiding/PropagateNodeCS.hlsl", m_rootSigPropagate.Get(), compileArgs));
     }
+}
+
+void GuidingManager::UpdatePipelines(ID3D12Device* device, const std::vector<std::string>& compileArgs)
+{
+    V(m_pipelineCopyQuad.InitCompute(device, "Compute/Guiding/CopyQuadTreeCS.hlsl", m_rootSigCopyQuad.Get(), compileArgs));
+    V(m_pipelineBucketOffsets.InitCompute(device, "Compute/Guiding/BucketSort_OffsetsCS.hlsl", m_rootSigBucketSort.Get(), compileArgs));
+    V(m_pipelineBucketScatter.InitCompute(device, "Compute/Guiding/BucketSort_ScatterCS.hlsl", m_rootSigBucketSort.Get(), compileArgs));
+    V(m_pipelineRebuild.InitCompute(device, "Compute/Guiding/RebuildQuadTreeCS.hlsl", m_rootSigPropagate.Get(), compileArgs));
+    V(m_pipelinePropagate.InitCompute(device, "Compute/Guiding/PropagateNodeCS.hlsl", m_rootSigPropagate.Get(), compileArgs));
 }
 
 void TransformBounds(

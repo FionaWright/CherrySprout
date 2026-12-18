@@ -642,6 +642,11 @@ void PathTracer::UpdatePipeline(ID3D12Device* device,
                     m_set.SetUAV_Buffer(device, SPACE_U_RESTIR, 3, m_restirManager.GetContextsBuffer(), m_restirManager.GetNumContexts(), sizeof(ContextSSPoint));
             }
         }
+
+        if (GetFeatFlag(featureFlagsAdv, eADV_PathGuiding))
+        {
+            m_guidingManager.UpdatePipelines(device, compileArgs);
+        }
     }
 
     {
