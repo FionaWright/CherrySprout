@@ -50,7 +50,8 @@ Using CMAKE, C++, HLSL and Python
 - ReSTIR PT using Hybrid Shift Mappings
 - Area ReSTIR (Fast and Robust variants)
 - Gradient Domain Path-Tracing using Jacobi-Iterator Screened Poisson Reconstruction
-- Practical Path Guiding implementation 
+- Practical Path Guiding implementation with NEE support 
+- Path Guiding Spatio-Directional Filtering
 
 ### Debug Tools
 
@@ -113,6 +114,8 @@ Using CMAKE, C++, HLSL and Python
 <img width="1600" height="542" alt="image" src="https://github.com/user-attachments/assets/ac80a68d-c462-4f89-9b88-df8d7abe71d4" />
 
 <img width="1600" height="542" alt="image" src="https://github.com/user-attachments/assets/f5d5c47b-9d78-4c38-a395-18905ce29164" />
+
+<img width="1695" height="575" alt="image" src="https://github.com/user-attachments/assets/332f21fe-ac4c-44cb-a349-08f133240455" />
 
 
 
