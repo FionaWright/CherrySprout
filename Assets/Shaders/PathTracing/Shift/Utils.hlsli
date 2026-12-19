@@ -7,7 +7,8 @@ void AddVertex(
     inout PathVertexList vList,
     PathVertexInfo vInfo)
 {
-    if (vList.NumVertices == MAX_RAY_DEPTH_SHIFT-1)
+    DBG_ASSERT_LT(vList.NumVertices, MAX_RAY_DEPTH_SHIFT-1, MAX_RAY_DEPTH_SHIFT_ID);
+    if (vList.NumVertices >= MAX_RAY_DEPTH_SHIFT-1)
         return;
 
     vList.Array[vList.NumVertices] = vInfo;
@@ -23,7 +24,8 @@ void AddVertexEnvMap(
     float mis_nee,
     float pdf_nee)
 {
-    if (vList.NumVertices == MAX_RAY_DEPTH_SHIFT-1)
+    DBG_ASSERT_LT(vList.NumVertices, MAX_RAY_DEPTH_SHIFT-1, MAX_RAY_DEPTH_SHIFT_ID);
+    if (vList.NumVertices >= MAX_RAY_DEPTH_SHIFT-1)
         return;
 
     PathVertexInfo vInfo = (PathVertexInfo)0;
@@ -46,7 +48,8 @@ void AddVertexEmissive(
     float3 Ng_ff,
     float roughness)
 {
-    if (vList.NumVertices == MAX_RAY_DEPTH_SHIFT-1)
+    DBG_ASSERT_LT(vList.NumVertices, MAX_RAY_DEPTH_SHIFT-1, MAX_RAY_DEPTH_SHIFT_ID);
+    if (vList.NumVertices >= MAX_RAY_DEPTH_SHIFT-1)
         return;
 
     PathVertexInfo vInfo = (PathVertexInfo)0;

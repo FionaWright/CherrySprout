@@ -308,6 +308,9 @@ void PathTracer::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const Gree
         m_rtasBuilder.Update(cmdList4.Get(), scene);
     }
 
+    if (renderInfo.PathTracerConfig->TrueRandomSeedMode)
+        renderInfo.PathTracerConfig->Seed = std::rand();
+
     size_t frameIdx = renderInfo.FrameIndex;
     XMFLOAT3 camPos = renderInfo.Camera->GetPosition();
     XMMATRIX invV = renderInfo.InvV;
@@ -329,7 +332,7 @@ void PathTracer::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const Gree
 
     if (m_debugManager.IsScheduledRunState(ScheduledRunState::eRunFrame))
     {
-        m_debugManager.SetScheduledRunParameters(frameIdx, camPos, invV);
+        m_debugManager.SetScheduledRunParameters(frameIdx, renderInfo.PathTracerConfig->Seed, camPos, invV);
         m_debugManager.ScheduledRunTransition(ScheduledRunState::eReadbackPathDump);
     }
 #endif
@@ -341,9 +344,6 @@ void PathTracer::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const Gree
         settings.CameraPositionWorld = camPos;
         XMStoreFloat4x4(&settings.InvV, invV);
         XMStoreFloat4x4(&settings.InvP, renderInfo.InvP);
-
-        if (renderInfo.PathTracerConfig->TrueRandomSeedMode)
-            renderInfo.PathTracerConfig->Seed = std::rand();
 
         settings.Seed = renderInfo.PathTracerConfig->Seed;
         settings.MaxRayDepth = renderInfo.PathTracerConfig->MaxRayDepth;

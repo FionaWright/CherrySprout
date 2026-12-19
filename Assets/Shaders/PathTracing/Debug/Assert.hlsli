@@ -13,7 +13,15 @@
 #include "Utils/Debug/DebugStructs.h"
 #include "Utils/Constants.h"
 
-#define MAX_ASSERTS_PER_PATH 1
+enum class DumpAssertMode : uint
+{
+    eDumpAnyPixels,
+    eDumpSelectedPixel,
+    eDumpNearbyPixels,
+};
+#define ASSERT_NEARBY_PIXEL_RADIUS 100
+
+#define MAX_ASSERTS_PER_PATH 3
 
 // Note: Using scalar inputs to avoid DXC bug with [noinline]
 [noinline]
@@ -80,6 +88,7 @@ void dbgAssert(
         InterlockedExchange(gDbgBufferErrorInfo[dbgID].PixelCoord.x, gDebugPixelCoord.x, _i);
         InterlockedExchange(gDbgBufferErrorInfo[dbgID].PixelCoord.y, gDebugPixelCoord.y, _i);
         InterlockedExchange(gDbgBufferErrorInfo[dbgID].FrameIndex, gDebugFrameIndex, _i);
+        InterlockedExchange(gDbgBufferErrorInfo[dbgID].Seed, gSettings.Seed, _i);
 
         InterlockedExchange(gDbgBufferErrorInfo[dbgID].CameraPositionWorld.x, gSettings.CameraPositionWorld.x, _f);
         InterlockedExchange(gDbgBufferErrorInfo[dbgID].CameraPositionWorld.y, gSettings.CameraPositionWorld.y, _f);
@@ -97,15 +106,25 @@ void dbgAssert(
 
 // TODO: Does this belong here? Maybe under a different name?
 [noinline]
-void dbgMarkForDump()
+void dbgMarkForDump(DumpAssertMode mode)
 {
     if (!FEAT_DBG(Asserts))
         return;
 
-    InterlockedAdd(gDbgBufferErrorInfo[_PATH_DUMP].ExprCounter, 1);
-
     if (gDebugFrameIndex == UINT_MAX || gDebugPixelCoord.x == UINT_MAX || gDebugPixelCoord.y == UINT_MAX)
         return;
+
+    if (mode == DumpAssertMode::eDumpSelectedPixel && any(gDebugPixelCoord != gDebugSettings.ChosenPixelCoords))
+        return;
+
+    if (mode == DumpAssertMode::eDumpNearbyPixels)
+    {
+        int2 pixelDelta = int2(gDebugPixelCoord) - int2(gDebugSettings.ChosenPixelCoords);
+        if (dot(pixelDelta, pixelDelta) > ASSERT_NEARBY_PIXEL_RADIUS)
+            return;
+    }
+
+    InterlockedAdd(gDbgBufferErrorInfo[_PATH_DUMP].ExprCounter, 1);
 
     if (TryAcquireMutex(_PATH_DUMP))
     {
@@ -115,6 +134,7 @@ void dbgMarkForDump()
         InterlockedExchange(gDbgBufferErrorInfo[_PATH_DUMP].PixelCoord.x, gDebugPixelCoord.x, _i);
         InterlockedExchange(gDbgBufferErrorInfo[_PATH_DUMP].PixelCoord.y, gDebugPixelCoord.y, _i);
         InterlockedExchange(gDbgBufferErrorInfo[_PATH_DUMP].FrameIndex, gDebugFrameIndex, _i);
+        InterlockedExchange(gDbgBufferErrorInfo[_PATH_DUMP].Seed, gSettings.Seed, _i);
 
         InterlockedExchange(gDbgBufferErrorInfo[_PATH_DUMP].CameraPositionWorld.x, gSettings.CameraPositionWorld.x, _f);
         InterlockedExchange(gDbgBufferErrorInfo[_PATH_DUMP].CameraPositionWorld.y, gSettings.CameraPositionWorld.y, _f);
@@ -152,7 +172,9 @@ void dbgAssert(float  v1, float  v2, float  v3, bool  expr, uint dbgID)         
 
 #define DBG_ASSERT_APPROX(v1, v2, threshold, dbgID)   { dbgAssert(v1, v2, 0, all(abs(v1 - v2) <= threshold), dbgID); }
 
-#define DBG_DUMP_PATH() { dbgMarkForDump(); }
+#define DBG_DUMP_PATH_ANY() { dbgMarkForDump(DumpAssertMode::eDumpAnyPixels); }
+#define DBG_DUMP_PATH_SELECTED() { dbgMarkForDump(DumpAssertMode::eDumpSelectedPixel); }
+#define DBG_DUMP_PATH_NEARBY() { dbgMarkForDump(DumpAssertMode::eDumpNearbyPixels); }
 
 #else
 
@@ -168,7 +190,9 @@ void dbgAssert(float  v1, float  v2, float  v3, bool  expr, uint dbgID)         
 #define DBG_ASSERT_ZERO(v, dbgID)
 #define DBG_ASSERT_RANGE(min, v, max, dbgID)
 #define DBG_ASSERT_APPROX(v1, v2, threshold, dbgID)
-#define DBG_DUMP_PATH()
+#define DBG_DUMP_PATH_ANY()
+#define DBG_DUMP_PATH_SELECTED()
+#define DBG_DUMP_PATH_NEARBY()
 
 #endif
 

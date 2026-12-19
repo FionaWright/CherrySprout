@@ -43,7 +43,7 @@ struct PathVertexInfo
     float MIS_NEE;
 
     hlsl::float3 InitialBeta;
-    float p2;
+    float p;
 };
 
 struct PathVertexList

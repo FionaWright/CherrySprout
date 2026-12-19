@@ -42,7 +42,7 @@ public:
     hlsl::uint2 GetScheduledRunPixelCoords() const { return m_scheduledRunPixelCoords; }
     void ScheduledRunTransition(const ScheduledRunState state) { m_scheduledRunState = state; }
 
-    void SetScheduledRunParameters(size_t& frameIdx, XMFLOAT3& camPos, XMMATRIX& invV) const;
+    void SetScheduledRunParameters(size_t& frameIdx, uint32_t& seed, XMFLOAT3& camPos, XMMATRIX& invV) const;
 
     void GUI(PathTracerConfig& config, bool& ptFrameDirty);
 
@@ -55,6 +55,7 @@ private:
     DebugOutputStruct m_cpuPathDumpOutputColor[MAX_RAY_DEPTH] = {};
     hlsl::uint2 m_dumpedPathPixelCoords = {};
     uint32_t m_dumpedPathFrameIdx = 0;
+    uint32_t m_dumpedPathSeed = 0;
     XMFLOAT3 m_dumpedPathCameraPosition = {};
     XMMATRIX m_dumpedPathViewMatrix = {};
     D12Resource m_pathDumpBufferRW, m_pathDumpBufferReadback;
@@ -64,6 +65,7 @@ private:
 
     hlsl::uint2 m_scheduledRunPixelCoords = {};
     uint32_t m_scheduledRunFrameIdx = 0;
+    uint32_t m_scheduledRunSeed = 0;
     XMFLOAT3 m_scheduledRunCameraPosition = {};
     XMMATRIX m_scheduledRunViewMatrix = {};
     ScheduledRunState m_scheduledRunState = ScheduledRunState::eIdle;

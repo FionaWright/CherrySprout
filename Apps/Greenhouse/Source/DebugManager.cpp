@@ -118,6 +118,7 @@ void DebugManager::PostUpdate(D3D* d3d, const GreenHouseRenderInfo& renderInfo, 
 
         m_dumpedPathPixelCoords = scheduledRun ? m_scheduledRunPixelCoords : renderInfo.PathTracerConfig->DebugInfo.ChosenPixelCoords;
         m_dumpedPathFrameIdx = scheduledRun ? m_scheduledRunFrameIdx : frameIdx;
+        m_dumpedPathSeed = scheduledRun ? m_scheduledRunSeed : renderInfo.PathTracerConfig->Seed;
         m_dumpedPathCameraPosition = scheduledRun ? m_scheduledRunCameraPosition : renderInfo.Camera->GetPosition();
         m_dumpedPathViewMatrix = scheduledRun ? m_scheduledRunViewMatrix : renderInfo.Camera->GetViewMatrix();
 
@@ -129,9 +130,10 @@ void DebugManager::PostUpdate(D3D* d3d, const GreenHouseRenderInfo& renderInfo, 
 #endif
 }
 
-void DebugManager::SetScheduledRunParameters(size_t& frameIdx, XMFLOAT3& camPos, XMMATRIX& invV) const
+void DebugManager::SetScheduledRunParameters(size_t& frameIdx, uint32_t& seed, XMFLOAT3& camPos, XMMATRIX& invV) const
 {
     frameIdx = m_scheduledRunFrameIdx;
+    seed = m_scheduledRunSeed;
     camPos = m_scheduledRunCameraPosition;
     invV = XMMatrixInverse(nullptr, m_scheduledRunViewMatrix);
 }

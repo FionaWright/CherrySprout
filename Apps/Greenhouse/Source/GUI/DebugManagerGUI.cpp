@@ -164,6 +164,7 @@ void DebugManager::GUI(PathTracerConfig& config, bool& ptFrameDirty)
 
             ImGui::Text("Pixel Coord:     (%i, %i)", m_dumpedPathPixelCoords.x, m_dumpedPathPixelCoords.y);
             ImGui::Text("Frame Index:     %i", m_dumpedPathFrameIdx);
+            ImGui::Text("Seed:            %i", m_dumpedPathSeed);
             ImGui::Text("Camera Position: (%f, %f, %f)", m_dumpedPathCameraPosition.x, m_dumpedPathCameraPosition.y, m_dumpedPathCameraPosition.z);
 
             bool scheduleRun = false;
@@ -185,6 +186,7 @@ void DebugManager::GUI(PathTracerConfig& config, bool& ptFrameDirty)
                 m_isPathDumpAutomatic = false;
 
                 m_scheduledRunPixelCoords = m_dumpedPathPixelCoords;
+                m_scheduledRunSeed = m_dumpedPathSeed;
                 m_scheduledRunCameraPosition = m_dumpedPathCameraPosition;
                 m_scheduledRunViewMatrix = m_dumpedPathViewMatrix;
 
@@ -392,8 +394,11 @@ void DebugManager::GUI(PathTracerConfig& config, bool& ptFrameDirty)
                             RowFloat("ShadowFactor", m_cpuPathDump[i].PathVertex.ShadowFactor, true);
                             RowFloat3("Indirect", m_cpuPathDump[i].PathVertex.IndirectContribution, true);
                             RowFloat3("Direct", m_cpuPathDump[i].PathVertex.DirectContribution, true);
+                            RowFloat3("Initial Beta", m_cpuPathDump[i].PathVertex.InitialBeta, true);
                             RowFloat("PDF BxDF", m_cpuPathDump[i].PathVertex.PDF_BXDF, true);
                             RowFloat("PDF NEE", m_cpuPathDump[i].PathVertex.PDF_NEE, true);
+                            RowFloat("PDF BxDF at NEE", m_cpuPathDump[i].PathVertex.PDF_BXDF_at_NEE, true);
+                            RowFloat("MIS NEE", m_cpuPathDump[i].PathVertex.MIS_NEE, true);
                             if (!copyAll)
                                 ImGui::TreePop();
                         }
@@ -489,6 +494,7 @@ void DebugManager::GUI(PathTracerConfig& config, bool& ptFrameDirty)
             {
                 ImGui::Text("PixelCoord: (%i, %i)", m_cpuErrorInfo[dbgId].PixelCoord.x, m_cpuErrorInfo[dbgId].PixelCoord.y);
                 ImGui::Text("FrameIndex: %i", m_cpuErrorInfo[dbgId].FrameIndex);
+                ImGui::Text("Seed: %i", m_cpuErrorInfo[dbgId].Seed);
 
                 if (m_cpuErrorInfo[dbgId].ExprCounter > 0)
                 {
@@ -530,6 +536,7 @@ void DebugManager::GUI(PathTracerConfig& config, bool& ptFrameDirty)
 
                     m_scheduledRunPixelCoords = m_cpuErrorInfo[dbgId].PixelCoord;
                     m_scheduledRunFrameIdx = m_cpuErrorInfo[dbgId].FrameIndex;
+                    m_scheduledRunSeed = m_cpuErrorInfo[dbgId].Seed;
                     m_scheduledRunCameraPosition = m_cpuErrorInfo[dbgId].CameraPositionWorld;
 
                     m_scheduledRunViewMatrix = XMMatrixInverse(nullptr, XMLoadFloat4x4(&m_cpuErrorInfo[dbgId].InvV));

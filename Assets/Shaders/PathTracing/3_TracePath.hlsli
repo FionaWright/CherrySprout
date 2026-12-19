@@ -95,7 +95,7 @@ bool ResolvePathAncillaryVertex(
 
     DBG_PATH_DUMP_PATH_STATE(pathState);
 
-    if (pathState.Beta.x <= 0 && pathState.Beta.y <= 0 && pathState.Beta.z <= 0)
+    if (all(pathState.Beta <= 0))
     {
         if (PATH_VERTICES_REQUIRED && FEAT_CORE(NEE)) // Vertex only useful for NEE (TODO: Is this ok?)
         {
@@ -107,6 +107,7 @@ bool ResolvePathAncillaryVertex(
         return false;
     }
 
+    vInfo.Eta = 404;
     if (PATH_VERTICES_REQUIRED)
         AddVertex(vertexList, vInfo);
 

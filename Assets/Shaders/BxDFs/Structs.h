@@ -8,14 +8,13 @@ enum class LobeTag : hlsl::uint
 {
     eNone = 0,
 
-    eLambertian = 1 << 0,
-    eSpecular = 1 << 2,
-    eTranmissiveReflect = 1 << 3,
-    eTransmissiveRefract = 1 << 4,
-    eClearcoat = 1 << 5,
-    eSheen = 1 << 6,
-
-    eNEE = 1 << 7,
+    eLambertian =           1 << 0,
+    eSpecular =             1 << 1,
+    eTranmissiveReflect =   1 << 2,
+    eTransmissiveRefract =  1 << 3,
+    eClearcoat =            1 << 4,
+    eSheen =                1 << 5,
+    eNEE =                  1 << 6,
 
     eAll = UINT_MAX
 };

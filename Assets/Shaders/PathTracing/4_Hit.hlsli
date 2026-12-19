@@ -3,6 +3,7 @@
 
 #include "PathTracing/Debug/Internal/OutputColorMacros.hlsli"
 #include "PathTracing/Debug/Scales.hlsli"
+#include "PathTracing/FeatFlags/Combinations.hlsli"
 
 #include "PathTracing/HitInfo/GetHitInfo.hlsli"
 #include "BxDFs/GetBxDF.hlsli"

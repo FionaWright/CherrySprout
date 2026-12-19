@@ -5,7 +5,7 @@
 
 ShiftResult ShiftFail()
 {
-    DBG_ASSERT_FAIL(GD_INVALID_VERTEX_TYPE);
+    DBG_ASSERT_FAIL(INVALID_VERTEX_TYPE);
 
     ShiftResult shiftResult = INIT0(ShiftResult);
     shiftResult.IsSuccessful = false;

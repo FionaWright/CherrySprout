@@ -170,7 +170,7 @@ void WriteAllUpdates(
         {
             radiance *= terminalVInfo.MIS_NEE;
 
-            if (terminalVInfo.Lobe == LobeTag::eNEE)
+            if (terminalVInfo.Type == VertexType::eStandard || CoversLobe(terminalVInfo.Lobe, LobeTag::eNEE))
             {
                 radiance *= terminalVInfo.ShadowFactor;
                 radiance /= terminalVInfo.PDF_NEE;
@@ -192,6 +192,8 @@ void WriteAllUpdates(
         DBG_PATH_DUMP_MARK_EXPLORED();
 
         PathVertexInfo vInfo = vList.Array[i];
+
+        DBG_ASSERT_NEQ((uint)vInfo.Type, (uint)VertexType::eUninitialized, INVALID_VERTEX_TYPE);
 
         float flux[MAX_RAY_DEPTH];
 
@@ -222,8 +224,10 @@ void WriteAllUpdates(
             }
         }
 
-        DBG_OUTPUT1(flux[0],            GUIDING_WriteFlux0);
-        DBG_OUTPUT1(flux[1],            GUIDING_WriteFlux1);
+        if (numRadiances >= 1)
+            DBG_OUTPUT1(flux[0],            GUIDING_WriteFlux0);
+        if (numRadiances >= 2)
+            DBG_OUTPUT1(flux[1],            GUIDING_WriteFlux1);
         DBG_OUTPUT3(vInfo.Wi,           GUIDING_WriteWi);
         DBG_OUTPUT1(vInfo.PDF_BXDF,     GUIDING_WritePdfBxdf);
         DBG_OUTPUT1(vInfo.PDF_NEE,      GUIDING_WritePdfNee);

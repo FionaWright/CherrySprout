@@ -22,6 +22,7 @@ struct DebugErrorInfo
     hlsl::uint FrameIndex;
     hlsl::float3 CameraPositionWorld;
     hlsl::float4x4 InvV;
+    hlsl::uint Seed;
 };
 
 struct RayDump

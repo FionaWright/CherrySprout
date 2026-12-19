@@ -30,7 +30,8 @@
 #define ROUGHNESS_DIRAC_THRESHOLD (0.01f)
 
 #define MAX_RAY_DEPTH (16)
-#define MAX_RAY_DEPTH_SHIFT (4)
+//#define MAX_RAY_DEPTH_SHIFT (4)
+#define MAX_RAY_DEPTH_SHIFT (16) // TODO: Set to 16 for PG, fix for RPT
 
 #define MAX_DIRECT_SAMPLES (4)
 
