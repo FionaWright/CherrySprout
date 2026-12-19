@@ -17,10 +17,10 @@ The main important tasks for the project
 
 - [x] RIS
 - [x] ReSTIR DI
-- [ ] Research path guiding
+- [x] Research path guiding
 - [x] Shift Mapping
-- [ ] ReSTIR GI
-- [ ] GRIS ?
-- [ ] ReSTIR PT
+- [x] ReSTIR GI
+- [x] GRIS ?
+- [x] ReSTIR PT
 
 Don't forget lots of testing, plotting, analysis, etc

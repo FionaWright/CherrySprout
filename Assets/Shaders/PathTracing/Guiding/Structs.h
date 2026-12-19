@@ -5,6 +5,8 @@
 #include "Utils/HlslGlue.h"
 #include "Utils/Constants.h"
 
+// TODO: Have pass after rebuild where flux of parents is ensured to be sum of children?
+
 #define SD_TREE_MAX_DEPTH 1000
 #define SD_TREE_MAX_NODES 500000
 #define QUAD_TREE_HEAP_SIZE 50000000

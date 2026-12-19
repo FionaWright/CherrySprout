@@ -154,6 +154,8 @@ void WRS(
         candidateSelected |= ReservoirUpdate(rngInfo, reservoir, X_i, preX_i, w, c, pHat);
     }
 
+    // TODO: ReSTIR-PG paper mentions that the reservoir should have c=1 here?? Why?? 
+
     if (!candidateSelected)
     {
         reservoir.W_Y = 0.0f;

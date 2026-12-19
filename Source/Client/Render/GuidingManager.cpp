@@ -563,6 +563,8 @@ void GuidingManager::PropagateQuadTreeFlux(D3D* d3d, const Heap* heap, const boo
                 m_setPropagate.TransitionAllSRVToShaderResource(cmdList);
                 m_setPropagate.SetDescriptorTables_Compute(cmdList);
 
+                // TODO: Breaks when heap count gets too high. Requires splitting into separate CS passes
+                // Note: DX12 has max 1D dispatch size of 65535, 65535 * 256 = 16776960
                 cmdList->SetPipelineState(m_pipelinePropagate.GetPSO());
                 DispatchOverRegion(cmdList, 256, m_quadHeapNodeCount);
             }

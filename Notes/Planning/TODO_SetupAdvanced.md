@@ -5,7 +5,7 @@ Setup stuff that is not required to begin work on the core stuff, but still need
 - [x] PBR BSDF from CherryPip
 - [x] Environment maps
 - [x] Glass
-- [ ] (F) Env Map GUI 
+- [x] (F) Env Map GUI 
 - [x] Gamma Correction flag
 - [x] Microfacet Model GUI 
 
@@ -15,7 +15,7 @@ Setup stuff that is not required to begin work on the core stuff, but still need
 - [x] Scene switching in GUI
 - [ ] (F) Profiling (Tracy?)
 - [x] Snapshot tool (Can I make it go into my clipboard as well?)
-- [ ] (F) Set up forward/deferred backends for debugging. Do in Greenhouse
+- [x] (F) Set up forward/deferred backends for debugging. Do in Greenhouse
 - [x] (F) Object/Material list
 - [ ] (F) Material ball preview
 
@@ -37,4 +37,4 @@ Setup stuff that is not required to begin work on the core stuff, but still need
 - [x] BxDF Test
 - [ ] Mean Test (With/Without NEE should have same average value)
 
-- [ ] Pass both BxDF tests with PBR
+- [x] Pass both BxDF tests with PBR
