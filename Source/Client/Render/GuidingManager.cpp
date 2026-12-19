@@ -564,7 +564,7 @@ void GuidingManager::PropagateQuadTreeFlux(D3D* d3d, const Heap* heap, const boo
                 m_setPropagate.SetDescriptorTables_Compute(cmdList);
 
                 cmdList->SetPipelineState(m_pipelinePropagate.GetPSO());
-                DispatchOverRegion(cmdList, 64, m_quadHeapNodeCount);
+                DispatchOverRegion(cmdList, 256, m_quadHeapNodeCount);
             }
             V(cmdList->Close());
             d3d->ExecuteCommandList(cmdList);
@@ -740,7 +740,7 @@ void GuidingManager::UpdateAndRebuildTrees(D3D* d3d, const Heap* heap, const boo
                 m_setPropagate.SetDescriptorTables_Compute(cmdList);
 
                 cmdList->SetPipelineState(m_pipelinePropagate.GetPSO());
-                DispatchOverRegion(cmdList, 64, m_quadHeapNodeCount);
+                DispatchOverRegion(cmdList, 256, m_quadHeapNodeCount);
             }
             V(cmdList->Close());
             d3d->ExecuteCommandList(cmdList);

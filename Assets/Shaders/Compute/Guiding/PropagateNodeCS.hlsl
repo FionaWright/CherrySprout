@@ -16,7 +16,7 @@ ConstantBuffer<CbvQuadTree> gCBV : register(b0);
 
 #include "PathTracing/Guiding/Propagate.hlsli"
 
-[numthreads(64,1,1)]
+[numthreads(256,1,1)]
 void CSMain(uint3 DTid : SV_DispatchThreadID)
 {
     uint nodeIdx = DTid.x;
