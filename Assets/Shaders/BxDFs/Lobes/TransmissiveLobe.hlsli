@@ -98,12 +98,6 @@ void TransmissiveLobe_Evaluate(
         return;
     }
 
-    float VdH = dot(H_s, V_s);
-    float LdH = dot(L_s, H_s);
-    float NdL = SSpaceCosTheta(L_s);
-    float NdV = SSpaceCosTheta(V_s);
-    float NdH = SSpaceCosTheta(H_s);
-
     if (hitInfo.Mat.Roughness < ROUGHNESS_DIRAC_THRESHOLD)
     {
         float3 expectedL = refract(-V_s, H_s, eta);
@@ -114,6 +108,12 @@ void TransmissiveLobe_Evaluate(
         pdf = 1;
         return;
     }
+
+    float VdH = dot(H_s, V_s);
+    float LdH = dot(L_s, H_s);
+    float NdL = SSpaceCosTheta(L_s);
+    float NdV = SSpaceCosTheta(V_s);
+    float NdH = SSpaceCosTheta(H_s);
 
     bool sameHemisphere = LdH * VdH >= 0;
     if (sameHemisphere)

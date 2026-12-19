@@ -28,7 +28,6 @@
 
 //#define GUIDING_SPATIAL_SPLIT_C 12000
 #define GUIDING_SPATIAL_SPLIT_C 4000
-#define GUIDING_BXDF_PROB 0.5f // TODO: Better system (Adam)
 
 struct SdTreeNode
 {

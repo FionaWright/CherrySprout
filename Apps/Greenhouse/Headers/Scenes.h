@@ -239,6 +239,22 @@ inline std::vector<SceneConfig> s_sceneConfigs = {
         .CameraPitchYaw = {0.111301, 0.025632},
         .SceneScale = 1.0f
     },
+
+    {
+        .Name = "Glass Teapot",
+        .Filepath = "Scenes/USD/GlassTeapot/GlassTeapot.usdc",
+        .CameraPosition = {-1.332103, 3.898226, -6.445195},
+        .CameraPitchYaw = {0.601301, -0.074370},
+        .SceneScale = 0.5f
+    },
+
+    {
+        .Name = "Glass Sphere",
+        .Filepath = "Scenes/USD/GlassTeapot/GlassSphere.usdc",
+        .CameraPosition = {-1.332103, 3.898226, -6.445195},
+        .CameraPitchYaw = {0.601301, -0.074370},
+        .SceneScale = 0.5f
+    },
 };
 
 #endif

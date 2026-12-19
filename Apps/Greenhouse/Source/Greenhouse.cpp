@@ -466,7 +466,7 @@ void Greenhouse::PostUpdate(D3D* d3d)
 #endif
 
     const bool pathGuidingEnabled = m_renderInfo.PathTracerConfig->FeatFlagEnabledAdv(eADV_PathGuiding);
-    if (pathGuidingEnabled && m_pathTracer.GetPathGuidingState() == PathGuidingState::eIdle)
+    if (pathGuidingEnabled && m_pathTracer.GetPathGuidingState() == PathGuidingState::eIdle || m_pathTracer.GetPathGuidingState() == PathGuidingState::eScheduleRunPathTraceMultiple)
         m_renderInfo.FrameIndex = 0;
     else if (m_renderInfo.PathTracerConfig->MaxFrameCount != 0)
         m_renderInfo.FrameIndex = std::min(m_renderInfo.FrameIndex + 1, m_renderInfo.PathTracerConfig->MaxFrameCount);

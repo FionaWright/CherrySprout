@@ -2,6 +2,7 @@
 #include "PathTracer.h"
 
 #include "GreenhouseConfig.h"
+#include "System/GuiUtils.h"
 #include "Utils/ConstantsCpp.h"
 
 void PathTracer::GUI(GreenhouseConfig* config, bool& frameDirty)
@@ -20,6 +21,8 @@ void PathTracer::GUI(GreenhouseConfig* config, bool& frameDirty)
             bool isFreeRoam = m_guidingState == PathGuidingState::eFreeRoam;
             if (ImGui::Checkbox("Free Roam Mode", &isFreeRoam))
                 m_guidingState = isFreeRoam ? PathGuidingState::eFreeRoam : PathGuidingState::eIdle;
+
+            GuiUtils::FwDragFloat("Alpha", &config->PathTracerConfig.GuidingAlpha, 0.01, 0, 1);
 
             bool disableGUI = isFreeRoam || m_guidingState == PathGuidingState::eRunPathTraceMultiple;
             if (disableGUI)

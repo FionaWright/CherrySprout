@@ -20,7 +20,9 @@ float3 SampleIndirectLighting(
 {
     BxdfEval bxdfEval;
 
-    if (FEAT_ADV(PathGuiding) && Rand01Ex(rngInfo) >= GUIDING_BXDF_PROB)
+    bool guidingEnabled = FEAT_ADV(PathGuiding) && !MaterialIsDirac(hitInfo.Mat.Roughness);
+
+    if (guidingEnabled && Rand01Ex(rngInfo) >= gSettings.GuidingAlpha)
     {
         // TODO: RNG is very messy, likely to break shift mappings
 
@@ -38,7 +40,10 @@ float3 SampleIndirectLighting(
 
         bxdfEval = BxDF::Evaluate(hitInfo, wo, wi, lobe);
 
-		pdf = (GUIDING_BXDF_PROB * bxdfEval.PDF) + ((1 - GUIDING_BXDF_PROB) * pdfGuiding);
+		pdf = (gSettings.GuidingAlpha * bxdfEval.PDF) + ((1 - gSettings.GuidingAlpha) * pdfGuiding);
+
+        DBG_OUTPUT3(hitInfo.SFrame.ToLocal(wi),          BxDF_L_s);
+        DBG_OUTPUT1(hitInfo.SFrame.ToLocal(wi).z < 0.0f, GUIDING_Transmitted);
     }
     else
     {
@@ -53,10 +58,10 @@ float3 SampleIndirectLighting(
         isDirac = bxdfSample.IsDirac;
         lobe = bxdfSample.Lobe;
 
-		if (FEAT_ADV(PathGuiding))
+		if (guidingEnabled)
 		{
 			float pdfGuiding = EvaluateFullTree(gSdTree, gQuadTreeHeap, gQuadTrees, hitInfo.HitPos, wi);
-			pdf = (GUIDING_BXDF_PROB * bxdfEval.PDF) + ((1 - GUIDING_BXDF_PROB) * pdfGuiding);
+			pdf = (gSettings.GuidingAlpha * bxdfEval.PDF) + ((1 - gSettings.GuidingAlpha) * pdfGuiding);
 		}
 		else
         	pdf = bxdfEval.PDF;

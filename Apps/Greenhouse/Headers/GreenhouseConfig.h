@@ -76,7 +76,7 @@ struct PathTracerConfig
 {
     uint32_t Seed = 1205;
     uint32_t SPP = 1;
-    uint32_t MaxRayDepth = 4;
+    uint32_t MaxRayDepth = 16;
     uint32_t MaxShadowRayDepth = 8;
     uint32_t MaxFrameCount = 0;
     uint32_t RussianRouletteMinBounces = 1;
@@ -114,6 +114,8 @@ struct PathTracerConfig
     float RestirTemporalDepthDivThreshold = 5.0f;
     float RestirSpatialDepthDivThreshold = 5.0f;
     float RestirSpatialRadius = 30.0f;
+
+    float GuidingAlpha = 0.5f;
 
     bool TrueRandomSeedMode = true;
     bool PoissonReconstructionEnabled = false;

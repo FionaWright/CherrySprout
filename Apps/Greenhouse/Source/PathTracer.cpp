@@ -374,6 +374,7 @@ void PathTracer::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const Gree
         settings.FarPlane = Config::GetRender().FarPlane;
 
         settings.IsPathGuidingUpdatesEnabled = pathGuidingEnabled && m_guidingState != PathGuidingState::eFreeRoam;
+        settings.GuidingAlpha = renderInfo.PathTracerConfig->GuidingAlpha;
 
         if (renderInfo.PathTracerConfig->FeatFlagEnabledCore(eCORE_JitterPerFrame))
         {
@@ -443,7 +444,9 @@ void PathTracer::Render(D3D* d3d, ID3D12GraphicsCommandList* cmdList, const Gree
     if (pathGuidingEnabled)
     {
         if (m_guidingState == PathGuidingState::eScheduleRunPathTraceMultiple)
+        {
             m_guidingState = PathGuidingState::eRunPathTraceMultiple;
+        }
 
         runPT &= (m_guidingState == PathGuidingState::eRunPathTrace) || (m_guidingState == PathGuidingState::eRunPathTraceMultiple) || (m_guidingState == PathGuidingState::eFreeRoam);
     }

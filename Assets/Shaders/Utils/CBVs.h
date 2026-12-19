@@ -46,6 +46,8 @@ struct CbvPathTracingSettings
     float NearPlane;
     float FarPlane;
     hlsl::float2 JitterPerFrame;
+
+    float GuidingAlpha;
 };
 
 struct CbvRestirSettings

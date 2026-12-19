@@ -179,11 +179,13 @@ void WriteAllUpdates(
         for (uint j = 0; j < numRadiances; j++)
         {
             pathRadiances[j] /= max(1e-6f, vInfo.PDF_BXDF);
-            flux[j] = Luminance(pathRadiances[j]);
             pathRadiances[j] *= vInfo.IndirectContribution; // TODO: Before or after?
+
+            flux[j] = Luminance(pathRadiances[j]);
         }
 
-        WriteUpdate(rngInfo, sdTree, quadTrees, quadHeap, sdUpdateList, quadUpdateList, vInfo.Position, vInfo.Wi, flux, numRadiances);
+        if (!MaterialIsDirac(vInfo.Roughness))
+            WriteUpdate(rngInfo, sdTree, quadTrees, quadHeap, sdUpdateList, quadUpdateList, vInfo.Position, vInfo.Wi, flux, numRadiances);
 
         if (FEAT_CORE(NEE) && numRadiances < MAX_RAY_DEPTH)
         {

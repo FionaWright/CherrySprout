@@ -8,13 +8,13 @@
 #include "Internal/Interpretations.h"
 
 static constexpr auto s_defaultFeatFlagsCORE = static_cast<FeatFlagsCORE>(
-        //eCORE_JitterPerPixel |
+        eCORE_JitterPerPixel |
         //eCORE_JitterPerFrame |
         eCORE_Accumulation |
         eCORE_NormalMaps |
-        //eCORE_EnvironmentMap |
+        eCORE_EnvironmentMap |
         eCORE_Transmission |
-        //eCORE_NEE |
+        eCORE_NEE |
         //eCORE_FireflyThreshold |
         eCORE_Emission |
         eCORE_Punctuals |
