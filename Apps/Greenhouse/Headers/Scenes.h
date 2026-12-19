@@ -255,6 +255,14 @@ inline std::vector<SceneConfig> s_sceneConfigs = {
         .CameraPitchYaw = {0.601301, -0.074370},
         .SceneScale = 0.5f
     },
+
+    {
+        .Name = "Mirror Test",
+        .Filepath = "Scenes/USD/GlassTeapot/MirrorTest.usdc",
+        .CameraPosition = {-35.970642, 16.725328, -3.743215},
+        .CameraPitchYaw = {0.421301, 1.585631},
+        .SceneScale = 0.5f
+    },
 };
 
 #endif

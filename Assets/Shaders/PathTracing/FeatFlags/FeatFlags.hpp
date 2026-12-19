@@ -12,7 +12,7 @@ static constexpr auto s_defaultFeatFlagsCORE = static_cast<FeatFlagsCORE>(
         //eCORE_JitterPerFrame |
         eCORE_Accumulation |
         eCORE_NormalMaps |
-        eCORE_EnvironmentMap |
+        //eCORE_EnvironmentMap |
         eCORE_Transmission |
         eCORE_NEE |
         //eCORE_FireflyThreshold |
@@ -50,7 +50,7 @@ static constexpr auto s_defaultFeatFlagsDBG = static_cast<FeatFlagsDBG>(
         eDBG_Scales |
         eDBG_ForceLightIndex |
         //eDBG_GeometricNormalOnly |
-        //eDBG_PathDumper |
+        eDBG_PathDumper |
         eDBG_OutputColor |
         eDBG_PathGuidingExceptions |
         eDBG_Asserts

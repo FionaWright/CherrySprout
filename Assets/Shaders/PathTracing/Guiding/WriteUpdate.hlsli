@@ -160,12 +160,31 @@ void WriteAllUpdates(
     }
 
     float3 pathRadiances[MAX_RAY_DEPTH];
-    uint numRadiances = 1;
+    uint numRadiances = 0;
 
-    pathRadiances[0] = vList.Array[vList.NumVertices - 1].DirectContribution;
+    {
+        PathVertexInfo terminalVInfo = vList.Array[vList.NumVertices - 1];
 
-    if (FEAT_CORE(NEE))
-        pathRadiances[0] *= vList.Array[vList.NumVertices - 1].MIS_NEE;
+        float3 radiance = terminalVInfo.DirectContribution;
+        if (FEAT_CORE(NEE))
+        {
+            radiance *= terminalVInfo.MIS_NEE;
+
+            if (terminalVInfo.Lobe == LobeTag::eNEE)
+            {
+                radiance *= terminalVInfo.ShadowFactor;
+                radiance /= terminalVInfo.PDF_NEE;
+            }
+        }
+
+        if (any(radiance > 0.0f))
+        {
+            pathRadiances[numRadiances] = radiance;
+            numRadiances++;
+
+            DBG_OUTPUT3(radiance, GUIDING_WriteBaseRadiance);
+        }
+    }
 
     for (int i = vList.NumVertices - 2; i >= 0; i--)
     {
@@ -179,9 +198,10 @@ void WriteAllUpdates(
         for (uint j = 0; j < numRadiances; j++)
         {
             pathRadiances[j] /= max(1e-6f, vInfo.PDF_BXDF);
-            pathRadiances[j] *= vInfo.IndirectContribution; // TODO: Before or after?
 
             flux[j] = Luminance(pathRadiances[j]);
+
+            pathRadiances[j] *= vInfo.IndirectContribution; // TODO: Before or after?
         }
 
         if (!MaterialIsDirac(vInfo.Roughness))
@@ -197,12 +217,16 @@ void WriteAllUpdates(
             {
                 pathRadiances[numRadiances] = neeRadiance;
                 numRadiances++;
+
+                DBG_OUTPUT3(neeRadiance, GUIDING_WriteNewRadiance);
             }
         }
 
-        DBG_OUTPUT1(flux[0],            GUIDING_WriteFlux);
+        DBG_OUTPUT1(flux[0],            GUIDING_WriteFlux0);
+        DBG_OUTPUT1(flux[1],            GUIDING_WriteFlux1);
         DBG_OUTPUT3(vInfo.Wi,           GUIDING_WriteWi);
         DBG_OUTPUT1(vInfo.PDF_BXDF,     GUIDING_WritePdfBxdf);
+        DBG_OUTPUT1(vInfo.PDF_NEE,      GUIDING_WritePdfNee);
         DBG_OUTPUT1(vInfo.MIS_NEE,      GUIDING_WriteMIS);
     }
 

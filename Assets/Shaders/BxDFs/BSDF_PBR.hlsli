@@ -35,7 +35,7 @@ float GetSpecularProb(float WdV, float3 F0)
     float3 F_select = F_Schlick(WdV, F0);
 
     float specProb = Luminance(F_select); // kS
-    return clamp(specProb, 0.05f, 0.95f);
+    return clamp(specProb, 0.05f, 0.95f); // TODO: Why is this clamp here? Makes no sense
 }
 
 BxdfSample BxDF::Sample(

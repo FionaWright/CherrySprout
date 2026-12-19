@@ -91,18 +91,24 @@ bool ResolvePathAncillaryVertex(
     float3 L_sample;
     Hit(pathState, rngInfo, rng, hitInfo, pixelCoord, L_sample, vInfo);
 
-    if (PATH_VERTICES_REQUIRED)
-        AddVertex(vertexList, vInfo);
-
     pathState.Lo += ApplyFireflyThreshold(L_sample, gSettings.FireflyThreshold);
 
     DBG_PATH_DUMP_PATH_STATE(pathState);
 
     if (pathState.Beta.x <= 0 && pathState.Beta.y <= 0 && pathState.Beta.z <= 0)
     {
+        if (PATH_VERTICES_REQUIRED && FEAT_CORE(NEE)) // Vertex only useful for NEE (TODO: Is this ok?)
+        {
+            vInfo.Lobe = LobeTag::eNEE;
+            AddVertex(vertexList, vInfo);
+        }
+
         DBG_OUTPUT1(1.0f, KilledByBetaLoss);
         return false;
     }
+
+    if (PATH_VERTICES_REQUIRED)
+        AddVertex(vertexList, vInfo);
 
     SampleRngAncillaryBatch3(rngInfo, rng);
 
