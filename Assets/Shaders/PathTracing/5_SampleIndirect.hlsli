@@ -26,11 +26,15 @@ float3 SampleIndirectLighting(
 
         float2 leafRng = rng.LobeSelect; // Note: Reusing these RNG values
 
-		float pdfGuiding;
-        SampleFullTree(gSdTree, gQuadTreeHeap, gQuadTrees, rngInfo, leafRng, hitInfo.HitPos, wi, pdfGuiding);
-
         lobe = LobeTag::eAll; // TODO: ?
         isDirac = false; // TODO: ?
+
+		float pdfGuiding;
+        if (!SampleFullTree(gSdTree, gQuadTreeHeap, gQuadTrees, rngInfo, leafRng, hitInfo.HitPos, wi, pdfGuiding))
+        {
+            pdf = 0.0f;
+            return 0.0f;
+        }
 
         bxdfEval = BxDF::Evaluate(hitInfo, wo, wi, lobe);
 

@@ -320,7 +320,7 @@ void EvaluateSpatialTreeStochasticFiltered(
     quadTreeIdx = node.QuadTreeIdx;
 }
 
-void SampleFullTree(
+bool SampleFullTree(
     StructuredBuffer<SdTreeNode> sdTree,
     StructuredBuffer<QuadTreeNode> quadHeap,
     StructuredBuffer<QuadTree> quadTrees,
@@ -335,7 +335,7 @@ void SampleFullTree(
     pdf = NAN;
 
     if (IsExceptionThrown(gLinearAllocator))
-        return;
+        return false;
 
     uint quadTreeIdx;
     EvaluateSpatialTree(sdTree, hitPos, true, quadTreeIdx);
@@ -354,12 +354,13 @@ void SampleFullTree(
 
         DBG_OUTPUT1(rootNode.Flux,        GUIDING_DirRootFlux);
         DBG_OUTPUT1(flux / rootNode.Flux, GUIDING_DirRelFlux);
-        return;
+
+        return flux > 0.0f;
     }
 
 	{
 		ThrowException(gLinearAllocator, AllocatorErrorCodes::eNO_QUAD_TREE_FOUND);
-		return;
+		return false;
 	}
 }
 
@@ -404,7 +405,7 @@ uint GetChildIdxFromUV(QuadTreeNode node, float2 uv) { return UINT_MAX; }
 void EvaluateQuadTree(StructuredBuffer<QuadTreeNode> quadHeap, QuadTreeNode node, float3 wi, out float flux, out float pdf, out uint depth) { flux = NAN; pdf = NAN; depth = UINT_MAX; }
 void EvaluateSpatialTree(StructuredBuffer<SdTreeNode> sdTree, float3 hitPos, bool throwOobException, out uint quadTreeIdx) { quadTreeIdx = UINT_MAX; }
 void EvaluateSpatialTreeStochasticFiltered(inout RngInfo rngInfo, StructuredBuffer<SdTreeNode> sdTree, float3 hitPos, bool throwOobException, out uint quadTreeIdx) { quadTreeIdx = UINT_MAX; }
-void SampleFullTree(StructuredBuffer<SdTreeNode> sdTree, StructuredBuffer<QuadTreeNode> quadHeap, StructuredBuffer<QuadTree> quadTrees, inout RngInfo rngInfo, float2 leafRng, float3 hitPos, out float3 wi, out float pdf) { wi = NAN; pdf = NAN; }
+bool SampleFullTree(StructuredBuffer<SdTreeNode> sdTree, StructuredBuffer<QuadTreeNode> quadHeap, StructuredBuffer<QuadTree> quadTrees, inout RngInfo rngInfo, float2 leafRng, float3 hitPos, out float3 wi, out float pdf) { wi = NAN; pdf = NAN; return false; }
 float EvaluateFullTree(StructuredBuffer<SdTreeNode> sdTree, StructuredBuffer<QuadTreeNode> quadHeap, StructuredBuffer<QuadTree> quadTrees, float3 hitPos, float3 wi) { return NAN; }
 
 #endif

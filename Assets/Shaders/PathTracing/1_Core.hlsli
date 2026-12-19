@@ -10,13 +10,13 @@
 #include "PathTracing/GradientDomain/SetTexGradients.hlsli"
 #include "PathTracing/Utils.hlsli"
 #include "PathTracing/ReSTIR/PT.hlsli"
-#include "PathTracing/Guiding/WriteUpdate.hlsli"
 
 #include "PathTracing/Debug/Globals.hlsli"
 #include "PathTracing/Debug/Assert.hlsli"
 #include "PathTracing/Debug/Scales.hlsli"
 #include "PathTracing/Debug/Tests/BxdfCore.hlsli"
 #include "PathTracing/Debug/Tests/GuidingVis.hlsli"
+#include "PathTracing/Guiding/WriteUpdate.hlsli"
 
 #include "Utils/Random.h"
 #include "Utils/HlslUtils.hlsli"

@@ -4,7 +4,7 @@
 #include "Utils/Constants.h"
 #include "PathTracing/Debug/Globals.hlsli"
 
-#if FEAT_DBG_D(PathDumper)
+#if FEAT_DBG_D(PathDumper) && defined(PT_BUFFERS_DEFINED)
 
 #include "PathTracing/Debug/Internal/OutputColor.h"
 

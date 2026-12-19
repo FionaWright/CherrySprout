@@ -8,6 +8,7 @@
 
 #if FEAT_ADV_D(PathGuiding)
 
+#include "PathTracing/Debug/Internal/OutputColorMacros.hlsli"
 #include "PathTracing/Guiding/Allocate.hlsli"
 #include "PathTracing/Guiding/Tree.hlsli"
 #include "Utils/HlslUtils.hlsli"
@@ -102,9 +103,8 @@ void WriteUpdate(
     RWStructuredBuffer<QuadTreeUpdate> quadUpdateList,
     float3 hitPos,
     float3 wi,
-    float flux,
-    float3 neeWi,
-    float neeFlux)
+    float flux[MAX_RAY_DEPTH],
+    uint numFlux)
 {
     if (IsExceptionThrown(gLinearAllocator))
         return;
@@ -121,20 +121,15 @@ void WriteUpdate(
         InterlockedAdd(sdUpdateList[quadTreeIdx].NumVerticesOverIteration, 1, _);
         InterlockedAdd(sdUpdateList[quadTreeIdx].NumVerticesOverSample, 1, _);
 
-        if (flux > 0.0f)
+        for (uint i = 0; i < numFlux; i++)
         {
-            if (FEAT_ADV(GuidingDirFilter))
-                WriteQuadUpdateFiltered(quadTrees, quadHeap, quadUpdateList, sdUpdateList, quadTreeIdx, wi, flux);
-            else
-                WriteQuadUpdate(quadUpdateList, sdUpdateList, quadTreeIdx, wi, flux);
-        }
+            if (flux[i] <= 0.0f)
+                continue;
 
-        if (FEAT_CORE(NEE) && neeFlux > 0.0f)
-        {
             if (FEAT_ADV(GuidingDirFilter))
-                WriteQuadUpdateFiltered(quadTrees, quadHeap, quadUpdateList, sdUpdateList, quadTreeIdx, neeWi, neeFlux);
+                WriteQuadUpdateFiltered(quadTrees, quadHeap, quadUpdateList, sdUpdateList, quadTreeIdx, wi, flux[i]);
             else
-                WriteQuadUpdate(quadUpdateList, sdUpdateList, quadTreeIdx, neeWi, neeFlux);
+                WriteQuadUpdate(quadUpdateList, sdUpdateList, quadTreeIdx, wi, flux[i]);
         }
         return;
     }
@@ -164,10 +159,13 @@ void WriteAllUpdates(
         return;
     }
 
-    float3 radiance = vList.Array[vList.NumVertices - 1].DirectContribution;
+    float3 pathRadiances[MAX_RAY_DEPTH];
+    uint numRadiances = 1;
+
+    pathRadiances[0] = vList.Array[vList.NumVertices - 1].DirectContribution;
 
     if (FEAT_CORE(NEE))
-        radiance *= vList.Array[vList.NumVertices - 1].MIS_NEE;
+        pathRadiances[0] *= vList.Array[vList.NumVertices - 1].MIS_NEE;
 
     for (int i = vList.NumVertices - 2; i >= 0; i--)
     {
@@ -176,25 +174,37 @@ void WriteAllUpdates(
 
         PathVertexInfo vInfo = vList.Array[i];
 
-        float neeFlux = NAN;
-        float3 neeWi = NAN;
-        if (FEAT_CORE(NEE))
+        float flux[MAX_RAY_DEPTH];
+
+        for (uint j = 0; j < numRadiances; j++)
+        {
+            pathRadiances[j] /= max(1e-6f, vInfo.PDF_BXDF);
+            flux[j] = Luminance(pathRadiances[j]);
+            pathRadiances[j] *= vInfo.IndirectContribution; // TODO: Before or after?
+        }
+
+        WriteUpdate(rngInfo, sdTree, quadTrees, quadHeap, sdUpdateList, quadUpdateList, vInfo.Position, vInfo.Wi, flux, numRadiances);
+
+        if (FEAT_CORE(NEE) && numRadiances < MAX_RAY_DEPTH)
         {
             float3 neeRadiance = vInfo.ShadowFactor * vInfo.DirectContribution;
             neeRadiance /= max(1e-6f, vInfo.PDF_NEE);
             neeRadiance *= vInfo.MIS_NEE;
 
-            neeFlux = Luminance(neeRadiance);
-            neeWi = vInfo.NeeDirection;
+            if (any(neeRadiance > 0.0f))
+            {
+                pathRadiances[numRadiances] = neeRadiance;
+                numRadiances++;
+            }
         }
 
-        radiance /= max(1e-6f, vInfo.PDF_BXDF);
-
-        float flux = Luminance(radiance);
-        WriteUpdate(rngInfo, sdTree, quadTrees, quadHeap, sdUpdateList, quadUpdateList, vInfo.Position, vInfo.Wi, flux, neeWi, neeFlux);
-
-        radiance *= vInfo.IndirectContribution; // TODO: Multiply indirect before? Could also be valid?
+        DBG_OUTPUT1(flux[0],            GUIDING_WriteFlux);
+        DBG_OUTPUT3(vInfo.Wi,           GUIDING_WriteWi);
+        DBG_OUTPUT1(vInfo.PDF_BXDF,     GUIDING_WritePdfBxdf);
+        DBG_OUTPUT1(vInfo.MIS_NEE,      GUIDING_WriteMIS);
     }
+
+    DBG_OUTPUT1(numRadiances,      GUIDING_WriteNumRad);
 }
 
 #else
@@ -221,9 +231,8 @@ void WriteUpdate(
     RWStructuredBuffer<QuadTreeUpdate> quadUpdateList,
     float3 hitPos,
     float3 wi,
-    float flux,
-    float3 neeWi,
-    float neeFlux) { }
+    float flux[MAX_RAY_DEPTH],
+    uint numFlux) { }
 void WriteAllUpdates(
     inout RngInfo rngInfo,
     StructuredBuffer<SdTreeNode> sdTree,

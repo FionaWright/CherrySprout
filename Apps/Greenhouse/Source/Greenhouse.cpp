@@ -247,8 +247,7 @@ void Greenhouse::Update(D3D* d3d, const TimeArgs timeArgs)
     }
 
     const bool requiresLSD =
-        m_config.RenderBackend == RenderBackendMode::eDeferred ||
-        (m_config.RenderBackend == RenderBackendMode::ePathTracer && m_config.PathTracerConfig.FeatFlagEnabledCore(eCORE_NEE));
+        m_config.RenderBackend == RenderBackendMode::eDeferred || m_config.RenderBackend == RenderBackendMode::ePathTracer;
     if (!m_lightImportanceSampler.IsInitialized() || (requiresLSD && m_lsdDirty))
     {
         const bool envMapEnabled = m_config.RenderBackend == RenderBackendMode::eDeferred || m_config.PathTracerConfig.FeatFlagEnabledCore(eCORE_EnvironmentMap);
