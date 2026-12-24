@@ -195,18 +195,22 @@ $N'' = N + N'$
 #define VMM_SPLIT_THRESHOLD 0.5
 #define VMM_MERGE_THRESHOLD 0.025
 
+struct VMF
+{
+    float3 Mu;
+    float Kappa; // TODO: Can be compressed into mu
+    float Weight;
+
+    float3 SampleMeanDirection;
+    float SampleLength;
+    float C_split;
+}
+
 struct VMM
 {
-    // Component Parameters:
-    float3 MeanDirection[VMM_MAX_COMPONENTS];
-    float Sharpness[VMM_MAX_COMPONENTS]; // Note: Can be compressed better
-    float Weights[VMM_MAX_COMPONENTS];
-    uint NumComponents;
+    VMF Vmf[VMM_MAX_COMPONENTS];
 
-    // Propagation Scratch:
-    float3 r[VMM_MAX_COMPONENTS];
-    float r_sum[VMM_MAX_COMPONENTS];
-    float C_split[VMM_MAX_COMPONENTS];
+    uint NumComponents;
     float TotalFlux;
     uint TotalSampleCount;
 };
@@ -245,13 +249,13 @@ void PropagateFluxIntoVMM(uint vmmIdx)
         float V = 0.0f;
         for (uint k = 0; k < vmm.NumComponents; k++)
         {
-            float kappa = vmm.Sharpness[k];
-            float3 mu = vmm.MeanDirection[k];
+            float kappa = vmm.Vmf[k].Kappa;
+            float3 mu = vmm.Vmf[k].Mu;
 
             float MdW = dot(mu, update.Wi);
             v[k] = kappa * exp(kappa * (MdW - 1)) / (2 * PI * (1 - exp(-2 * kappa)));
 
-            V += vmm.Weights[k] * v[k];
+            V += vmm.Vmf[k].Weight * v[k];
         }
 
         gUpdates[u].v = v;
@@ -270,7 +274,7 @@ void PropagateFluxIntoVMM(uint vmmIdx)
 
             float v = gUpdates[u].v; // TODO: Better variables names than v and V
             float V = gUpdates[u].V;
-            float upsilon_k = vmm.Weights[k] * v / V;
+            float upsilon_k = vmm.Vmf[k].Weight * v / V;
 
             r_k += update.Flux * upsilon_k * update.Wi;
             r_sum += update.Flux * upsilon_k;
@@ -280,9 +284,9 @@ void PropagateFluxIntoVMM(uint vmmIdx)
                 C_split += (v * update.Flux * update.Flux / (V * V)) - 1.0f;
         }
 
-        vmm.r[k] += r_k;
-        vmm.r_sum[k] += r_sum;
-        vmm.C_split[k] += C_split;
+        vmm.Vmf[k].SampleMeanDirection += r_k;
+        vmm.Vmf[k].SampleLength += r_sum;
+        vmm.Vmf[k].C_split += C_split;
     }
 
     gVmmHeap[vmmIdx] = vmm;
@@ -297,13 +301,10 @@ void RebuildVMM(uint vmmIdx)
 
     for (int k = 0; k < vmm.NumComponents; k++)
     {
-        float3 r_k = vmm.r[k];
-        float r_sum = vmm.r_sum[k];
-
         float phi = vmm.TotalFlux / float(vmm.TotalSampleCount);
 
-        r_k /= phi;
-        r_sum /= phi;
+        float3 r_k = vmm.Vmf[k].SampleMeanDirection / phi;
+        float r_sum = vmm.Vmf[k].SampleLength / phi;
 
         r_sums[k] = r_sum;
         r_totalSum += r_sum;
@@ -312,13 +313,13 @@ void RebuildVMM(uint vmmIdx)
         float r_bar2 = r_bar * r_bar;
         float r_bar3 = r_bar2 * r_bar;
 
-        vmm.MeanDirection[k] = normalize(r_k);
-        vmm.Sharpness[k] = (3 * r_bar - r_bar3) / (1 - r_bar2);
+        vmm.Vmf[k].Mu = normalize(r_k);
+        vmm.Vmf[k].Kappa = (3 * r_bar - r_bar3) / (1 - r_bar2);
     }
 
     for (uint k = 0; k < vmm.MaxComponents; k++)
     {
-        vmm.Weights[k] = r_sums[k] / r_totalSum;
+        vmm.Vmf[k].Weight = r_sums[k] / r_totalSum;
     }
 
     gVmmHeap[vmmIdx] = vmm;
@@ -358,17 +359,23 @@ void MergeVMM(uint vmmIdx)
 {
     VMM vmm = gVmmHeap[vmmIdx];
 
+    uint failsafeIterationIdx = 0;
+
     for (int i = 0; i < vmm.NumComponents; i++)
     {
-        float3 mu_i = vmm.MeanDirection[i];
-        float kappa_i = vmm.Sharpness[i];
-        float pi_i = vmm.Weights[i];
+        float3 mu_i = vmm.Vmf[i].Mu;
+        float kappa_i = vmm.Vmf[i].Kappa;
+        float pi_i = vmm.Vmf[i].Weight;
 
         for (int j = i+1; j < vmm.NumComponents; j++)
         {
-            float3 mu_j = vmm.MeanDirection[j];
-            float kappa_j = vmm.Sharpness[j];
-            float pi_j = vmm.Weights[j];
+            if (failsafeIterationIdx > MAX_VMM_MERGE_ITERATIONS)
+                return; // TODO: Throw exception
+            failsafeIterationIdx++;
+
+            float3 mu_j = vmm.Vmf[j].Mu;
+            float kappa_j = vmm.Vmf[j].Kappa;
+            float pi_j = vmm.Vmf[j].Weight;
             float pi_k = pi_i + pi_j;
 
             float3 mu_k = ?;
@@ -400,17 +407,19 @@ void MergeVMM(uint vmmIdx)
 
             if (C_merge < VMM_MERGE_THRESHOLD)
             {
-                vmm.MeanDirection[i] = mu_k;
-                vmm.Sharpness[i] = kappa_k;
-                vmm.Weights[i] = pi_k;
-                vmm.C_split[i] = 0.0f; // If it just merged, it should never need to split anyways
+                vmm.Vmf[i].Mu = mu_k;
+                vmm.Vmf[i].Kappa = kappa_k;
+                vmm.Vmf[i].Weight = pi_k;
+                vmm.Vmf[i].C_split = 0.0f; // If it just merged, it should never need to split anyways
 
                 for (int shift = j+1; shift < vmm.NumComponents; shift++)
                 {
-                    vmm.MeanDirection
+                    vmm.Vmf[shift-1] = vmm.Vmf[shift];
                 }
-
                 vmm.NumComponents--;
+
+                i = 0;
+                j = 0;
             }
         }
     }
@@ -426,14 +435,16 @@ void SplitVMM(uint vmmIdx)
     {
         float phi = vmm.TotalFlux / float(vmm.TotalSampleCount);
 
-        float C_split = vmm.Weights[k] * vmm.C_split[k] / (phi * vmm.TotalFlux);
+        float C_split = vmm.Vmf[k].Weight * vmm.Vmf[k].C_split / (phi * vmm.TotalFlux);
 
         if (C_split > VMM_SPLIT_THRESHOLD)
         {
             // TODO: Use PCA to determine new mean directions
             // See Appendix A.4
+
+            // TODO: Should be doing something regarding partial wEM ? (Maybe need to recompute C_split after each split using all updates (NOT POSSIBLE))
             
-            k--; // Iterate through both children again for further splits (How do I split up r_k, r_sum, C_split?)
+            k--; // Iterate through both children again for further splits (How do I split up C_split?)
             continue;
         }
     }
@@ -455,6 +466,17 @@ float3 SampleVMM(VMM vmm)
 {
     // See code in volume appendix
 }
+
+void SubdivideVmmSpatially(uint vmmIdx)
+{
+    // Whenever spatial leaf is subdivided into children
+    // New VMM has 1/4 the amount of r_k and TotalSampleCount 
+    // TODO: Also reduce r_sum and TotalFlux? Probably
+}
+
+// TODO: Parallax
+// TODO: NEE support (Burn in phase?)
+// TODO: Incremental system (No longer needs exponentially more samples each iteration)
 ```
 
 ## vMF in ReSTIR-PG
