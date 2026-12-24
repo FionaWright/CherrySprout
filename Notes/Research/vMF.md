@@ -157,6 +157,9 @@ $-1$ is inside the $\sum$
 
 Split the component if $C_s > t_s$ 
 
+$t_s = 0.5$  
+$t_m = 0.025$  
+
 After splitting, need to use PCA to initialize 2 new mean directions  
 Multiple recursive splits can happen in a single iteration  
 
@@ -167,9 +170,12 @@ $v^{-1}(\omega | \mu, \kappa) = \dfrac{1}{v(\omega | \mu, \kappa)} = \dfrac{4 \p
 
 $\pi_k' = \pi_i + \pi_j$
 
-$C_m(i, j | \Theta) = \dfrac{\pi^2_i s_{ii}}{\pi_k'} v(\Theta_{ii}) \otimes v^{-1}(\Theta_k') + \dots$ 
+$\kappa_{ij} = || \kappa_i \mu_i + \kappa_j \mu_j ||$   
+$\mu_{ij} = \dfrac{\kappa_i \mu_i + \kappa_j \mu_j}{\kappa_{ij}}$  
 
-TODO: Continue merging 
+$v(\Theta_i) \otimes v(\Theta_j) = s_{ij} = \dfrac{\kappa_i \kappa_j (1 - exp(-2 \kappa_{ij})) exp(\kappa_i (\mu_i \cdot \mu_{ij} - 1) + \kappa_j (\mu_j \cdot \mu_{ij} - 1))}{2 \pi \kappa_{ij} (1 - exp(-2 \kappa_i)) (1 - exp(- 2 \kappa_j))}$  
+
+$C_m(i, j | \Theta) = \dfrac{\pi^2_i s_{ii}}{\pi_k'} v(\Theta_{ii}) \otimes v^{-1}(\Theta_k') + \dfrac{2 \pi_i \pi_j s_{ij}}{\pi_k'} v(\Theta_{ij}) \otimes v^{-1}(\Theta_k') + \dfrac{\pi_j^2 s_{jj}}{\pi_k'} v(\Theta_{jj}) \otimes v^{-1}(\Theta_k') - \pi_k'$  
 
 ### Batching
 
@@ -186,16 +192,21 @@ $N'' = N + N'$
 
 ```cpp
 #define VMM_MAX_COMPONENTS 32
+#define VMM_SPLIT_THRESHOLD 0.5
+#define VMM_MERGE_THRESHOLD 0.025
 
 struct VMM
 {
+    // Component Parameters:
     float3 MeanDirection[VMM_MAX_COMPONENTS];
     float Sharpness[VMM_MAX_COMPONENTS]; // Note: Can be compressed better
     float Weights[VMM_MAX_COMPONENTS];
     uint NumComponents;
 
+    // Propagation Scratch:
     float3 r[VMM_MAX_COMPONENTS];
     float r_sum[VMM_MAX_COMPONENTS];
+    float C_split[VMM_MAX_COMPONENTS];
     float TotalFlux;
     uint TotalSampleCount;
 };
@@ -251,19 +262,27 @@ void PropagateFluxIntoVMM(uint vmmIdx)
     {
         float3 r_k = 0.0f;
         float r_sum = 0.0f;
+        float C_split = 0.0f;
 
         for (uint u = start; u < end; u++)
         {
             VmmUpdate update = gUpdates[u];
 
-            float upsilon_k = vmm.Weights[k] * gUpdates[u].v / gUpdates[u].V;
+            float v = gUpdates[u].v; // TODO: Better variables names than v and V
+            float V = gUpdates[u].V;
+            float upsilon_k = vmm.Weights[k] * v / V;
 
             r_k += update.Flux * upsilon_k * update.Wi;
             r_sum += update.Flux * upsilon_k;
+
+            // TODO: Need (flux * flux) / pdf. Separate PDF from flux? Only should be divided once
+            if (FEAT_ADV(GuidingSplit))
+                C_split += (v * update.Flux * update.Flux / (V * V)) - 1.0f;
         }
 
         vmm.r[k] += r_k;
         vmm.r_sum[k] += r_sum;
+        vmm.C_split[k] += C_split;
     }
 
     gVmmHeap[vmmIdx] = vmm;
@@ -276,7 +295,7 @@ void RebuildVMM(uint vmmIdx)
     float r_sums[MAX_VMM_COMPONENTS];
     float r_totalSum = 0.0f;
 
-    for (uint k = 0; k < vmm.NumComponents; k++)
+    for (int k = 0; k < vmm.NumComponents; k++)
     {
         float3 r_k = vmm.r[k];
         float r_sum = vmm.r_sum[k];
@@ -304,6 +323,138 @@ void RebuildVMM(uint vmmIdx)
 
     gVmmHeap[vmmIdx] = vmm;
 };
+
+void VmfProductDistribution(float3 mu_i, float kappa_i, float3 mu_j, float kappa_j, out float3 mu_ij, out float kappa_ij)
+{
+    kappa_ij = length(kappa_i * mu_i + kappa_j * mu_j);
+    mu_ij = (kappa_i * mu_i + kappa_j * mu_j) / kappa_ij;
+}
+
+float GetScalingFactor(float3 mu_i, float kappa_i, float3 mu_j, float kappa_j, out float3 mu_ij, out float kappa_ij)
+{
+    VmfProductDistribution(mu_i, kappa_i, mu_j, kappa_j, mu_ij, kappa_ij);
+
+    float s_ij = kappa_i * kappa_j * (1 - exp(-2 * kappa_ij));
+    s_ij *= exp(kappa_i * (dot(mu_i, mu_ij) - 1) + kappa_j * (dot(mu_j, mu_ij) - 1));
+    s_ij /= 2 * PI * kappa_ij * (1 - exp(-2 * kappa_i)) * (1 - exp(-2 * kappa_j));
+    return s_ij;
+}
+
+float GetScalingFactor(float3 mu_i, float kappa_i, float3 mu_j, float kappa_j)
+{
+    float3 _1;
+    float _2;
+    return GetScalingFactor(mu_i, kappa_i, mu_j, kappa_j, _1, _2);
+}
+
+float GetInverseFactor(float3 mu, float kappa)
+{
+    float kappaExp2 = exp(-2 * kappa);
+    float inv = 2 * PI * (1 - kappaExp2) / kappa;
+    return inv * inv / kappaExp2;
+}
+
+void MergeVMM(uint vmmIdx)
+{
+    VMM vmm = gVmmHeap[vmmIdx];
+
+    for (int i = 0; i < vmm.NumComponents; i++)
+    {
+        float3 mu_i = vmm.MeanDirection[i];
+        float kappa_i = vmm.Sharpness[i];
+        float pi_i = vmm.Weights[i];
+
+        for (int j = i+1; j < vmm.NumComponents; j++)
+        {
+            float3 mu_j = vmm.MeanDirection[j];
+            float kappa_j = vmm.Sharpness[j];
+            float pi_j = vmm.Weights[j];
+            float pi_k = pi_i + pi_j;
+
+            float3 mu_k = ?;
+            float kappa_k = ?;
+
+            float3 mu_ii;
+            float kappa_ii;
+            float s_ii = GetScalingFactor(mu_i, kappa_i, mu_i, kappa_i, mu_ii, kappa_ii);
+
+            float3 mu_ij;
+            float kappa_ij;
+            float s_ij = GetScalingFactor(mu_i, kappa_i, mu_j, kappa_j, mu_ij, kappa_ij);
+
+            float3 mu_jj;
+            float kappa_jj;
+            float s_jj = GetScalingFactor(mu_j, kappa_j, mu_j, kappa_j, mu_jj, kappa_jj);
+
+            float inv_k = GetInverseFactor(mu_k, kappa_k);
+
+            float v_cross_ii = inv_k * GetScalingFactor(mu_ii, kappa_ii, -mu_k, kappa_k);
+            float v_cross_ij = inv_k * GetScalingFactor(mu_ij, kappa_ij, -mu_k, kappa_k);
+            float v_cross_jj = inv_k * GetScalingFactor(mu_jj, kappa_jj, -mu_k, kappa_k);
+
+            float term_ii = pi_i * pi_i * s_ii * v_cross_ii;
+            float term_ij = 2 * pi_i * pi_j * s_ij * v_cross_ij;
+            float term_jj = pi_j * pi_j * s_jj * v_cross_jj;
+
+            float C_merge = ((term_ii + term_ij + term_jj) / pi_k) - pi_k;
+
+            if (C_merge < VMM_MERGE_THRESHOLD)
+            {
+                vmm.MeanDirection[i] = mu_k;
+                vmm.Sharpness[i] = kappa_k;
+                vmm.Weights[i] = pi_k;
+                vmm.C_split[i] = 0.0f; // If it just merged, it should never need to split anyways
+
+                for (int shift = j+1; shift < vmm.NumComponents; shift++)
+                {
+                    vmm.MeanDirection
+                }
+
+                vmm.NumComponents--;
+            }
+        }
+    }
+
+    gVmmHeap[vmmIdx] = vmm;
+}
+
+void SplitVMM(uint vmmIdx)
+{
+    VMM vmm = gVmmHeap[vmmIdx];
+
+    for (int k = 0; k < vmm.NumComponents; k++)
+    {
+        float phi = vmm.TotalFlux / float(vmm.TotalSampleCount);
+
+        float C_split = vmm.Weights[k] * vmm.C_split[k] / (phi * vmm.TotalFlux);
+
+        if (C_split > VMM_SPLIT_THRESHOLD)
+        {
+            // TODO: Use PCA to determine new mean directions
+            // See Appendix A.4
+            
+            k--; // Iterate through both children again for further splits (How do I split up r_k, r_sum, C_split?)
+            continue;
+        }
+    }
+
+    gVmmHeap[vmmIdx] = vmm;
+}
+
+float3 SampleVMF(float3 mu, float kappa)
+{
+    // TODO: Find code
+}
+
+float3 SampleVMM(VMM vmm)
+{
+    // Build CDF over components, importance sample, SampleVMF()
+}
+
+? MultiplyVmfLobes(?)
+{
+    // See code in volume appendix
+}
 ```
 
 ## vMF in ReSTIR-PG
