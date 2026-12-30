@@ -117,3 +117,29 @@ graph LR
 
     class SDReSTIR,SampleReservoir,ReSTIRGen,GenerateCandidates,CreateReservoir,WRS,Generate,Target,PDF,ReservoirUpdate restir
 ```
+
+```
+graph LR
+    Path-Tracer --> NEE
+    Path-Tracer --> ReSTIR
+    ReSTIR --> ReSTIR-PT
+    Path-Tracer --> Path-Guiding
+    Path-Guiding --> VMM
+    Path-Guiding --> Hash-Grids
+    Hash-Grids --> ReSTIR-PG
+    VMM --> ReSTIR-PG
+    ReSTIR-PT --> ReSTIR-PG
+    Path-Tracer --> GDPT
+    ReSTIR --> Area-ReSTIR
+    Area-ReSTIR --> ReSTIR-GPT
+    GDPT --> ReSTIR-GPT
+    ReSTIR-PT --> ReSTIR-GPT
+    ReSTIR-PG --> ReSTIR-GPG
+    ReSTIR-GPT --> ReSTIR-GPG
+
+    classDef wip fill:#FEF3C7,stroke:#D97706,color:#92400E,stroke-width:1.5px
+    classDef done fill:#DCFCE7,stroke:#16A34A,color:#166534,stroke-width:1.5px
+
+    class Path-Tracer,ReSTIR,ReSTIR-PT,NEE,Path-Guiding,GDPT,Area-ReSTIR done
+    class VMM,Hash-Grids,ReSTIR-PG,ReSTIR-GPT,ReSTIR-GPG wip
+```
