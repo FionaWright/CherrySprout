@@ -3,7 +3,6 @@
 
 void RebuildTree(
     RWStructuredBuffer<QuadTree> quadTrees,
-    RWStructuredBuffer<QuadTreeNode> quadHeap,
     RWStructuredBuffer<QuadTreeNode> quadHeapNext,
     uint treeIdx)
 {
@@ -19,7 +18,7 @@ void RebuildTree(
 
     QuadTree tree = quadTrees[treeIdx];
 
-    QuadTreeNode rootNode = quadHeap[tree.RootNodeIdx];
+    QuadTreeNode rootNode = gQuadTreeHeap[tree.RootNodeIdx];
     uint newRootIdx = AllocateNode(gLinearAllocator);
     if (newRootIdx >= QUAD_TREE_HEAP_SIZE)
     {
@@ -99,7 +98,7 @@ void RebuildTree(
         if (pair.OldIdx == UINT_MAX)
             continue;
 
-        QuadTreeNode oldNode = quadHeap[pair.OldIdx];
+        QuadTreeNode oldNode = gQuadTreeHeap[pair.OldIdx];
 
         // TODO: Pruning condition ?
 #if PRUNING_ENABLED
@@ -127,7 +126,7 @@ void RebuildTree(
                 return;
             }
 
-            QuadTreeNode oldChild = quadHeap[oldChildIdx];
+            QuadTreeNode oldChild = gQuadTreeHeap[oldChildIdx];
 
             uint newChildIdx = AllocateNode(gLinearAllocator);
             if (newChildIdx >= QUAD_TREE_HEAP_SIZE)

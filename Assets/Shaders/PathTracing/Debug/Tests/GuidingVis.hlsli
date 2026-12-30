@@ -41,7 +41,7 @@ void GuidingVis(uint2 pixelCoord)
             float flux;
             float pdf;
             uint depth;
-            EvaluateQuadTree(gQuadTreeHeap, rootNode, rayDirection, flux, pdf, depth);
+            EvaluateQuadTree(rootNode, rayDirection, flux, pdf, depth);
 
             float normalizedFlux = flux / rootNode.Flux;
             //gTexPrimal[pixelCoord].rgb = float3(normalizedFlux, pdf, 0);
@@ -51,7 +51,7 @@ void GuidingVis(uint2 pixelCoord)
         }
 
 */
-        gTexPrimal[pixelCoord].rgb = Guiding_Evaluate(gSdTree, gQuadTreeHeap, gQuadTrees, hitPos, rayDirection);
+        gTexPrimal[pixelCoord].rgb = Guiding_Evaluate(gSdTree, gQuadTrees, hitPos, rayDirection);
         return;
     }
 

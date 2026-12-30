@@ -26,7 +26,7 @@ void ScatterUpdate(uint updateIdx)
     if (IsExceptionThrown(gLinearAllocator))
         return;
 
-    DirDistUpdate update = gQuadTreeUpdateList[updateIdx];
+    DirDistUpdate update = gDirDistUpdateList[updateIdx];
 
     uint treeIdx = update.QuadTreeIdx;
 

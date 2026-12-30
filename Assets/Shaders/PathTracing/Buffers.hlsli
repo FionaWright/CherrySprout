@@ -59,8 +59,15 @@ Texture2D<float>                                    gGBufferDepth           : re
 Texture2D<float2>                                   gGBufferMv              : register(t16, SPACE_T_DEFAULT);
 
 StructuredBuffer<SdTreeNode>                        gSdTree                 : register(t17, SPACE_T_DEFAULT);
+
+#if FEAT_ADV_D(PathGuidingVMM)
+StructuredBuffer<VMM>                               gVMMs                   : register(t19, SPACE_T_DEFAULT);
+#    define GUIDING_DIR_DISTS                       gVMMs
+#else
 StructuredBuffer<QuadTreeNode>                      gQuadTreeHeap           : register(t18, SPACE_T_DEFAULT);
 StructuredBuffer<QuadTree>                          gQuadTrees              : register(t19, SPACE_T_DEFAULT);
+#    define GUIDING_DIR_DISTS                       gQuadTrees
+#endif
 
 // =================== T Registers (Scene Textures) ==============================================================
 
@@ -77,8 +84,12 @@ RWTexture2D<float4>                                 gTexGradientYF          : re
 RWTexture2D<float4>                                 gTexGradientYB          : register(u4, SPACE_U_DEFAULT);
 
 RWStructuredBuffer<SdTreeUpdate>                    gSdUpdateList           : register(u5, SPACE_U_DEFAULT);
-RWStructuredBuffer<DirDistUpdate>                  gQuadTreeUpdateList     : register(u6, SPACE_U_DEFAULT);
+RWStructuredBuffer<DirDistUpdate>                   gDirDistUpdateList     : register(u6, SPACE_U_DEFAULT);
 RWStructuredBuffer<LinearAllocator>                 gLinearAllocator        : register(u7, SPACE_U_DEFAULT);
+
+#if FEAT_ADV_D(PathGuidingVMM)
+RWStructuredBuffer<VmmUpdateScratch>                gVmmUpdateScratch       : register(u8, SPACE_U_DEFAULT);
+#endif
 
 // =================== U Registers (ReSTIR) =====================================================================
 

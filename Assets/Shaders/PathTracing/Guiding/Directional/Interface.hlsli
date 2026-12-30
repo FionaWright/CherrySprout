@@ -36,6 +36,7 @@ void GuidingDirectional_Sample(
         out float pdf)
 {
 #if FEAT_ADV_D(PathGuidingVMM)
+    GuidingDirectional_VMM_Sample(heap, dist, rngInfo, leafRng, wi, flux, pdf);
 #else
     GuidingDirectional_QuadTree_Sample(heap, dist, rngInfo, leafRng, wi, flux, pdf);
 #endif
@@ -51,6 +52,7 @@ void GuidingDirectional_Evaluate(
     out uint depth)
 {
 #if FEAT_ADV_D(PathGuidingVMM)
+    GuidingDirectional_VMM_Evaluate(heap, dist, wi, flux, pdf);
 #else
     GuidingDirectional_QuadTree_Evaluate(heap, dist, wi, flux, pdf, depth);
 #endif

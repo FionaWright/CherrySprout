@@ -17,9 +17,14 @@
 #define REBUILD_QUAD_TREE_MAX_ITERATIONS 10000
 #define WRITE_QUAD_FILTERED_MAX_ITERATIONS 10000
 #define MAX_UPDATES_PER_TREE_SEARCHED 1000000
+#define MAX_VMM_MERGE_ITERATIONS 10000
 
 #define QUAD_TREE_CHILD_FLUX_CHECK_ENABLED 0
 #define QUAD_TREE_CHILD_FLUX_CHECK_THRESHOLD 0.01f
+
+#define VMM_MAX_COMPONENTS 16 // TODO: 4
+#define VMM_SPLIT_THRESHOLD 0.5
+#define VMM_MERGE_THRESHOLD 0.025
 
 #define SUBDIVISION_ENABLED 1
 #define PRUNING_ENABLED 1
@@ -62,6 +67,35 @@ struct QuadTreeNode
     float Flux;
 
     hlsl::uint ChildIdx[4];
+};
+
+struct VMF
+{
+    // Parameters:
+    hlsl::float3 Mu;
+    float Kappa; // TODO: Can be compressed into mu
+    float Weight;
+
+    // Propagation Variables:
+    hlsl::float3 SampleMeanDirection;
+    float SampleLength;
+    float C_split;
+};
+
+struct VMM
+{
+    VMF Vmfs[VMM_MAX_COMPONENTS];
+    hlsl::uint NumComponents;
+
+    float TotalFlux;
+    hlsl::uint TotalSampleCount;
+};
+
+struct VmmUpdateScratch
+{
+    // TODO: Rename
+    hlsl::float3 v[VMM_MAX_COMPONENTS];
+    hlsl::float3 V;
 };
 
 struct DirDistUpdate

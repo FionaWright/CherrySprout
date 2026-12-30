@@ -4,7 +4,7 @@
 #include "PathTracing/Guiding/Directional/QuadTree/Sample.hlsli"
 
 void writeQuadUpdate(
-    RWStructuredBuffer<DirDistUpdate> quadUpdateList,
+    RWStructuredBuffer<DirDistUpdate> dirDistUpdateList,
     uint quadTreeIdx,
     float3 wi,
     float flux)
@@ -20,13 +20,12 @@ void writeQuadUpdate(
     update.Irradiance = flux;
 
 	uint idx = AllocateUpdate(gLinearAllocator);
-    quadUpdateList[idx] = update;
+    dirDistUpdateList[idx] = update;
 }
 
 void writeQuadUpdateFiltered(
     StructuredBuffer<QuadTree> quadTrees,
-    StructuredBuffer<QuadTreeNode> quadHeap,
-    RWStructuredBuffer<DirDistUpdate> quadUpdateList,
+    RWStructuredBuffer<DirDistUpdate> dirDistUpdateList,
     uint quadTreeIdx,
     float3 wi,
     float flux)
@@ -38,12 +37,12 @@ void writeQuadUpdateFiltered(
     float2 uv = CylinderToSquare(cylinder.x, cylinder.y);
 
     QuadTree quadTree = quadTrees[quadTreeIdx];
-    QuadTreeNode rootNode = quadHeap[quadTree.RootNodeIdx];
+    QuadTreeNode rootNode = gQuadTreeHeap[quadTree.RootNodeIdx];
 
     QuadTreeNode leafNode;
     float pdf;
     uint depth;
-    EvaluateQuadTreeNode(quadHeap, rootNode, wi, leafNode, pdf, depth);
+    EvaluateQuadTreeNode(rootNode, wi, leafNode, pdf, depth);
 
     // Note: No clipping (Why?)
     float2 minFootprint = uv - leafNode.Width * 0.5f;
@@ -68,30 +67,28 @@ void writeQuadUpdateFiltered(
     update.Irradiance = flux / footPrintArea;
 
     uint idx = AllocateUpdate(gLinearAllocator);
-    quadUpdateList[idx] = update;
+    dirDistUpdateList[idx] = update;
 }
 
 void GuidingDirectional_QuadTree_Write(
-    StructuredBuffer<QuadTreeNode> quadHeap,
     StructuredBuffer<QuadTree> quadTrees,
-    RWStructuredBuffer<DirDistUpdate> quadUpdateList,
+    RWStructuredBuffer<DirDistUpdate> dirDistUpdateList,
 
     uint quadTreeIdx,
     float3 wi,
     float flux)
 {
     if (FEAT_ADV(GuidingDirFilter))
-        writeQuadUpdateFiltered(quadTrees, quadHeap, quadUpdateList, quadTreeIdx, wi, flux);
+        writeQuadUpdateFiltered(quadTrees, dirDistUpdateList, quadTreeIdx, wi, flux);
     else
-        writeQuadUpdate(quadUpdateList, quadTreeIdx, wi, flux);
+        writeQuadUpdate(dirDistUpdateList, quadTreeIdx, wi, flux);
 }
 
 void PropagateAllFluxIntoNode(
-    StructuredBuffer<DirDistUpdate> quadUpdateListSorted,
+    StructuredBuffer<DirDistUpdate> dirDistUpdateListSorted,
     StructuredBuffer<BucketInfo> bucketInfo,
     StructuredBuffer<SdTreeUpdate> sdUpdateList,
     RWStructuredBuffer<QuadTree> quadTrees,
-    RWStructuredBuffer<QuadTreeNode> quadHeap,
 
     uint treeIdx,
     uint nodeIdx)
@@ -107,25 +104,25 @@ void PropagateAllFluxIntoNode(
 
     end = min(end, start + MAX_UPDATES_PER_TREE_SEARCHED);
 
-    float2 minBounds = quadHeap[nodeIdx].MinBounds;
-    float2 maxBounds = quadHeap[nodeIdx].MinBounds + quadHeap[nodeIdx].Width;
+    float2 minBounds = gQuadTreeHeap[nodeIdx].MinBounds;
+    float2 maxBounds = gQuadTreeHeap[nodeIdx].MinBounds + gQuadTreeHeap[nodeIdx].Width;
 
     for (uint i = start; i < end; i++)
     {
-        DirDistUpdate update = quadUpdateListSorted[i];
+        DirDistUpdate update = dirDistUpdateListSorted[i];
 
         if (FEAT_ADV(GuidingDirFilter))
         {
             float2 minFootprint = update.UV_or_MinFootprint;
             float2 maxFootprint = update.UV_or_MinFootprint + update.FootprintWidth;
             float area = OverlappingRectangleArea(minFootprint, maxFootprint, minBounds, maxBounds);
-            quadHeap[nodeIdx].Flux += update.Irradiance * area;
+            gQuadTreeHeap[nodeIdx].Flux += update.Irradiance * area;
         }
         else
         {
             float2 uv = update.UV_or_MinFootprint;
             if (all(uv >= minBounds) && all(uv < maxBounds))
-                quadHeap[nodeIdx].Flux += update.Irradiance; // Delta point, no area -> Irradiance == Flux
+                gQuadTreeHeap[nodeIdx].Flux += update.Irradiance; // Delta point, no area -> Irradiance == Flux
         }
     }
 }

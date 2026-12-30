@@ -32,7 +32,7 @@ float3 SampleIndirectLighting(
         isDirac = false; // TODO: ?
 
 		float pdfGuiding;
-        if (!Guiding_Sample(gSdTree, gQuadTreeHeap, gQuadTrees, rngInfo, leafRng, hitInfo.HitPos, wi, pdfGuiding))
+        if (!Guiding_Sample(gSdTree, GUIDING_DIR_DISTS, rngInfo, leafRng, hitInfo.HitPos, wi, pdfGuiding))
         {
             pdf = 0.0f;
             return 0.0f;
@@ -60,7 +60,7 @@ float3 SampleIndirectLighting(
 
 		if (guidingEnabled)
 		{
-			float pdfGuiding = Guiding_Evaluate(gSdTree, gQuadTreeHeap, gQuadTrees, hitInfo.HitPos, wi);
+			float pdfGuiding = Guiding_Evaluate(gSdTree, GUIDING_DIR_DISTS, hitInfo.HitPos, wi);
 			pdf = (gSettings.GuidingAlpha * bxdfEval.PDF) + ((1 - gSettings.GuidingAlpha) * pdfGuiding);
 		}
 		else
