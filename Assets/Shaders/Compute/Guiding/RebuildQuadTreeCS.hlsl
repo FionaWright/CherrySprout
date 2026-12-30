@@ -3,7 +3,7 @@
 
 #include "PathTracing/Guiding/Structs.h"
 
-StructuredBuffer<QuadTreeUpdate> gQuadTreeUpdateListSorted : register(t0);
+StructuredBuffer<DirDistUpdate> gQuadTreeUpdateListSorted : register(t0);
 StructuredBuffer<BucketInfo> gBucketInfo : register(t1);
 StructuredBuffer<SdTreeUpdate> gSdUpdateList : register(t2);
 

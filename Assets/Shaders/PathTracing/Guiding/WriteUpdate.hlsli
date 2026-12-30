@@ -26,7 +26,7 @@ void WriteUpdate(
     StructuredBuffer<QuadTree> quadTrees,
     StructuredBuffer<QuadTreeNode> quadHeap,
     RWStructuredBuffer<SdTreeUpdate> sdUpdateList,
-    RWStructuredBuffer<QuadTreeUpdate> quadUpdateList,
+    RWStructuredBuffer<DirDistUpdate> quadUpdateList,
     float3 hitPos,
     float3 wi,
     float flux[MAX_RAY_DEPTH],
@@ -35,25 +35,22 @@ void WriteUpdate(
     if (IsExceptionThrown(gLinearAllocator))
         return;
 
-    uint quadTreeIdx;
-    if (FEAT_ADV(GuidingSpatialStochasticFilter))
-        EvaluateSpatialTreeStochasticFiltered(rngInfo, sdTree, hitPos, true, quadTreeIdx);
-    else
-        EvaluateSpatialTree(sdTree, hitPos, true, quadTreeIdx);
+    uint dirDistIdx;
+    GuidingSpatial_Sample(rngInfo, sdTree, hitPos, true, dirDistIdx);
 
-    if (quadTreeIdx != UINT_MAX)
+    if (dirDistIdx != UINT_MAX)
     {
 		uint _;
-        InterlockedAdd(sdUpdateList[quadTreeIdx].NumVerticesOverIteration, 1, _);
+        InterlockedAdd(sdUpdateList[dirDistIdx].NumVerticesOverIteration, 1, _);
 
         for (uint i = 0; i < numFlux; i++)
         {
             if (flux[i] <= 0.0f)
                 continue;
 
-            GuidingDirectional_Write(quadHeap, quadTrees, quadUpdateList, quadTreeIdx, wi, flux[i]);
+            GuidingDirectional_Write(quadHeap, quadTrees, quadUpdateList, dirDistIdx, wi, flux[i]);
 
-            InterlockedAdd(sdUpdateList[quadTreeIdx].NumQuadTreeUpdates, 1, _);
+            InterlockedAdd(sdUpdateList[dirDistIdx].NumDirDistUpdates, 1, _);
         }
         return;
     }
@@ -71,7 +68,7 @@ void WriteAllUpdates(
     StructuredBuffer<QuadTree> quadTrees,
     StructuredBuffer<QuadTreeNode> quadHeap,
     RWStructuredBuffer<SdTreeUpdate> sdUpdateList,
-    RWStructuredBuffer<QuadTreeUpdate> quadUpdateList,
+    RWStructuredBuffer<DirDistUpdate> quadUpdateList,
     PathVertexList vList)
 {
     if (IsExceptionThrown(gLinearAllocator))
@@ -164,16 +161,16 @@ void WriteAllUpdates(
 #else
 
 void WriteQuadUpdate(
-    RWStructuredBuffer<QuadTreeUpdate> quadUpdateList,
-    uint quadTreeIdx,
+    RWStructuredBuffer<DirDistUpdate> quadUpdateList,
+    uint dirDistIdx,
     float3 wi,
     float flux) { }
 void WriteQuadUpdateFiltered(
     StructuredBuffer<QuadTree> quadTrees,
     StructuredBuffer<QuadTreeNode> quadHeap,
-    RWStructuredBuffer<QuadTreeUpdate> quadUpdateList,
+    RWStructuredBuffer<DirDistUpdate> quadUpdateList,
     RWStructuredBuffer<SdTreeUpdate> sdUpdateList,
-    uint quadTreeIdx,
+    uint dirDistIdx,
     float3 wi,
     float flux) { }
 void WriteUpdate(
@@ -182,7 +179,7 @@ void WriteUpdate(
     StructuredBuffer<QuadTree> quadTrees,
     StructuredBuffer<QuadTreeNode> quadHeap,
     RWStructuredBuffer<SdTreeUpdate> sdUpdateList,
-    RWStructuredBuffer<QuadTreeUpdate> quadUpdateList,
+    RWStructuredBuffer<DirDistUpdate> quadUpdateList,
     float3 hitPos,
     float3 wi,
     float flux[MAX_RAY_DEPTH],
@@ -193,7 +190,7 @@ void WriteAllUpdates(
     StructuredBuffer<QuadTree> quadTrees,
     StructuredBuffer<QuadTreeNode> quadHeap,
     RWStructuredBuffer<SdTreeUpdate> sdUpdateList,
-    RWStructuredBuffer<QuadTreeUpdate> quadUpdateList,
+    RWStructuredBuffer<DirDistUpdate> quadUpdateList,
     PathVertexList vList) { }
 
 #endif

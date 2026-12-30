@@ -1,9 +1,9 @@
 #ifndef H_GUIDING_KD_TREE_EVAL_H
 #define H_GUIDING_KD_TREE_EVAL_H
 
-void EvaluateSpatialTree(StructuredBuffer<SdTreeNode> sdTree, float3 hitPos, bool throwOobException, out uint quadTreeIdx)
+void evaluateSpatialTree(StructuredBuffer<SdTreeNode> sdTree, float3 hitPos, bool throwOobException, out uint dirDistIdx)
 {
-    quadTreeIdx = UINT_MAX;
+    dirDistIdx = UINT_MAX;
 
     if (IsExceptionThrown(gLinearAllocator))
         return;
@@ -20,7 +20,7 @@ void EvaluateSpatialTree(StructuredBuffer<SdTreeNode> sdTree, float3 hitPos, boo
     {
         if (node.QuadTreeIdx != UINT_MAX)
         {
-            quadTreeIdx = node.QuadTreeIdx;
+            dirDistIdx = node.QuadTreeIdx;
 
 			DBG_OUTPUT3(node.MinBounds, GUIDING_SpatialMinBounds);
 			DBG_OUTPUT3(node.MaxBounds, GUIDING_SpatialMaxBounds);
@@ -42,14 +42,14 @@ void EvaluateSpatialTree(StructuredBuffer<SdTreeNode> sdTree, float3 hitPos, boo
 	}
 }
 
-void EvaluateSpatialTreeStochasticFiltered(
+void evaluateSpatialTreeStochasticFiltered(
     inout RngInfo rngInfo,
     StructuredBuffer<SdTreeNode> sdTree,
     float3 hitPos,
     bool throwOobException,
-    out uint quadTreeIdx)
+    out uint dirDistIdx)
 {
-    quadTreeIdx = UINT_MAX;
+    dirDistIdx = UINT_MAX;
 
     if (IsExceptionThrown(gLinearAllocator))
         return;
@@ -101,87 +101,33 @@ void EvaluateSpatialTreeStochasticFiltered(
 
     if (any(jittered < node.MinBounds) || any(jittered > node.MaxBounds))
     {
-        EvaluateSpatialTree(sdTree, jittered, throwOobException, quadTreeIdx);
+        evaluateSpatialTree(sdTree, jittered, throwOobException, dirDistIdx);
         return;
     }
 
-    quadTreeIdx = node.QuadTreeIdx;
+    dirDistIdx = node.QuadTreeIdx;
 }
 
-bool Guiding_KD_Tree_Sample(
-    StructuredBuffer<SdTreeNode> sdTree,
-    StructuredBuffer<QuadTreeNode> quadHeap,
-    StructuredBuffer<QuadTree> quadTrees,
+void GuidingSpatial_KD_Tree_Sample(
     inout RngInfo rngInfo,
-    float2 leafRng,
+    StructuredBuffer<SdTreeNode> sdTree,
     float3 hitPos,
-
-    out float3 wi,
-    out float pdf)
+    bool throwOobException,
+    out uint dirDistIdx)
 {
-    wi = NAN;
-    pdf = NAN;
-
-    if (IsExceptionThrown(gLinearAllocator))
-        return false;
-
-    uint quadTreeIdx;
-    EvaluateSpatialTree(sdTree, hitPos, true, quadTreeIdx);
-
-	DBG_OUTPUT1(quadTreeIdx, GUIDING_QuadTreeIdx);
-
-    if (quadTreeIdx < gLinearAllocator[0].CurrentTreeIdx)
-    {
-        float pdfBeta = 1.0f;
-
-        QuadTree quadTree = quadTrees[quadTreeIdx];
-
-        float flux;
-        GuidingDirectional_Sample(quadHeap, quadTree, rngInfo, leafRng, wi, flux, pdf);
-
-        //DBG_OUTPUT1(rootNode.Flux,        GUIDING_DirRootFlux);
-        //DBG_OUTPUT1(flux / rootNode.Flux, GUIDING_DirRelFlux);
-
-        return flux > 0.0f;
-    }
-
-	{
-		ThrowException(gLinearAllocator, AllocatorErrorCodes::eNO_QUAD_TREE_FOUND);
-		return false;
-	}
+    if (FEAT_ADV(GuidingSpatialStochasticFilter))
+        evaluateSpatialTreeStochasticFiltered(rngInfo, sdTree, hitPos, throwOobException, dirDistIdx);
+    else
+        evaluateSpatialTree(sdTree, hitPos, throwOobException, dirDistIdx);
 }
 
-float Guiding_KD_Tree_Evaluate(
+void GuidingSpatial_KD_Tree_Evaluate(
     StructuredBuffer<SdTreeNode> sdTree,
-    StructuredBuffer<QuadTreeNode> quadHeap,
-    StructuredBuffer<QuadTree> quadTrees,
     float3 hitPos,
-	float3 wi)
+    bool throwOobException,
+    out uint dirDistIdx)
 {
-    if (IsExceptionThrown(gLinearAllocator))
-        return NAN;
-
-    uint quadTreeIdx;
-    EvaluateSpatialTree(sdTree, hitPos, true, quadTreeIdx);
-
-	DBG_OUTPUT1(quadTreeIdx, GUIDING_QuadTreeIdx);
-
-    if (quadTreeIdx != UINT_MAX)
-    {
-        QuadTree quadTree = quadTrees[quadTreeIdx];
-
-        float flux;
-        float pdf;
-        uint depth;
-        GuidingDirectional_Evaluate(quadHeap, quadTree, wi, flux, pdf, depth);
-
-        return pdf;
-    }
-
-	{
-		ThrowException(gLinearAllocator, AllocatorErrorCodes::eNO_QUAD_TREE_FOUND);
-		return NAN;
-	}
+    evaluateSpatialTree(sdTree, hitPos, throwOobException, dirDistIdx);
 }
 
 #endif

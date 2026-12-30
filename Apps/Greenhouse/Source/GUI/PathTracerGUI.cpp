@@ -136,7 +136,7 @@ void PathTracer::GUI(GreenhouseConfig* config, bool& frameDirty)
                 ImGui::TableNextRow();
                 RowP("Quad-Tree Updates", m_guidingManager.GetQuadTreeUpdateCount(), QUAD_TREE_MAX_UPDATES);
                 Row("Quad-Tree Updates", m_guidingManager.GetQuadTreeUpdateCount(), QUAD_TREE_MAX_UPDATES);
-                Rowf("Quad-Tree Updates (MB)", m_guidingManager.GetQuadTreeUpdateCount() * sizeof(QuadTreeUpdate), QUAD_TREE_MAX_UPDATES * sizeof(QuadTreeUpdate));
+                Rowf("Quad-Tree Updates (MB)", m_guidingManager.GetQuadTreeUpdateCount() * sizeof(DirDistUpdate), QUAD_TREE_MAX_UPDATES * sizeof(DirDistUpdate));
 
                 ImGui::EndTable();
             }

@@ -215,7 +215,7 @@ struct VMM
     uint TotalSampleCount;
 };
 
-struct VmmUpdate // Note: Basically equivalent to QuadTreeUpdate, can use same for both
+struct VmmUpdate // Note: Basically equivalent to DirDistUpdate, can use same for both
 {
     uint VmmIndex; // Gotten from position
 

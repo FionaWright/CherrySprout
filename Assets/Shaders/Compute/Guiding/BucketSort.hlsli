@@ -17,7 +17,7 @@ void BuildBucketOffsets()
         gBucketInfo[treeIdx].Offset = cdf;
         gBucketInfo[treeIdx].Cursor = 0;
 
-		cdf += gSdUpdateList[treeIdx].NumQuadTreeUpdates;
+		cdf += gSdUpdateList[treeIdx].NumDirDistUpdates;
     }
 }
 
@@ -26,7 +26,7 @@ void ScatterUpdate(uint updateIdx)
     if (IsExceptionThrown(gLinearAllocator))
         return;
 
-    QuadTreeUpdate update = gQuadTreeUpdateList[updateIdx];
+    DirDistUpdate update = gQuadTreeUpdateList[updateIdx];
 
     uint treeIdx = update.QuadTreeIdx;
 

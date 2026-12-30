@@ -4,7 +4,7 @@
 #include "PathTracing/Guiding/Directional/QuadTree/Sample.hlsli"
 
 void writeQuadUpdate(
-    RWStructuredBuffer<QuadTreeUpdate> quadUpdateList,
+    RWStructuredBuffer<DirDistUpdate> quadUpdateList,
     uint quadTreeIdx,
     float3 wi,
     float flux)
@@ -14,7 +14,7 @@ void writeQuadUpdate(
 
     float2 cylinder = SphereToCylinder(wi);
 
-    QuadTreeUpdate update = INIT0(QuadTreeUpdate);
+    DirDistUpdate update = INIT0(DirDistUpdate);
     update.QuadTreeIdx = quadTreeIdx;
     update.UV_or_MinFootprint = CylinderToSquare(cylinder.x, cylinder.y);
     update.Irradiance = flux;
@@ -26,7 +26,7 @@ void writeQuadUpdate(
 void writeQuadUpdateFiltered(
     StructuredBuffer<QuadTree> quadTrees,
     StructuredBuffer<QuadTreeNode> quadHeap,
-    RWStructuredBuffer<QuadTreeUpdate> quadUpdateList,
+    RWStructuredBuffer<DirDistUpdate> quadUpdateList,
     uint quadTreeIdx,
     float3 wi,
     float flux)
@@ -61,7 +61,7 @@ void writeQuadUpdateFiltered(
         return;
     }
 
-    QuadTreeUpdate update = INIT0(QuadTreeUpdate);
+    DirDistUpdate update = INIT0(DirDistUpdate);
     update.QuadTreeIdx = quadTreeIdx;
     update.UV_or_MinFootprint = minFootprint;
     update.FootprintWidth = footprintSize.x;
@@ -74,7 +74,7 @@ void writeQuadUpdateFiltered(
 void GuidingDirectional_QuadTree_Write(
     StructuredBuffer<QuadTreeNode> quadHeap,
     StructuredBuffer<QuadTree> quadTrees,
-    RWStructuredBuffer<QuadTreeUpdate> quadUpdateList,
+    RWStructuredBuffer<DirDistUpdate> quadUpdateList,
 
     uint quadTreeIdx,
     float3 wi,
@@ -87,7 +87,7 @@ void GuidingDirectional_QuadTree_Write(
 }
 
 void PropagateAllFluxIntoNode(
-    StructuredBuffer<QuadTreeUpdate> quadUpdateListSorted,
+    StructuredBuffer<DirDistUpdate> quadUpdateListSorted,
     StructuredBuffer<BucketInfo> bucketInfo,
     StructuredBuffer<SdTreeUpdate> sdUpdateList,
     RWStructuredBuffer<QuadTree> quadTrees,
@@ -100,7 +100,7 @@ void PropagateAllFluxIntoNode(
         return;
 
     uint start = bucketInfo[treeIdx].Offset;
-    uint end = start + sdUpdateList[treeIdx].NumQuadTreeUpdates;
+    uint end = start + sdUpdateList[treeIdx].NumDirDistUpdates;
 
     if (start == end)
         return;
@@ -112,7 +112,7 @@ void PropagateAllFluxIntoNode(
 
     for (uint i = start; i < end; i++)
     {
-        QuadTreeUpdate update = quadUpdateListSorted[i];
+        DirDistUpdate update = quadUpdateListSorted[i];
 
         if (FEAT_ADV(GuidingDirFilter))
         {

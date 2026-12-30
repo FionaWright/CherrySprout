@@ -77,7 +77,7 @@ RWTexture2D<float4>                                 gTexGradientYF          : re
 RWTexture2D<float4>                                 gTexGradientYB          : register(u4, SPACE_U_DEFAULT);
 
 RWStructuredBuffer<SdTreeUpdate>                    gSdUpdateList           : register(u5, SPACE_U_DEFAULT);
-RWStructuredBuffer<QuadTreeUpdate>                  gQuadTreeUpdateList     : register(u6, SPACE_U_DEFAULT);
+RWStructuredBuffer<DirDistUpdate>                  gQuadTreeUpdateList     : register(u6, SPACE_U_DEFAULT);
 RWStructuredBuffer<LinearAllocator>                 gLinearAllocator        : register(u7, SPACE_U_DEFAULT);
 
 // =================== U Registers (ReSTIR) =====================================================================

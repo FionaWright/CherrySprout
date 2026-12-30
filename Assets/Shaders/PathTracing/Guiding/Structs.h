@@ -64,7 +64,7 @@ struct QuadTreeNode
     hlsl::uint ChildIdx[4];
 };
 
-struct QuadTreeUpdate
+struct DirDistUpdate
 {
     hlsl::uint QuadTreeIdx;
     float Irradiance; // Flux / m^2
@@ -76,7 +76,7 @@ struct QuadTreeUpdate
 struct SdTreeUpdate // One per leaf node
 {
     hlsl::uint NumVerticesOverIteration;
-    hlsl::uint NumQuadTreeUpdates; // TODO: uint16_t?
+    hlsl::uint NumDirDistUpdates; // TODO: uint16_t?
 };
 
 struct BucketInfo

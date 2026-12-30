@@ -154,7 +154,7 @@ void PathTracer::LoadSceneData(D3D* d3d, UploadHeap* uploadHeapCBV, GreenHouseRe
     m_set.SetUAV_Tex2D (d3d->GetDevice(), SPACE_U_DEFAULT, 3, m_gradientManager.GetGradientYF(), m_gradientManager.GetGradientYF()->GetDesc().Format);
     m_set.SetUAV_Tex2D (d3d->GetDevice(), SPACE_U_DEFAULT, 4, m_gradientManager.GetGradientYB(), m_gradientManager.GetGradientYB()->GetDesc().Format);
     m_set.SetUAV_Buffer(d3d->GetDevice(), SPACE_U_DEFAULT, 5, m_guidingManager.GetSdUpdateList(), m_guidingManager.GetQuadTreeCount(), sizeof(SdTreeUpdate));
-    m_set.SetUAV_Buffer(d3d->GetDevice(), SPACE_U_DEFAULT, 6, m_guidingManager.GetQuadUpdateList(), QUAD_TREE_MAX_UPDATES, sizeof(QuadTreeUpdate));
+    m_set.SetUAV_Buffer(d3d->GetDevice(), SPACE_U_DEFAULT, 6, m_guidingManager.GetQuadUpdateList(), QUAD_TREE_MAX_UPDATES, sizeof(DirDistUpdate));
     m_set.SetUAV_Buffer(d3d->GetDevice(), SPACE_U_DEFAULT, 7, m_guidingManager.GetLinearAllocator(), 1, sizeof(LinearAllocator));
 
     const size_t reservoirSizeDI = renderInfo.PathTracerConfig->FeatFlagEnabledAdv(eADV_AreaRestir) ? sizeof(ReservoirDI_Area) : sizeof(ReservoirDI);
@@ -264,7 +264,7 @@ void PathTracer::PostUpdate(D3D* d3d, const GreenHouseRenderInfo& renderInfo)
             m_guidingManager.UpdateAndRebuildTrees(d3d, renderInfo.Heap, m_isGuidingSpatialUpdateEnabled, m_isGuidingDirUpdateEnabled, m_guidingCrashOnException);
 
             m_set.SetUAV_Buffer(d3d->GetDevice(), SPACE_U_DEFAULT, 5, m_guidingManager.GetSdUpdateList(), m_guidingManager.GetQuadTreeCount(), sizeof(SdTreeUpdate));
-            m_set.SetUAV_Buffer(d3d->GetDevice(), SPACE_U_DEFAULT, 6, m_guidingManager.GetQuadUpdateList(), QUAD_TREE_MAX_UPDATES, sizeof(QuadTreeUpdate));
+            m_set.SetUAV_Buffer(d3d->GetDevice(), SPACE_U_DEFAULT, 6, m_guidingManager.GetQuadUpdateList(), QUAD_TREE_MAX_UPDATES, sizeof(DirDistUpdate));
             m_set.SetUAV_Buffer(d3d->GetDevice(), SPACE_U_DEFAULT, 7, m_guidingManager.GetLinearAllocator(), 1, sizeof(LinearAllocator));
             m_set.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 17, m_guidingManager.GetSdTree(), m_guidingManager.GetSdTreeNumNodes(), sizeof(SdTreeNode));
             m_set.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 18, m_guidingManager.GetCurrentQuadTreeHeap(), QUAD_TREE_HEAP_SIZE, sizeof(QuadTreeNode));

@@ -61,7 +61,7 @@ template <typename THeap, typename TDist>
 void GuidingDirectional_Write(
     THeap heap,
     StructuredBuffer<TDist> dists,
-    RWStructuredBuffer<QuadTreeUpdate> quadUpdateList,
+    RWStructuredBuffer<DirDistUpdate> quadUpdateList,
 
     uint dirIdx,
     float3 wi,
