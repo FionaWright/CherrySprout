@@ -76,8 +76,7 @@ struct QuadTreeUpdate
 struct SdTreeUpdate // One per leaf node
 {
     hlsl::uint NumVerticesOverIteration;
-    hlsl::uint NumVerticesOverSample; // TODO: uint16_t? Is it even used anymore?
-    hlsl::uint NumQuadTreeUpdates;
+    hlsl::uint NumQuadTreeUpdates; // TODO: uint16_t?
 };
 
 struct BucketInfo

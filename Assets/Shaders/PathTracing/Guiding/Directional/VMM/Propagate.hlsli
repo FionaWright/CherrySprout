@@ -1,0 +1,4 @@
+#ifndef H_GUIDING_VMM_PROPAGATE_H
+#define H_GUIDING_VMM_PROPAGATE_H
+
+#endif

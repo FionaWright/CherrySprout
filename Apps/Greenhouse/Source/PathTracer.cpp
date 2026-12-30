@@ -246,7 +246,7 @@ void PathTracer::PostUpdate(D3D* d3d, const GreenHouseRenderInfo& renderInfo)
             CherryPrint("Guiding iteration, PT sample: " << renderInfo.FrameIndex << " / " << numFramesToRender);
 #endif
 
-            if (renderInfo.FrameIndex >= numFramesToRender)
+            if (renderInfo.FrameIndex + 1 >= numFramesToRender)
             {
 #if DBG_GUIDING_PRINTING_ENABLED
                 CherryPrint("Guiding iteration Complete!");

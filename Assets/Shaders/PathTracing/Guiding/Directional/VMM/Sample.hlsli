@@ -1,0 +1,4 @@
+#ifndef H_GUIDING_VMM_SAMPLE_H
+#define H_GUIDING_VMM_SAMPLE_H
+
+#endif

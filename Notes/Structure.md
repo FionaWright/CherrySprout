@@ -119,7 +119,7 @@ graph LR
 ```
 
 ```
-graph LR
+flowchart LR
     Path-Tracer --> NEE
     Path-Tracer --> ReSTIR
     ReSTIR --> ReSTIR-PT

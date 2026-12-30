@@ -4,6 +4,8 @@
 #include "PathTracing/RandomSample.hlsli"
 #include "PathTracing/3_GetPrimaryRay.hlsli"
 
+#include "PathTracing/Guiding/Spatial/Interface.hlsli"
+
 void GuidingVis(uint2 pixelCoord)
 {
     RngInfo rngInfo = InitializeRngInfo(pixelCoord, 0, gSettings.FrameIdx, gSettings.Seed);
@@ -26,6 +28,8 @@ void GuidingVis(uint2 pixelCoord)
         rayTEnter = max(0.0f, rayTEnter);
         float3 hitPos = rayOrigin + rayDirection * (rayTEnter + EPSILON);
 
+        // TODO
+/*
         uint quadTreeIdx;
         EvaluateSpatialTree(gSdTree, hitPos, false, quadTreeIdx);
 
@@ -45,6 +49,10 @@ void GuidingVis(uint2 pixelCoord)
             gTexPrimal[pixelCoord].rgb = depth / 50.0f;
             return;
         }
+
+*/
+        gTexPrimal[pixelCoord].rgb = Guiding_Evaluate(gSdTree, gQuadTreeHeap, gQuadTrees, hitPos, rayDirection);
+        return;
     }
 
     gTexPrimal[pixelCoord].rgb = float3(0, 0, 1);

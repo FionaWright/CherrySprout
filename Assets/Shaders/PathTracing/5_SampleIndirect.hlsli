@@ -4,7 +4,7 @@
 #include "PathTracing/RandomSample.hlsli"
 #include "PathTracing/Debug/Tests/IndirectTests.hlsli"
 
-#include "PathTracing/Guiding/Tree.hlsli"
+#include "PathTracing/Guiding/Spatial/Interface.hlsli"
 
 float3 SampleIndirectLighting(
     inout RngInfo rngInfo,
@@ -32,7 +32,7 @@ float3 SampleIndirectLighting(
         isDirac = false; // TODO: ?
 
 		float pdfGuiding;
-        if (!SampleFullTree(gSdTree, gQuadTreeHeap, gQuadTrees, rngInfo, leafRng, hitInfo.HitPos, wi, pdfGuiding))
+        if (!Guiding_Sample(gSdTree, gQuadTreeHeap, gQuadTrees, rngInfo, leafRng, hitInfo.HitPos, wi, pdfGuiding))
         {
             pdf = 0.0f;
             return 0.0f;
@@ -60,7 +60,7 @@ float3 SampleIndirectLighting(
 
 		if (guidingEnabled)
 		{
-			float pdfGuiding = EvaluateFullTree(gSdTree, gQuadTreeHeap, gQuadTrees, hitInfo.HitPos, wi);
+			float pdfGuiding = Guiding_Evaluate(gSdTree, gQuadTreeHeap, gQuadTrees, hitInfo.HitPos, wi);
 			pdf = (gSettings.GuidingAlpha * bxdfEval.PDF) + ((1 - gSettings.GuidingAlpha) * pdfGuiding);
 		}
 		else

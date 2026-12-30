@@ -14,7 +14,7 @@ RWStructuredBuffer<QuadTree> gQuadTrees : register(u3);
 
 ConstantBuffer<CbvQuadTree> gCBV : register(b0);
 
-#include "PathTracing/Guiding/Propagate.hlsli"
+#include "PathTracing/Guiding/Directional/Interface.hlsli"
 
 [numthreads(64,1,1)]
 void CSMain(uint3 DTid : SV_DispatchThreadID)

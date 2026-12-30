@@ -10,90 +10,16 @@
 
 #include "PathTracing/Debug/Internal/OutputColorMacros.hlsli"
 #include "PathTracing/Guiding/Allocate.hlsli"
-#include "PathTracing/Guiding/Tree.hlsli"
 #include "Utils/HlslUtils.hlsli"
 #include "Utils/Debug/NaNTests.hlsli"
 #include "PathTracing/NEE/SampleLight.hlsli"
 
+#include "PathTracing/Guiding/Directional/Interface.hlsli"
+
 #define MAX_STACK_SIZE 512
 #include "Utils/Stack.hlsli"
 
-void WriteQuadUpdate(
-    RWStructuredBuffer<QuadTreeUpdate> quadUpdateList,
-    RWStructuredBuffer<SdTreeUpdate> sdUpdateList,
-    uint quadTreeIdx,
-    float3 wi,
-    float flux)
-{
-    if (IsExceptionThrown(gLinearAllocator))
-        return;
-
-    float2 cylinder = SphereToCylinder(wi);
-
-    QuadTreeUpdate update = INIT0(QuadTreeUpdate);
-    update.QuadTreeIdx = quadTreeIdx;
-    update.UV_or_MinFootprint = CylinderToSquare(cylinder.x, cylinder.y);
-    update.Irradiance = flux;
-
-	uint idx = AllocateUpdate(gLinearAllocator);
-    quadUpdateList[idx] = update;
-
-    uint _;
-    InterlockedAdd(sdUpdateList[quadTreeIdx].NumQuadTreeUpdates, 1, _);
-}
-
-void WriteQuadUpdateFiltered(
-    StructuredBuffer<QuadTree> quadTrees,
-    StructuredBuffer<QuadTreeNode> quadHeap,
-    RWStructuredBuffer<QuadTreeUpdate> quadUpdateList,
-    RWStructuredBuffer<SdTreeUpdate> sdUpdateList,
-    uint quadTreeIdx,
-    float3 wi,
-    float flux)
-{
-    if (IsExceptionThrown(gLinearAllocator))
-        return;
-
-    float2 cylinder = SphereToCylinder(wi);
-    float2 uv = CylinderToSquare(cylinder.x, cylinder.y);
-
-    QuadTree quadTree = quadTrees[quadTreeIdx];
-    QuadTreeNode rootNode = quadHeap[quadTree.RootNodeIdx];
-
-    QuadTreeNode leafNode;
-    float pdf;
-    uint depth;
-    EvaluateQuadTreeNode(quadHeap, rootNode, wi, leafNode, pdf, depth);
-
-    // Note: No clipping (Why?)
-    float2 minFootprint = uv - leafNode.Width * 0.5f;
-    float2 maxFootprint = uv + leafNode.Width * 0.5f;
-
-    float2 footprintSize = maxFootprint - minFootprint;
-    float footPrintArea = footprintSize.x * footprintSize.x;
-    if (footPrintArea < 1e-8f)
-        return;
-
-    bool nonSquareFootprint = abs(footprintSize.x - footprintSize.y) > 1e-3f;
-    if (nonSquareFootprint)
-    {
-        ThrowException(gLinearAllocator, AllocatorErrorCodes::eINVALID_FOOTPRINT);
-        return;
-    }
-
-    QuadTreeUpdate update = INIT0(QuadTreeUpdate);
-    update.QuadTreeIdx = quadTreeIdx;
-    update.UV_or_MinFootprint = minFootprint;
-    update.FootprintWidth = footprintSize.x;
-    update.Irradiance = flux / footPrintArea;
-
-    uint idx = AllocateUpdate(gLinearAllocator);
-    quadUpdateList[idx] = update;
-
-    uint _;
-    InterlockedAdd(sdUpdateList[quadTreeIdx].NumQuadTreeUpdates, 1, _);
-}
-
+// TODO: Generalize over buffers
 void WriteUpdate(
     inout RngInfo rngInfo,
     StructuredBuffer<SdTreeNode> sdTree,
@@ -119,17 +45,15 @@ void WriteUpdate(
     {
 		uint _;
         InterlockedAdd(sdUpdateList[quadTreeIdx].NumVerticesOverIteration, 1, _);
-        InterlockedAdd(sdUpdateList[quadTreeIdx].NumVerticesOverSample, 1, _);
 
         for (uint i = 0; i < numFlux; i++)
         {
             if (flux[i] <= 0.0f)
                 continue;
 
-            if (FEAT_ADV(GuidingDirFilter))
-                WriteQuadUpdateFiltered(quadTrees, quadHeap, quadUpdateList, sdUpdateList, quadTreeIdx, wi, flux[i]);
-            else
-                WriteQuadUpdate(quadUpdateList, sdUpdateList, quadTreeIdx, wi, flux[i]);
+            GuidingDirectional_Write(quadHeap, quadTrees, quadUpdateList, quadTreeIdx, wi, flux[i]);
+
+            InterlockedAdd(sdUpdateList[quadTreeIdx].NumQuadTreeUpdates, 1, _);
         }
         return;
     }

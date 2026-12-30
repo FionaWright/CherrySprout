@@ -382,8 +382,8 @@ void GuidingManager::resetCounters(D3D* d3d, const bool isEndOfIteration)
     bucketInfo.Cursor = 0;
     const std::vector<BucketInfo> buckets(m_quadTreeCount, bucketInfo);
 
-    std::vector<SdTreeUpdate> sdUpdates(m_quadTreeCount, {0, 0, 0});
-    if (!isEndOfIteration) // Preserve NumVerticesOverIteration, Reset NumVerticesOverSample, NumQuadTreeUpdates
+    std::vector<SdTreeUpdate> sdUpdates(m_quadTreeCount, {0, 0});
+    if (!isEndOfIteration) // Preserve NumVerticesOverIteration, Reset NumQuadTreeUpdates
     {
         d3d->Flush();
         const auto cmdListPtr = d3d->GetAvailableCmdList(D3D12_COMMAND_LIST_TYPE_DIRECT);
@@ -402,7 +402,6 @@ void GuidingManager::resetCounters(D3D* d3d, const bool isEndOfIteration)
         for (int i = 0; i < m_quadTreeCount; i++)
         {
             sdUpdates[i].NumVerticesOverIteration = m_cpuSdTreeUpdates[i].NumVerticesOverIteration;
-            sdUpdates[i].NumVerticesOverSample = 0;
             sdUpdates[i].NumQuadTreeUpdates = 0;
         }
     }
