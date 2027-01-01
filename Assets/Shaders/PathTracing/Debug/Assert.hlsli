@@ -3,7 +3,7 @@
 
 #include "PathTracing/FeatFlags/FeatFlags.hlsli"
 
-#if FEAT_DBG_D(Asserts)
+#if FEAT_DBG_D(Asserts) && defined(PT_BUFFERS_DEFINED)
 
 #include "PathTracing/Debug/Globals.hlsli"
 #include "PathTracing/Debug/Mutex.hlsli"

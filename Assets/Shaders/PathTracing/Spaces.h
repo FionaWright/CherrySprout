@@ -13,7 +13,7 @@
 
 #define SPACE_T_DEFAULT            SPACE(0)
 #define SPACE_T_SCENE_TEXTURES     SPACE(1)
-#define SPACE_T_LSD                SPACE(2)
+#define SPACE_T_PATH_GUIDING       SPACE(2)
 #define SPACE_T_DEBUG              SPACE(3)
 
 #define SPACE_U_DEFAULT            SPACE(0)

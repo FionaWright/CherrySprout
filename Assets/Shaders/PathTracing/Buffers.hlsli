@@ -58,14 +58,16 @@ Texture2D<float4>                                   gGBufferNormalsUv       : re
 Texture2D<float>                                    gGBufferDepth           : register(t15, SPACE_T_DEFAULT);
 Texture2D<float2>                                   gGBufferMv              : register(t16, SPACE_T_DEFAULT);
 
-StructuredBuffer<SdTreeNode>                        gSdTree                 : register(t17, SPACE_T_DEFAULT);
+// =================== T Registers (Path Guiding) ================================================================
+
+StructuredBuffer<SdTreeNode>                        gSdTree                 : register(t0, SPACE_T_PATH_GUIDING);
 
 #if FEAT_ADV_D(PathGuidingVMM)
-StructuredBuffer<VMM>                               gVMMs                   : register(t19, SPACE_T_DEFAULT);
+StructuredBuffer<VMM>                               gVMMs                   : register(t2, SPACE_T_PATH_GUIDING);
 #    define GUIDING_DIR_DISTS                       gVMMs
 #else
-StructuredBuffer<QuadTreeNode>                      gQuadTreeHeap           : register(t18, SPACE_T_DEFAULT);
-StructuredBuffer<QuadTree>                          gQuadTrees              : register(t19, SPACE_T_DEFAULT);
+StructuredBuffer<QuadTreeNode>                      gQuadTreeHeap           : register(t1, SPACE_T_PATH_GUIDING);
+StructuredBuffer<QuadTree>                          gQuadTrees              : register(t2, SPACE_T_PATH_GUIDING);
 #    define GUIDING_DIR_DISTS                       gQuadTrees
 #endif
 
@@ -86,10 +88,6 @@ RWTexture2D<float4>                                 gTexGradientYB          : re
 RWStructuredBuffer<SdTreeUpdate>                    gSdUpdateList           : register(u5, SPACE_U_DEFAULT);
 RWStructuredBuffer<DirDistUpdate>                   gDirDistUpdateList     : register(u6, SPACE_U_DEFAULT);
 RWStructuredBuffer<LinearAllocator>                 gLinearAllocator        : register(u7, SPACE_U_DEFAULT);
-
-#if FEAT_ADV_D(PathGuidingVMM)
-RWStructuredBuffer<VmmUpdateScratch>                gVmmUpdateScratch       : register(u8, SPACE_U_DEFAULT);
-#endif
 
 // =================== U Registers (ReSTIR) =====================================================================
 

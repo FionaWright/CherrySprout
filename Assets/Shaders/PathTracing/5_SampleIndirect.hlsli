@@ -34,6 +34,7 @@ float3 SampleIndirectLighting(
 		float pdfGuiding;
         if (!Guiding_Sample(gSdTree, GUIDING_DIR_DISTS, rngInfo, leafRng, hitInfo.HitPos, wi, pdfGuiding))
         {
+            DBG_OUTPUT1(1, GUIDING_DirFailedSample);
             pdf = 0.0f;
             return 0.0f;
         }
@@ -42,6 +43,8 @@ float3 SampleIndirectLighting(
 
 		pdf = (gSettings.GuidingAlpha * bxdfEval.PDF) + ((1 - gSettings.GuidingAlpha) * pdfGuiding);
 
+        DBG_OUTPUT3(wi, 	                                GUIDING_DirWi);
+		DBG_OUTPUT1(pdf, 	                                GUIDING_PDF);
         DBG_OUTPUT3(hitInfo.SFrame.ToLocal(wi),          BxDF_L_s);
         DBG_OUTPUT1(hitInfo.SFrame.ToLocal(wi).z < 0.0f, GUIDING_Transmitted);
     }
@@ -84,6 +87,7 @@ float3 SampleIndirectLighting(
         DBG_OUTPUT1(0.0f,                              GUIDING_DirUV);
         DBG_OUTPUT1(0.0f,                              GUIDING_DirWi);
         DBG_OUTPUT1(0.0f,                              GUIDING_PDF);
+        DBG_OUTPUT1(0.0f,                              GUIDING_DirFailedSample);
     }
 
     if (pdf == 0.0f)

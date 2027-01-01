@@ -35,9 +35,7 @@ void GuidingDirectional_QuadTree_Sample(
 			DBG_OUTPUT2(node.MinBounds, 						GUIDING_DirMinBounds);
 			DBG_OUTPUT1(node.Width, 							GUIDING_DirWidth);
 			DBG_OUTPUT1(k / float(100), 	                    GUIDING_DirDepth);
-			DBG_OUTPUT3(wi, 	                                GUIDING_DirWi);
 			DBG_OUTPUT1(node.Flux,  							GUIDING_DirLeafFlux);
-			DBG_OUTPUT1(pdf, 	                                GUIDING_PDF);
             return;
         }
 

@@ -72,6 +72,7 @@ void PathTracer::Init(D3D* d3d, Heap* heap, UploadHeap* uploadHeapCBV)
         m_rootSig.AddCbvRange(SPACE_B_DEFAULT, 2);
         m_rootSig.AddCbvRange(SPACE_B_DEBUG, 1);
         m_rootSig.AddSrvRange(SPACE_T_DEFAULT, 20);
+        m_rootSig.AddSrvRange(SPACE_T_PATH_GUIDING, 3);
         m_rootSig.AddUavRange(SPACE_U_DEFAULT, 8);
         m_rootSig.AddUavRange(SPACE_U_DEBUG, 4);
         m_rootSig.AddUavRange(SPACE_U_RESTIR, 4);
@@ -201,9 +202,12 @@ void PathTracer::LoadSceneData(D3D* d3d, UploadHeap* uploadHeapCBV, GreenHouseRe
     m_set.SetSRV_Tex2D(d3d->GetDevice(), SPACE_T_DEFAULT, 15, renderInfo.GBufferPrePass->GetGBufferDepth(), GBUFFER_FORMAT_DEPTH_SRV);
     m_set.SetSRV_Tex2D(d3d->GetDevice(), SPACE_T_DEFAULT, 16, renderInfo.GBufferPrePass->GetGBufferMv(), renderInfo.GBufferPrePass->GetGBufferMv()->GetDesc().Format);
 
-    m_set.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 17, m_guidingManager.GetSdTree(), m_guidingManager.GetSdTreeNumNodes(), sizeof(SdTreeNode));
-    m_set.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 18, m_guidingManager.GetCurrentQuadTreeHeap(), QUAD_TREE_HEAP_SIZE, sizeof(QuadTreeNode));
-    m_set.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 19, m_guidingManager.GetQuadTrees(), m_guidingManager.GetDirDistCount(), sizeof(QuadTree));
+    m_set.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_PATH_GUIDING, 0, m_guidingManager.GetSdTree(), m_guidingManager.GetSdTreeNumNodes(), sizeof(SdTreeNode));
+    m_set.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_PATH_GUIDING, 1, m_guidingManager.GetCurrentQuadTreeHeap(), QUAD_TREE_HEAP_SIZE, sizeof(QuadTreeNode));
+    if (renderInfo.PathTracerConfig->FeatFlagEnabledAdv(eADV_PathGuidingVMM))
+        m_set.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_PATH_GUIDING, 2, m_guidingManager.GetVMMs(), m_guidingManager.GetDirDistCount(), sizeof(VMM));
+    else
+        m_set.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_PATH_GUIDING, 2, m_guidingManager.GetQuadTrees(), m_guidingManager.GetDirDistCount(), sizeof(QuadTree));
 
     m_gradientManager.LoadSceneData(d3d, renderInfo.Heap, &m_primal);
 }
@@ -267,9 +271,12 @@ void PathTracer::PostUpdate(D3D* d3d, const GreenHouseRenderInfo& renderInfo)
             m_set.SetUAV_Buffer(d3d->GetDevice(), SPACE_U_DEFAULT, 5, m_guidingManager.GetSdUpdateList(), m_guidingManager.GetDirDistCount(), sizeof(SdTreeUpdate));
             m_set.SetUAV_Buffer(d3d->GetDevice(), SPACE_U_DEFAULT, 6, m_guidingManager.GetDirDistUpdateList(), DIR_DIST_MAX_UPDATES, sizeof(DirDistUpdate));
             m_set.SetUAV_Buffer(d3d->GetDevice(), SPACE_U_DEFAULT, 7, m_guidingManager.GetLinearAllocator(), 1, sizeof(LinearAllocator));
-            m_set.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 17, m_guidingManager.GetSdTree(), m_guidingManager.GetSdTreeNumNodes(), sizeof(SdTreeNode));
-            m_set.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 18, m_guidingManager.GetCurrentQuadTreeHeap(), QUAD_TREE_HEAP_SIZE, sizeof(QuadTreeNode));
-            m_set.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_DEFAULT, 19, m_guidingManager.GetQuadTrees(), m_guidingManager.GetDirDistCount(), sizeof(QuadTree));
+            m_set.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_PATH_GUIDING, 0, m_guidingManager.GetSdTree(), m_guidingManager.GetSdTreeNumNodes(), sizeof(SdTreeNode));
+            m_set.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_PATH_GUIDING, 1, m_guidingManager.GetCurrentQuadTreeHeap(), QUAD_TREE_HEAP_SIZE, sizeof(QuadTreeNode));
+            if (renderInfo.PathTracerConfig->FeatFlagEnabledAdv(eADV_PathGuidingVMM))
+                m_set.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_PATH_GUIDING, 2, m_guidingManager.GetVMMs(), m_guidingManager.GetDirDistCount(), sizeof(VMM));
+            else
+                m_set.SetSRV_Buffer(d3d->GetDevice(), SPACE_T_PATH_GUIDING, 2, m_guidingManager.GetQuadTrees(), m_guidingManager.GetDirDistCount(), sizeof(QuadTree));
 
             m_guidingState = PathGuidingState::eIdle;
         }
@@ -633,7 +640,7 @@ void PathTracer::UpdatePipeline(ID3D12Device* device,
         {
             m_restirManager.UpdateBuffersAndPipelines(device, &m_rootSig, compileArgs, restirConfig);
 
-            if (m_set.GetSRV(0, 6))
+            if (m_set.GetSRV(0, 0))
             {
                 const size_t reservoirSizeDI = restirConfig.EnabledArea ? sizeof(ReservoirDI_Area) : sizeof(ReservoirDI);
                 const size_t reservoirSizeGI = restirConfig.EnabledArea ? sizeof(ReservoirGI_Area) : sizeof(ReservoirGI);
@@ -650,6 +657,16 @@ void PathTracer::UpdatePipeline(ID3D12Device* device,
         if (GetFeatFlag(featureFlagsAdv, eADV_PathGuiding))
         {
             m_guidingManager.UpdatePipelines(device, compileArgs, GetFeatFlag(featureFlagsAdv, eADV_PathGuidingVMM));
+
+            if (m_set.GetSRV(SPACE_T_PATH_GUIDING, 0))
+            {
+                m_set.SetSRV_Buffer(device, SPACE_T_PATH_GUIDING, 0, m_guidingManager.GetSdTree(), m_guidingManager.GetSdTreeNumNodes(), sizeof(SdTreeNode));
+                m_set.SetSRV_Buffer(device, SPACE_T_PATH_GUIDING, 1, m_guidingManager.GetCurrentQuadTreeHeap(), QUAD_TREE_HEAP_SIZE, sizeof(QuadTreeNode));
+                if (GetFeatFlag(featureFlagsAdv, eADV_PathGuidingVMM))
+                    m_set.SetSRV_Buffer(device, SPACE_T_PATH_GUIDING, 2, m_guidingManager.GetVMMs(), m_guidingManager.GetDirDistCount(), sizeof(VMM));
+                else
+                    m_set.SetSRV_Buffer(device, SPACE_T_PATH_GUIDING, 2, m_guidingManager.GetQuadTrees(), m_guidingManager.GetDirDistCount(), sizeof(QuadTree));
+            }
         }
     }
 

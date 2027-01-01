@@ -44,6 +44,7 @@ public:
     [[nodiscard]] D12Resource* GetDirDistUpdateList() { return &m_dirDistUpdates; }
     [[nodiscard]] D12Resource* GetLinearAllocator() { return &m_linearAllocatorRW; }
     [[nodiscard]] D12Resource* GetQuadTrees() { return &m_quadTrees; }
+    [[nodiscard]] D12Resource* GetVMMs() { return &m_vmms; }
     [[nodiscard]] D12Resource* GetCurrentQuadTreeHeap() { return (m_iterationIndex & 1) == 0 ? &m_quadTreeHeapPing : &m_quadTreeHeapPong; }
 
     [[nodiscard]] uint32_t GetSdTreeNumNodes() const { return m_sdTreeNodeCount; }

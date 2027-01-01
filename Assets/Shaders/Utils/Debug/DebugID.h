@@ -72,6 +72,8 @@ static const char* s_debugIdList[] = {
     CREATE_ID(INVALID_VERTEX_TYPE   , "Invalid vertex type")
     CREATE_ID(MAX_RAY_DEPTH_SHIFT_ID   , "Max ray depth is higher than allowed")
 
+    CREATE_ID(INVALID_KAPPA   , "Path Guiding kappa is negative")
+
     CREATE_ID(eCount, "eCount")
 };
 

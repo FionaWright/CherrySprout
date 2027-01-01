@@ -4,6 +4,8 @@
 #include "Utils/Math/ShadingFrame.h"
 #include "Utils/RandomDirection.h"
 
+#include "PathTracing/Debug/Assert.hlsli"
+
 // https://dlwhittenbury.github.io/ds-2-sampling-and-visualising-the-von-mises-fisher-distribution-in-p-dimensions.html
 // https://github.com/cgtuebingen/robust-vmm-guiding/blob/c46fae290f94970843fcafcb4764d07d28fa21f5/include/pmm/VMFKernel.h
 
@@ -44,7 +46,7 @@
 
 float3 SampleVMF(VMF vmf, float2 leafRng)
 {
-    // TODO: Assert kappa >= 0, Mu normalized
+    DBG_ASSERT_GE(vmf.Kappa, 0.0f, INVALID_KAPPA);
 
     float3 mu = normalize(vmf.Mu);
     ShadingFrame frame = CreateShadingFrame(mu);
@@ -91,7 +93,7 @@ void GuidingDirectional_VMM_Sample(
     out float pdf)
 {
     wi = NAN;
-    flux = NAN; // TODO
+    flux = 1; // TODO
     pdf = NAN;
 
     float cdf = 0.0f;
@@ -104,16 +106,25 @@ void GuidingDirectional_VMM_Sample(
         {
             wi = SampleVMF(vmm.Vmfs[i], leafRng);
             pdf = vmm.Vmfs[i].Weight * EvaluateVMF(vmm.Vmfs[i], wi);
+
+            DBG_OUTPUT1(vmm.NumComponents, GUIDING_DirNumComponents);
+            DBG_OUTPUT1(i, GUIDING_DirSelComponent);
+            DBG_OUTPUT1(vmm.Vmfs[i].Weight, GUIDING_DirWeight);
+            DBG_OUTPUT3(vmm.Vmfs[i].Mu, GUIDING_DirMu);
+            DBG_OUTPUT1(vmm.Vmfs[i].Kappa, GUIDING_DirKappa);
             return;
         }
     }
 
-    // TODO: Throw exception
+    {
+        ThrowException(gLinearAllocator, AllocatorErrorCodes::eFAILED_VMM_SAMPLE);
+        return;
+    }
 }
 
 void GuidingDirectional_VMM_Evaluate(VMM vmm, float3 wi, out float flux, out float pdf)
 {
-    flux = NAN; // TODO
+    flux = 1; // TODO
 
     pdf = 0.0f;
 
