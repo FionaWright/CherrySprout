@@ -1,0 +1,344 @@
+\documentclass{article}
+\usepackage{graphicx} % Required for inserting images
+\usepackage{amssymb}
+\usepackage[colorlinks=true, allcolors=blue]{hyperref}
+\usepackage{natbib}
+\usepackage{etoolbox}
+\usepackage{subcaption}
+\usepackage{multicol}
+
+\usepackage[a4paper,top=2cm,bottom=2cm,left=2cm,right=2cm,marginparwidth=1.75cm]{geometry}
+
+\title{Interim Report}
+\author{Fiona Wright}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\section{Project}
+
+TODO: Citations, Images
+
+\subsection{Description}
+
+The goal of my project is to compare different state-of-the-art variance reduction algorithms for path-tracing and find ways to combine them together.
+
+The algorithms I am combining are Path-Guiding (PG) \cite{ppg}, Gradient-Domain Path-Tracing (GDPT) \cite{gdpt} and Reservoir-based Spatio-Temporal Importance Resampling (ReSTIR) \cite{restir}. 
+
+Path-Tracing is a monte carlo solution to light transport simulations that involves bouncing rays around the scene as they gather light and using that to estimate the pixels true incident radiance. Path-Guiding involves training a 5D or 7D data structure over the scene that guides rays in directions of higher importance. This works by using previous path samples to learn information about the scene, making it more efficient to sample. Gradient-Domain Path-Tracing has each primal path also generate correlated shifted paths for all cardinal directions, the difference between the incident radiance values between the shifted and primal paths are used to compute gradient buffers. These gradient buffers alongside the primal throughput buffer are combined using Screened Poisson Reconstruction \cite{screenedPoissonEq} to compute a lower variance final output buffer. This works as the estimators for gradients have a much lower variance in diffuse or flat areas. By correlating samples you can heavily reduce noise throughout the image. Reservoir-based Spatio-Temporal Importance Resampling or "ReSTIR" is a method that allows good samples to be shared to nearby pixels and to future frames. ReSTIR is built upon Resampled Importance Sampling which allows re-use of information between samples to find densities more closely matched with the integrand. This works as a good sample for a given pixel is usually a good sample for nearby pixels in space and time. Similarly to GDPT, this method introduces a lot of correlation between samples. ReSTIR can be done in various domains where you need to make choices often, such as ReSTIR-DI \cite{restir} where you apply ReSTIR to Next-Event-Estimation (NEE) light selection. This allows pixels to learn which lights are of the highest importance for their primary hits and share that information with surrounding pixels. ReSTIR-GI \cite{restirGI} extends this method by having candidates contain the secondary vertex position and an NEE sample, allowing for much more efficient global illumination. Of most interest however is ReSTIR-PT \cite{gris} which has candidates store an entire path. When re-using samples it applies shift mappings to allow different primary hits to reconnect to the re-used path. 
+
+By combining these techniques you can further improve variance reduction by gaining the strengths of both, at the cost of higher complexity and computational cost. ReSTIR-PG \cite{restirpg} is a combination of ReSTIR-PT and Path-Guiding, despite ReSTIR-PT samples post spatio-temporal re-use having lost information regarding PDFs that are usually required for Path-Guiding it works as ReSTIR samples are already guided in ideal directions. So $\omega_i$ can simply be used as the metric for training the guiding data structure. The guiding data structure is then used to guide initial candidates in future frames. ReSTIR-GPT \cite{restirgpt} is combination of ReSTIR-PT and Gradient-Domain Path-Tracing, it notes that attempting to re-use paths with ReSTIR and then subsequently shifting those paths results in higher variance. A better method is described that for each primal path a shifted path is computed and the pair paths are used together as the candidate. This results in guiding paths towards stronger gradients instead of stronger incident radiance, which is preferred for GDPT and gives lower variance overall. However, it is worth exploring whether a better method can be designed for combining these two algorithms as the implementation is quite complex. 
+
+I also want to explore the combination of all three methods, which I will call ReSTIR-GPG. To date, no methods have been proposed. It is possible the guiding structure may need augmentations to allow for high frequency gradients to be importance sampled. 
+
+\begin{table}[htbp]
+    \centering
+    \caption{List of symbols commonly used in this report}
+    \label{tab:symbols}
+    \begin{tabular}{|c|c|}
+        \hline
+        \textbf{Symbol} & \textbf{Definition} \\
+        \hline
+        f & Path contribution \\
+        $f_s$ & BSDF contribution \\
+        $L_i$ & Incident radiance at vertex \\ 
+        $L_e$ & Emitted radiance at vertex \\ 
+        $L_o$ & Outgoing radiance at vertex \\ 
+        $cos(\theta)$ & Foreshortening term \\ 
+        $p$ & Path density \\ 
+        $\bar \mathbf x$ & Path vertices \\
+        $\Omega_i$ & Path space for pixel i \\
+        $I_i$ & Incident radiance to pixel i \\ 
+        $T_{ij}$ & Shift mapping from pixel i to j \\
+        $T^*_{ij}$ & Shift mapping for paired-pixel sample \\
+        $\omega_i$ & Direction from vertex pointing towards next vertex \\
+        $\omega_o$ & Direction from vertex pointing towards previous vertex \\
+        $m$ & MIS weight \cite{veach} \\ 
+        \hline 
+        $\alpha$ & Path-guiding learning rate \\ 
+        \hline
+        $\Delta_{ij}$ & Value difference between pixels i and j \\ 
+        $G_{ij}$ & Paired-pixel sample contribution function \\ 
+        \hline
+        $\hat p$ & Target function for ReSTIR \\ 
+        $W_x$ & Unbiased contribution weight for sample x in ReSTIR \\ 
+        $c$ & Confidence weight for reservoir \\ 
+        \hline
+    \end{tabular}
+\end{table}
+
+\subsection{Motivation}
+
+My motivation for this project is to compare existing variance reduction methods across different scenes in path-tracing systems. The algorithms I want to compare are Path-Guiding \cite{ppg}, ReSTIR \cite{restir}, Gradient-Domain Path-Tracing \cite{gdpt}, their variants (e.g. Area-ReSTIR \cite{areaRestir}) and their combinations (e.g. ReSTIR-PG \cite{restirpg}). I also want to explore the combination of all three methods which I haven't seen in any research until now, this will likely require non-trivial augmentations to these algorithms. 
+
+\subsection{Project Goals}
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.75\linewidth]{ProjectTODO.png}
+    \caption{Project Milestones. Green are completed, Orange are work in progress.}
+    \label{fig:todo}
+\end{figure}
+
+The goal for this project is to develop an improved and efficient solution to the rendering problem by combining techniques from ReSTIR \cite{restir}, Gradient-Domain Path-Tracing \cite{gdpt} and Path-Guiding \cite{ppg}. The implementation will be GPU-based and should perform well in a large variety of scenes. I also want to compare this new method against previous work (e.g. ReSTIR-PG \cite{restirpg}, ReSTIR-GPT \cite{restirgpt}) which involves implementing these methods into the renderer as well. 
+
+See Figure \ref{fig:todo} for the main milestones throughout this project and my current progress with those milestones. 
+
+\subsection{Progress to Date}
+
+I have written my own renderer CherrySprout \cite{cherrySprout} which is a D3D12 \cite{Microsoft_Direct3D12} C++ path-tracer. I have a principled BSDF \cite{burley2012physically} using a disney-lambertian diffuse lobe, a specular lobe and a transmissive lobe \cite{microfacetRefract}. I am using a VNDF \cite{vndf} Smith-GGX microfacet model. My render loads scenes in the Universal Scene Descriptor format \cite{openusd}. 
+
+See Table \ref{tab:features} for the currently supported features in my engine. I have a strong foundation to build upon with all of the core path-tracing features completed and lots of debugging / validation tools. All of my implementations are using GPU shaders and I am able to manage over 120 frames-per-second. My GDPT, ReSTIR-PT and Path-Guiding implementations are all in a complete state for both my lambertian BRDF and principled BSDF. My path-guiding solution is based on the practical path-guiding course \cite{ppg}, it uses a binary tree for the spatial structure with quad-trees in the leaves for the directional structures. 
+
+\begin{table}[htbp]
+    \centering
+    \caption{Renderer Features to Date}
+    \label{tab:features}
+    \begin{tabular}{|c|c|c|}
+        \hline
+        \textbf{Category} & \textbf{Feature} & \textbf{Supported} \\
+        \hline
+        Core & USD Scene Loader \cite{openusd} & $\checkmark$ \\
+        Path-Tracing & Russian Roulette & $\checkmark$ \\
+        Path-Tracing & Next Event Estimation & $\checkmark$ \\
+        Path-Tracing & Environment Map \cite{octEnvMap} & $\checkmark$ \\
+        Path-Tracing & Punctual Lights & $\checkmark$ \\
+        Path-Tracing & Area Lights & $\checkmark$ \\
+        Path-Tracing & Jitter (Per-Frame and Per-Pixel) & $\checkmark$ \\
+        Path-Tracing & Alpha Testing & $\checkmark$ \\
+        Path-Tracing & Depth of Field & $\checkmark$ \\
+        Path-Tracing & Alias Tables \cite{aliasTables} & $\checkmark$ \\
+        ReSTIR & ReSTIR DI \cite{restir} & $\checkmark$ \\
+        ReSTIR & ReSTIR GI \cite{restirGI} & $\checkmark$ \\
+        ReSTIR & ReSTIR PT \cite{gris} & $\checkmark$ \\
+        ReSTIR & Area-ReSTIR \cite{areaRestir} & $\checkmark$ \\
+        Path-Guiding & Path-Guiding \cite{ppg} & $\checkmark$ \\
+        Path-Guiding & Spatio-Directional Filtering \cite{ppg} & $\checkmark$ \\
+        GDPT & Gradient-Domain Path-Tracing \cite{gdpt} & $\checkmark$ \\
+        GDPT & Screen-Space Ground Truth & $\checkmark$ \\
+        GDPT & Jacobi Iterative SPR \cite{screenedPoissonEq} & $\checkmark$ \\
+        ReSTIR/GDPT & Hybrid Shift Mapping \cite{restir} & $\checkmark$ \\
+        Analysis & Python Data Analysis Systems & $\checkmark$ \\
+        Analysis & RMSE Convergence Graph Plotting & $\checkmark$ \\
+        Path-Guiding & VMM Directional DS \cite{parallaxpg} & $\times$ \\
+        Path-Guiding & Hash Grid Spatial DS & $\times$ \\
+        Path-Guiding & Real-Time Mode & $\times$ \\
+        ReSTIR/PG & ReSTIR-PG \cite{restirpg} & $\times$ \\
+        ReSTIR/GDPT & ReSTIR-GPT \cite{restirgpt} & $\times$ \\
+        ReSTIR/PG/GDPT & ReSTIR-GPG & $\times$ \\
+        \hline
+    \end{tabular}
+\end{table}
+
+\section{Literature Review}
+
+\subsection{Monte Carlo Path-Tracing}
+
+Path-tracing \cite{pt} has become the industry standard for solving light transport simulations in offline contexts. It is also beginning to find use in real-time contexts due to ray-tracing hardware advancements. Unidirectional path-tracing is the favorable choice due to its simplicity and extensibility to different sampling strategies and estimators.
+
+The incident radiance to a pixel $i$ is given by the total over all possible paths $\mathbf x$ from all emitters to the camera sensor:
+$$I_i = \int_\Omega h_i(\mathbf x) f(\mathbf x) \ d \mathbf x$$
+
+Where $\Omega$ contains all paths of all lengths, $h_i$ is the image filter for the pixel, $f$ is the measurement contribution function, and $d\mathbf x$ is the product-area measure.  
+
+I will assume $h_i$ is a box filter for this project although generalizing to more filters is straightforward. This allows the use of a per-pixel domain $\Omega_i$ to obtain:
+$$I_i = \int_{\Omega_i} f(\mathbf x) \ d \mathbf x$$
+
+Path-tracers can now sample random paths $\mathbf X$ from the camera, traveling in random directions at each bounce and contributing the radiance $f(\mathbf X)$ to the pixel divided by the sampling probability $p(\mathbf X)$
+
+$$\langle I_i \rangle = \frac{f(\mathbf X)}{p(\mathbf X)} \approx I_i$$
+
+This is an unbiased estimator for $I_i$, the variance of this estimator is determined by the degree to which the PDF matches the integrand. The closer it matches (i.e. paths with higher radiance are more likely to be sampled), the lower the variance, and as such the lower the amount of noise in the image. A perfect match where $p \sim f$ produces no noise, a zero-variance estimate. 
+
+Variance can also be reduced by averaging multiple samples:
+$$\langle I_i \rangle = \frac{1}{N} \sum_{i=1}^{N} \frac{f(\mathbf X_i)}{p(\mathbf X_i)}$$
+But this quickly becomes inefficient as each halving of variance requires 4 times the samples. It is often much better to make the density $p$ more closely match $f$.
+
+\subsection{Path Guiding \cite{ppg}}
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.5\linewidth]{ppg.png}
+    \caption{Path Guiding SD-Tree approach. A spatial binary tree is built over the scene with a directional quad-tree in each leaf node. \cite{ppg}}
+    \label{fig:ppg}
+\end{figure}
+
+Path-Guiding is fundamentally a reinforcement learning problem \cite{pgqlearn} where it learns for each state (world position) what the best action (direction to bounce) to take. Path-Guiding can be done locally (guiding at each bounce) or globally (guiding the entire path at once). Local path-guiding is what will be used in this project. This is done by building a spatial data structure to partition the scene into small sections which each have their own directional data structure. These data structures can be implemented in many different ways, but I will focus on two methods for each.
+
+The goal is to importance sample the scattering integral:
+$$L_o(x, \omega_o) = \int_{S^2} L_i(x, \omega_i) f_s(x, \omega_i, \omega_o) cos (\theta) \ d \omega_i$$
+
+The spatial data structure can be implemented as a binary tree \cite{ppg} or a world space hash grid. The directional data structure can be implemented as a quad-tree using cylindrical coordinates. Another possible implementation is to use a von Mises Fisher Mixture Model \cite{parallaxpg}, this can often be much more memory efficient at the cost of more complex splitting/merging of mixture components.
+
+Caustics and high intensity indirect illumination are scenarios where standard path-tracing fails to efficiently sample radiance, even with NEE. This is where path-guiding can make a massive improvement as it is able to learn which directions are most important to bounce.
+
+Path-Guiding is often combined with standard BSDF sampling using the one-sample MIS model \cite{ppg} \cite{veach}:
+$$\hat q(\omega_i | x, \omega_o ; \alpha) \propto \alpha \ p_{f_s}(\omega_i | x, \omega_o) + (1 - \alpha) \ q(\omega_i | x)$$
+
+Where $p_{f_s}$ is the density for sampling $\omega_i$ with the BSDF and q is the density for sampling with the guiding data structure. Many radiance-based guiding approaches use a fixed value of $\alpha=0.5$ although better results can be achieved by spatially varying $\alpha$ using an Adam optimizer \cite{ppg}. 
+
+\subsection{Reservoir-based Spatio-Temporal Importance Resampling \cite{restir}}
+
+ReSTIR is a method built upon Resampled Importance Sampling (RIS) \cite{ris} which is a technique that allows re-use of information between samples to find densities that more closely match the integrand. 
+
+ReSTIR is effective as a good sample for a pixel is also usually a good sample for nearby pixels in space and time. It works by creating a reservoir and filling it with initial candidate samples every frame, then performing temporal re-use with the previous frame reservoir, and then performing spatial re-use with nearby neighbor pixels.
+
+Evaluating incident radiance can work even when the PDF $p(x)$ is intractable, as long as you have a random variable whose expected value given $X$ matches the reciprocal PDF. This is the unbiased contribution weight:  
+
+$\mathbb{E}[W_x | X] = \frac{1}{p(X)}$
+
+This allows use of a modified MC estimator:
+$\langle I \rangle = f(X) \cdot W_x$
+
+Samples produced by RIS fall into the category where $p(x)$ is intractable, but a cheap formula for $W_x$ exists! 
+
+Given a collection of $N$ candidate samples with corresponding weights $w_i = m_i(x) \hat p(x) \frac{1}{p(x)}$
+
+$W_x = \frac{1}{\hat{p}(x)} \sum_{i=1}^{N} w_i$
+
+The output PDF will then approach the target PDF $\bar p = \hat p / \int \hat p$ and $W_x$ will approach $1 / \bar p$
+
+Choosing $\hat p = f$ will turn RIS into a zero-variance estimator in the limit. $\hat p$ often excludes the visibility term to avoid tracing rays which makes it much cheaper to sample, although care is needed to prevent bias. 
+
+It works across many different domains such as direct illumination (ReSTIR-DI \cite{restir}) where the candidates are light indices, this is useful when there are a very high amount of lights as ReSTIR-DI can help path primary hit vertices find lights of the highest importance. 
+
+A much more useful (and computationally expensive) form of ReSTIR is for full paths (ReSTIR-PT \cite{gris}). As path samples across space and time now have different domains, careful consideration needs to be taken to make sure samples are shifted to the canonical domain. This is done using shift mappings such as Reconnection Shift \cite{gdpt} or Hybrid Shift \cite{restir}. 
+
+Area-ReSTIR \cite{areaRestir} is a method for resampling over pixel footprints to allow for better re-use on high frequency materials. It is also very useful for ReSTIR-GPT \cite{restirgpt} due to high frequency gradients. 
+
+\subsection{ReSTIR-PG \cite{restirpg}}
+
+ReSTIR-PG is a combination of Path-Guiding \cite{ppg} and ReSTIR-PT \cite{restir}. The core idea is to use ReSTIR samples post-reuse to guide further initial candidate using a data structure. 
+
+ReSTIR samples unfortunately do not have have the probability densities that are usually required for path-guiding, however since ReSTIR samples are already "guided" in ideal directions, you can use $\omega_i$ as the metric for the guiding data structure! 
+
+\begin{figure}
+    \centering
+    \includegraphics[width=1.0\linewidth]{{restirpg}.png}
+    \caption{Design for ReSTIR-PG \cite{restirpg}}
+    \label{fig:restirpg}
+\end{figure}
+
+\subsection{Gradient-Domain Path-Tracing}
+
+\begin{figure}
+    \centering
+    \includegraphics[width=1\linewidth]{gdpt.png}
+    \caption{Key principle of gradient domain path tracing. Sample base paths using MC estimator and shift them using shift mappings to compute gradient samples. \cite{gdpt}}
+    \label{fig:gdpt}
+\end{figure}
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.5\linewidth]{gdptGradients.png}
+    \caption{Design of gradient domain path-tracing. Base path is shifted to compute gradient images. Screened poisson reconstruction is used to compute the final image with less noise. \cite{gdpt}}
+    \label{fig:gdptgrad}
+\end{figure}
+
+Similarly to ReSTIR \cite{restir}, this method works by correlating samples \cite{gdpt}. However, this method instead computes radiance differences between a primal and shifted path for each pixel. These gradient images have much lower variance than the primal path radiance, as such by using these gradients to reconstruct the true radiance with much less noise. Shift mappings are used here similarly to ReSTIR-PT to increase correlation between the paths. This gives a very strong estimator for areas with low-frequency gradients (e.g. diffuse or flat surfaces).
+
+The pixel difference between two pixels is given by:
+
+$$\Delta_{ij} = (\int_{\Omega} f(x) \ d x) (x_i) - (\int_{\Omega} f(x) \ d x) (x_j)$$
+
+Accounting for shift mappings where pixel i is shifted to pixel j:
+
+$$\Delta_{ij} = (\int_{\Omega} f(x) - f(T_{ij}(x)) |T_{ij}' | \ dx)(x_i)$$
+
+$$\Delta_{ij} = (\int_{\Omega} g_{ij}(x) \ dx)(x_i)$$
+
+As the shifts are always symmetric, $\Delta_{ij} = \Delta_{ji}$. As such for each pixel difference you can estimate the value using both the forward estimator $\langle \Delta_{ij} \rangle$ and the backward estimator $\langle \Delta_{ji} \rangle$. Gradients apply to both the X and Y axis separately so both estimators must be applied to both axes. MIS is used to combine the estimators.  
+
+Screened Poisson Reconstruction \cite{screenedPoissonEq} uses the gradient images and the primal path radiance together to reconstruct the true radiance. The goal is to minimize $u$ for:  
+$$\int \alpha (u - f)^2 - (\nabla u - g)^2 \ dx$$ 
+
+My approach uses a jacobi iterative solver:
+$$b = - \alpha f + div(g)$$
+$$u^{(k+1)} = -\frac{1}{\alpha + 4} (-u^{(k)}_{i-1,j} - u^{(k)}_{i+1,j} - u^{(k)}_{i,j+1} - u^{(k)}_{i,j-1} + b)$$
+
+A better approach would be to use a fast fourier transform method \cite{gdpt} but this is low on my priority list for now. 
+
+Gradient domain methods have also been applied to bidirectional path-tracing \cite{Manzi2015GradientDomainBP}, photon density estimation \cite{Hua2017GDPDE} and spectral rendering \cite{Petitjean2018Spectral}. 
+
+\subsection{Shift Mappings \cite{gdpt} \cite{restir}}
+
+Shift mapping is a technique where samples are moved from one pixels domain to another pixels domain. This allows for re-using paths for other pixels with minimal modifications.
+
+The H+R shift reconnects paths after the deterministic beginning by performing a reconnection shift once the current and next vertex on the primal/canonical path are both diffuse vertices. Otherwise a half-vector shift is performed where the BSDF half vector is copied for the shifted path. Shift mappings are fully deterministic. Other shift mappings include the random replay shift which copies the RNG values from the primal path, this results in similar directions being chosen. All shift mappings must also be fully invertible where the inverse shift must shift back to the original. For gradient rendering, if a shift mapping is deemed asymmetric then the shift terminates and a naive screen-space gradient is used instead for that pixel. For ReSTIR if a shift is asymmetric then the sample has $\hat p =0$ during that re-use. As shift mappings map paths between domains, they also modify the path densities. This is captured in the jacobian determinant $|T'(x)|$ which is multiplied by the shifted path contribution when computing $\Delta_{ij}$ or $\hat p$, and must also be accounted for when computing MIS weights. 
+
+\subsection{ReSTIR-GPT \cite{restirgpt}}
+
+The combination of ReSTIR-PT and Gradient-Domain Path-Tracing. A merge of these two allows for the cleaner images of gradient rendering at real-time rendering budgets due to efficient sample re-use. This is done by computing pair paths of primal and shifted paths as the ReSTIR candidates. These pair paths are then re-used by shifting both to the other pixels domain. The shift from the primal path to the shifted path is called the "inner shift", the shift performed by ReSTIR re-use is called the "outer shift". As gradients can be negative whereas $\hat p$ is required to be strictly non-negative, positivation must be used to store gradients, this involves storing positive and negative gradients in separate reservoirs where re-use is only permitted between same-sign gradients. This is worth exploring whether an alternative can be proposed where positivation is not required, as it reduces the amount of efficient re-use possible. 
+
+\begin{figure}
+    \centering
+    \includegraphics[width=1\linewidth]{restirgpt.png}
+    \caption{(a) Computing gradients after ReSTIR. (b) Gradients with ReSTIR \cite{restirgpt}}
+    \label{fig:restirgpt}
+\end{figure}
+
+Area-ReSTIR \cite{areaRestir} is highly recommended for ReSTIR-GPT as the gradient information is very high frequency
+
+\section{Ethical, Gender and Inclusivity Considerations}
+
+One important consideration that must be made in the rendering field is what is important to research, for example when modeling subsurface scattering BSSDFs for skin it is important to have a large sample dataset to compare against that includes non-white skin colors. If researching hair rendering, many hair styles and hair types such as "afro-textured" or "kinky" should be considered from different cultures and races. My project is generalized rendering based on variance reduction techniques in path-tracing and I will be analyzing different methods and how quickly they converge in a variety of scenes, so I will make sure to consider various types of scenes. It is also important that when researching data from non-white races it should not be presented as "deviations" or "exceptions" as that reinforces a supremacy of whiteness. 
+
+It is also important to consider where scenes came from and whether they are ethical, for example in the image processing field there used to be widespread use of a playboy model "Lenna" in research publications. This image reinforced a gender imbalance and made women feel unwelcome in an already male-dominated field. I have personally seen similar non consensually used images of women be used in graphics papers and it certainly is questionable at best. 
+
+Another consideration is how generative AI models are now able to produce 3D models, these models often tend to be inconsistent and contain incorrect geometry, materials with poor UV-mapping that make them unsuitable for testing in research. There are also concerns regarding how AI models have been trained on copyrighted data without the creators permission in a very unethical way. This often leads to 3D models copying existing artists styles in a derivative way. I believe using these 3D model generators is equivalent to plagiarism. It is also important to consider how these models may impact employment of 3D artists, sculptors, modelers and technical artists. Also, similarly to how bias with race / culture can appear in choosing research topics / sample data, this bias can also appear in the AI models due to imbalance in the training data. For example when asking to generate a human, it can often be much more likely to generate white males due to the amount of white males in the training data, as well as how that training data is labeled with male 3D models being labeled with non-gender-specific terminology much more often than women 3D models. Using these AI models is also very computationally expensive with high electricity consumption during training and generation. This consumption is unethical in that it is draining resources that could be going to more important tasks (e.g. heating homes), it is also likely to have an effect on the environment as the electricity often will not be be carbon-neutral. The amount of compute required can also result in large data centers being built which often produce heavy noise pollution which affects surrounding residents, and require high water consumption for cooling the compute infrastructure. Due to rapidly advancing hardware, the hardware in the data centers will also become obsolete within only a few years leading to high amounts of electronic waste. For all of these reasons, I will not be using any AI generation in my project. This includes both 3D models and code generation. 
+
+It is also important to make sure the scenes I test my methods on are varied and not cherry-picked. For this reason I will include a variety of scenes from smaller scenes with only a few meshes (e.g. Veach-Ajar) to larger scenes (e.g. Bistro). I will also make sure to test both exterior and interior scenes, and test a variety of materials including translucent materials. It is also important for me to make clear what hardware I am using in the dissertation as otherwise results could be misleading. Another issue that can arise is people not being able to reproduce my results, for this reason I have made my entire project source-code available on GitHub. I will also make sure to use the same sample counts, acceleration structures, camera parameters and hardware configurations when testing different methods on the same scene.
+
+TODO: Compute costs, saving it
+
+\section{Plan of Work}
+
+\begin{figure}
+    \centering
+    \includegraphics[width=1.0\linewidth]{gantt.png}
+    \caption{Gantt Chart}
+    \label{fig:gantt}
+\end{figure}
+
+The remaining major tasks are:
+\begin{itemize}
+    \item Implement ReSTIR-PG
+    \item Implement ReSTIR-GPT
+    \item Develop a method for combining path-guiding, ReSTIR and GDPT together (ReSTIR-GPG)
+    \item Analyze methods, compare convergence, frame-times, etc.
+    \item Give a presentation
+    \item Write the final dissertation
+\end{itemize}
+
+To complete ReSTIR-PG \cite{restirpg}, I am first developing a von Mises Fisher mixture model \cite{parallaxpg} method for the directional data structure as I believe it can be much more performant than the quad-trees, and is recommended for real-time use. I will also need to develop a world space hash grid method for the spatial data structure as it is required for ReSTIR-PG. Once I have completed these dependencies, the remaining implementation for ReSTIR-PG should be relatively trivial. 
+
+The VMM method has already had substantial code written for it, the main sub-tasks now are to finish the minor refactors for allowing the user to switch between directional data structure methods and debug any issues that may arise. The hash grid method should be simple as it just involves setting up a hash table on the GPU and writing functions for fetching directional distributions given a world position. Subdivision from the binary tree method is not used in the hash grid method as it is focused more towards real-time. Many of the significant refactors for switching between spatial distribution methods is already being completed as I implement VMM. 
+
+For ReSTIR-GPT I need to set up a new ReSTIR pipeline for gradient rendering and implement positivation reservoir buffers. I believe that most of my time here will be spent debugging and researching rather than writing code. I will also be discussing with my advisor whether this method could be improved to be less complex and more efficient. 
+
+For combining the three algorithms, I have some ideas on how to do so. I will first attempt the trivial method where I simply use ReSTIR-GPT path directions for the guiding structure. I believe this will not work however as this will result in guiding paths towards stronger gradients, since the gradients are very high frequency and the guiding structure is very low resolution, the VMMs may not be able to accurately capture the gradient information. 
+
+I plan to do much more research and experimentation once I reach this stage, as I will have a stronger understanding of these algorithms. Perhaps I could modify the guiding data structure to contain lobes for both the primal and shifted paths and guide them separately. Perhaps I can make a tradeoff and use more memory for a higher resolution guiding structure. 
+
+There is also another issue in that my NEE implementation seems to have issues with both GDPT and ReSTIR-PT, I have struggled to fix these issues so far. Thankfully, it seems to work well with path-guiding. I have decided to put it on hold for the time being while I focus on higher priority tasks. If progress goes very well, I could return to this and make sure it is resolved. In the case where I am not able to fix this issue in time, analysis can still be done between all of the algorithms. 
+
+For the analysis and comparison, I already have a system for outputting data to python scripts where it can be plotted. I will likely use RMSE as my metric for convergence against golden images, although FLIP could also be another consideration. 
+
+There is a risk that I may not be able complete ReSTIR-GPT or ReSTIR-PG in time, in this case the project will be downscoped to only analyze and compare the non-combined algorithms. I believe this risk is low however. ReSTIR-PG can also be done without VMMs or hash grids if required at the cost of performance and complexity in making it real-time viable. 
+
+The other major risk is that I am unable to find a method for ReSTIR-GPG that is more efficient than the previous work. The methods I attempt can still be reported on, and my results will likely still be of interest. 
+
+TODO: Presentation + dissertation plan. Go into more detail about how I'll implement stuff if required for word count
+
+\begingroup
+\small
+\setlength{\bibsep}{0pt}
+\begin{multicols}{2}
+    \bibliographystyle{alpha}
+    \bibliography{resources}
+\end{multicols}
+\endgroup
+
+\end{document}

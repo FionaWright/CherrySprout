@@ -59,7 +59,7 @@ bool Guiding_Sample(
 
     DBG_OUTPUT1(dirIdx, GUIDING_QuadTreeIdx);
 
-    if (dirIdx < gLinearAllocator[0].CurrentTreeIdx)
+    if (dirIdx < gLinearAllocator[0].CurrentDirDistIdx)
     {
         TDistDir quadTree = distDirectional[dirIdx];
 

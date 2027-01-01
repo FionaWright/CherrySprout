@@ -358,7 +358,7 @@ struct CbvAO
     hlsl::uint FrameIdx;
 };
 
-struct CbvQuadTree
+struct CbvDirDist
 {
     hlsl::uint QuadTreeIdx;
     hlsl::uint HeapNodeCount;

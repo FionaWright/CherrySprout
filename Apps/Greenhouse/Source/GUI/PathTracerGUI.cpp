@@ -126,9 +126,9 @@ void PathTracer::GUI(GreenhouseConfig* config, bool& frameDirty)
                 Row("Spatial-Tree Node", m_guidingManager.GetSdTreeNumNodes(), SD_TREE_MAX_NODES);
                 Rowf("Spatial-Tree Node (MB)", m_guidingManager.GetSdTreeNumNodes() * sizeof(SdTreeNode), SD_TREE_MAX_NODES * sizeof(SdTreeNode));
                 ImGui::TableNextRow();
-                RowP("Quad-Tree", m_guidingManager.GetQuadTreeCount(), MAX_QUAD_TREE_COUNT);
-                Row("Quad-Tree", m_guidingManager.GetQuadTreeCount(), MAX_QUAD_TREE_COUNT);
-                Rowf("Quad-Tree (MB)", m_guidingManager.GetQuadTreeCount() * sizeof(QuadTree), MAX_QUAD_TREE_COUNT * sizeof(QuadTree));
+                RowP("Quad-Tree", m_guidingManager.GetQuadTreeCount(), MAX_DIR_DIST_COUNT);
+                Row("Quad-Tree", m_guidingManager.GetQuadTreeCount(), MAX_DIR_DIST_COUNT);
+                Rowf("Quad-Tree (MB)", m_guidingManager.GetQuadTreeCount() * sizeof(QuadTree), MAX_DIR_DIST_COUNT * sizeof(QuadTree));
                 ImGui::TableNextRow();
                 RowP("Quad-Tree Heap", m_guidingManager.GetQuadHeapCount(), QUAD_TREE_HEAP_SIZE);
                 Row("Quad-Tree Heap", m_guidingManager.GetQuadHeapCount(), QUAD_TREE_HEAP_SIZE);

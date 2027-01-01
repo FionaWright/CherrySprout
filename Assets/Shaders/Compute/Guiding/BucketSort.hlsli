@@ -8,7 +8,7 @@ void BuildBucketOffsets()
     if (IsExceptionThrown(gLinearAllocator))
         return;
 
-    uint treeCount = gLinearAllocator[0].CurrentTreeIdx;
+    uint treeCount = gLinearAllocator[0].CurrentDirDistIdx;
 
     uint cdf = 0;
 

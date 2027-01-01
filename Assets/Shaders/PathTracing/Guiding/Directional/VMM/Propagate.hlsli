@@ -11,11 +11,9 @@ void GuidingDirectional_VMM_Write(
     if (IsExceptionThrown(gLinearAllocator))
         return;
 
-    float2 cylinder = SphereToCylinder(wi);
-
     DirDistUpdate update = INIT0(DirDistUpdate);
     update.QuadTreeIdx = dirDistIdx;
-    update.UV_or_MinFootprint = CylinderToSquare(cylinder.x, cylinder.y); // TODO
+    update.UV_or_MinFootprint = SphereToCylinder(wi);
     update.Irradiance = flux;
 
     uint idx = AllocateUpdate(gLinearAllocator);
@@ -26,6 +24,7 @@ void PropagateAllFluxIntoVMM(
     StructuredBuffer<DirDistUpdate> dirDistUpdateListSorted,
     StructuredBuffer<BucketInfo> bucketInfo,
     StructuredBuffer<SdTreeUpdate> sdUpdateList,
+    RWStructuredBuffer<VmmUpdateScratch> vmmUpdateScratch,
     RWStructuredBuffer<VMM> vmms,
 
     uint vmmIdx)
@@ -43,15 +42,15 @@ void PropagateAllFluxIntoVMM(
 
     VMM vmm = vmms[vmmIdx];
 
-    // TODO: Currently ignoring all previous data (Maybe that's fine? Flux samples are not preserved like in QuadTrees but maybe quadtrees are wrong?)
-
     // Store v and V for each update (omega_n)
     for (uint u = start; u < end; u++)
     {
-        VmmUpdate update = gVmmUpdateScratch[u];
+        VmmUpdate update = vmmUpdateScratch[u];
 
-        vmm.TotalFlux += update.Flux;
+        vmm.TotalFlux += update.Irradiance;
         vmm.TotalSampleCount++;
+
+        float3 wi = CylinderToSphere(update.UV_or_MinFootprint);
 
         float v[MAX_VMM_COMPONENTS];
         float V = 0.0f;
@@ -60,14 +59,14 @@ void PropagateAllFluxIntoVMM(
             float kappa = vmm.Vmf[k].Kappa;
             float3 mu = vmm.Vmf[k].Mu;
 
-            float MdW = dot(mu, update.Wi);
+            float MdW = dot(mu, wi);
             v[k] = kappa * exp(kappa * (MdW - 1)) / (2 * PI * (1 - exp(-2 * kappa)));
 
             V += vmm.Vmf[k].Weight * v[k];
         }
 
-        gVmmUpdateScratch[u].v = v;
-        gVmmUpdateScratch[u].V = V;
+        vmmUpdateScratch[u].v = v;
+        vmmUpdateScratch[u].V = V;
     }
 
     for (uint k = 0; k < vmm.NumComponents; k++)
@@ -78,18 +77,20 @@ void PropagateAllFluxIntoVMM(
 
         for (uint u = start; u < end; u++)
         {
-            VmmUpdate update = gVmmUpdateScratch[u];
+            VmmUpdate update = vmmUpdateScratch[u];
 
-            float v = gVmmUpdateScratch[u].v;
-            float V = gVmmUpdateScratch[u].V;
+            float3 wi = CylinderToSphere(update.UV_or_MinFootprint);
+
+            float v = vmmUpdateScratch[u].v;
+            float V = vmmUpdateScratch[u].V;
             float upsilon_k = vmm.Vmf[k].Weight * v / V;
 
-            r_k += update.Flux * upsilon_k * update.Wi;
-            r_sum += update.Flux * upsilon_k;
+            r_k += update.Irradiance * upsilon_k * wi;
+            r_sum += update.Irradiance * upsilon_k;
 
             // TODO: Need (flux * flux) / pdf. Separate PDF from flux? Only should be divided once
             if (FEAT_ADV(GuidingSplit))
-                C_split += (v * update.Flux * update.Flux / (V * V)) - 1.0f;
+                C_split += (v * update.Irradiance * update.Irradiance / (V * V)) - 1.0f;
         }
 
         vmm.Vmf[k].SampleMeanDirection += r_k;

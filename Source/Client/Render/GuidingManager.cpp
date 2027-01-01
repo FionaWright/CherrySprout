@@ -18,14 +18,14 @@ void GuidingManager::Init(const D3D* d3d, Heap* heap)
     constexpr size_t sdTreeBytes = sizeof(SdTreeNode) * SD_TREE_MAX_NODES;
     m_sdTree.Init_Buffer("SD-Tree", d3d->GetDevice(), sdTreeBytes, D3D12_RESOURCE_FLAG_NONE);
 
-    constexpr size_t sdTreeUpdateBytes = sizeof(SdTreeUpdate) * MAX_QUAD_TREE_COUNT;
+    constexpr size_t sdTreeUpdateBytes = sizeof(SdTreeUpdate) * MAX_DIR_DIST_COUNT;
     m_sdTreeUpdatesRW.Init_Buffer("SD-Tree Updates (RW)", d3d->GetDevice(), sdTreeUpdateBytes,
                                   D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
     m_sdTreeUpdatesReadback.Init_Buffer("SD-Tree Updates (Readback)", d3d->GetDevice(), sdTreeUpdateBytes,
                                         D3D12_RESOURCE_FLAG_NONE, true);
 
     m_cpuSdTree.resize(SD_TREE_MAX_NODES);
-    m_cpuSdTreeUpdates.resize(MAX_QUAD_TREE_COUNT);
+    m_cpuSdTreeUpdates.resize(MAX_DIR_DIST_COUNT);
 
     constexpr size_t quadTreeHeapBytes = sizeof(QuadTreeNode) * QUAD_TREE_HEAP_SIZE;
     m_quadTreeHeapPing.Init_Buffer("Quad-Tree Ping", d3d->GetDevice(), quadTreeHeapBytes,
@@ -33,7 +33,7 @@ void GuidingManager::Init(const D3D* d3d, Heap* heap)
     m_quadTreeHeapPong.Init_Buffer("Quad-Tree Pong", d3d->GetDevice(), quadTreeHeapBytes,
                                    D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
 
-    constexpr size_t quadTreeBytes = sizeof(QuadTree) * MAX_QUAD_TREE_COUNT;
+    constexpr size_t quadTreeBytes = sizeof(QuadTree) * MAX_DIR_DIST_COUNT;
     m_quadTrees.Init_Buffer("Quad-Trees", d3d->GetDevice(), quadTreeBytes, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
 
     constexpr size_t quadTreeUpdateBytes = sizeof(DirDistUpdate) * QUAD_TREE_MAX_UPDATES;
@@ -50,7 +50,7 @@ void GuidingManager::Init(const D3D* d3d, Heap* heap)
         m_linearAllocatorReadback.Init_Buffer("Linear Allocator (Readback)", d3d->GetDevice(), sizeof(LinearAllocator),
                                               D3D12_RESOURCE_FLAG_NONE, true);
 
-        m_rootConstantsCopyQuad.Init(0, 0, sizeof(CbvQuadTree));
+        m_rootConstantsCopyQuad.Init(0, 0, sizeof(CbvDirDist));
         m_rootSigCopyQuad.AddRootConstants(&m_rootConstantsCopyQuad);
         m_rootSigCopyQuad.AddUavRange(0, 3);
         m_rootSigCopyQuad.Init(d3d->GetDevice());
@@ -60,7 +60,7 @@ void GuidingManager::Init(const D3D* d3d, Heap* heap)
     }
 
     {
-        constexpr size_t bucketInfoBytes = sizeof(BucketInfo) * MAX_QUAD_TREE_COUNT;
+        constexpr size_t bucketInfoBytes = sizeof(BucketInfo) * MAX_DIR_DIST_COUNT;
         m_bucketInfo.Init_Buffer("Bucket Info", d3d->GetDevice(), bucketInfoBytes,
                                  D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
 
@@ -71,13 +71,13 @@ void GuidingManager::Init(const D3D* d3d, Heap* heap)
         m_setBucketSort.Init(heap);
         m_setBucketSort.SetSRV_Buffer(d3d->GetDevice(), 0, 0, &m_quadTreeUpdates, QUAD_TREE_MAX_UPDATES, sizeof(DirDistUpdate));
         m_setBucketSort.SetSRV_Buffer(d3d->GetDevice(), 0, 1, &m_linearAllocatorRW, 1, sizeof(LinearAllocator));
-        m_setBucketSort.SetSRV_Buffer(d3d->GetDevice(), 0, 2, &m_sdTreeUpdatesRW, MAX_QUAD_TREE_COUNT, sizeof(SdTreeUpdate));
-        m_setBucketSort.SetUAV_Buffer(d3d->GetDevice(), 0, 0, &m_bucketInfo, MAX_QUAD_TREE_COUNT, sizeof(BucketInfo));
+        m_setBucketSort.SetSRV_Buffer(d3d->GetDevice(), 0, 2, &m_sdTreeUpdatesRW, MAX_DIR_DIST_COUNT, sizeof(SdTreeUpdate));
+        m_setBucketSort.SetUAV_Buffer(d3d->GetDevice(), 0, 0, &m_bucketInfo, MAX_DIR_DIST_COUNT, sizeof(BucketInfo));
         m_setBucketSort.SetUAV_Buffer(d3d->GetDevice(), 0, 1, &m_quadTreeUpdatesSorted, QUAD_TREE_MAX_UPDATES, sizeof(DirDistUpdate));
     }
 
     {
-        m_rootConstantsPropagate.Init(0, 0, sizeof(CbvQuadTree));
+        m_rootConstantsPropagate.Init(0, 0, sizeof(CbvDirDist));
 
         m_rootSigPropagate.AddRootConstants(&m_rootConstantsPropagate);
         m_rootSigPropagate.AddSrvRange(0, 3);
@@ -228,15 +228,15 @@ void GuidingManager::subdivideSpatialNode(D3D* d3d, const Heap* heap, const uint
         cmdList->SetComputeRootSignature(m_rootSigCopyQuad.Get());
         cmdList->SetPipelineState(m_pipelineCopyQuad.GetPSO());
 
-        CherryAssert(node.QuadTreeIdx < MAX_QUAD_TREE_COUNT);
+        CherryAssert(node.QuadTreeIdx < MAX_DIR_DIST_COUNT);
 
-        CbvQuadTree cbv{};
+        CbvDirDist cbv{};
         cbv.QuadTreeIdx = node.QuadTreeIdx;
         m_rootConstantsCopyQuad.Bind_Compute(cmdList, &cbv);
 
         m_setCopyQuad.SetUAV_Buffer(d3d->GetDevice(), 0, 0, nextHeap, QUAD_TREE_HEAP_SIZE, sizeof(QuadTreeNode));
         m_setCopyQuad.SetUAV_Buffer(d3d->GetDevice(), 0, 1, &m_linearAllocatorRW, 1, sizeof(LinearAllocator));
-        m_setCopyQuad.SetUAV_Buffer(d3d->GetDevice(), 0, 2, &m_quadTrees, MAX_QUAD_TREE_COUNT, sizeof(QuadTree));
+        m_setCopyQuad.SetUAV_Buffer(d3d->GetDevice(), 0, 2, &m_quadTrees, MAX_DIR_DIST_COUNT, sizeof(QuadTree));
 
         m_setCopyQuad.TransitionAllSRVToShaderResource(cmdList);
         m_setCopyQuad.SetDescriptorTables_Compute(cmdList);
@@ -347,7 +347,7 @@ void GuidingManager::CheckForException(D3D* d3d, const bool verbose, const bool 
 
 #if !NDEBUG && DBG_GUIDING_PRINTING_ENABLED
     if (verbose)
-        CherryPrint("Guiding Allocator: Heap=" << allocatorData.CurrentHeapIdx << ", Tree=" << allocatorData.CurrentTreeIdx << ", Update=" << allocatorData.CurrentUpdateIdx);
+        CherryPrint("Guiding Allocator: Heap=" << allocatorData.CurrentHeapIdx << ", Tree=" << allocatorData.CurrentDirDistIdx << ", Update=" << allocatorData.CurrentUpdateIdx);
 
     if (verbose)
         Profiler::PopAndPrint();
@@ -374,7 +374,7 @@ void GuidingManager::resetCounters(D3D* d3d, const bool isEndOfIteration)
     LinearAllocator allocator{};
     allocator.CurrentHeapIdx = 0;
     allocator.CurrentUpdateIdx = 0;
-    allocator.CurrentTreeIdx = m_quadTreeCount;
+    allocator.CurrentDirDistIdx = m_quadTreeCount;
     allocator.ErrorCode = static_cast<uint32_t>(AllocatorErrorCodes::eNoError);
 
     BucketInfo bucketInfo{};
@@ -391,7 +391,7 @@ void GuidingManager::resetCounters(D3D* d3d, const bool isEndOfIteration)
         {
             m_sdTreeUpdatesRW.Transition(cmdList, D3D12_RESOURCE_STATE_COPY_SOURCE);
             m_sdTreeUpdatesReadback.Transition(cmdList, D3D12_RESOURCE_STATE_COPY_DEST);
-            cmdList->CopyBufferRegion(m_sdTreeUpdatesReadback.GetResource(), 0, m_sdTreeUpdatesRW.GetResource(), 0, sizeof(SdTreeUpdate) * MAX_QUAD_TREE_COUNT);
+            cmdList->CopyBufferRegion(m_sdTreeUpdatesReadback.GetResource(), 0, m_sdTreeUpdatesRW.GetResource(), 0, sizeof(SdTreeUpdate) * MAX_DIR_DIST_COUNT);
         }
         V(cmdList->Close());
         d3d->ExecuteCommandList(cmdList);
@@ -465,7 +465,7 @@ void GuidingManager::PropagateQuadTreeFlux(D3D* d3d, const Heap* heap, const boo
         m_numQuadTreeUpdates = allocatorData.CurrentUpdateIdx;
 
 #if DBG_GUIDING_PRINTING_ENABLED
-        CherryPrint("Guiding Allocator: Heap=" << allocatorData.CurrentHeapIdx << ", Tree=" << allocatorData.CurrentTreeIdx << ", Update=" << allocatorData.CurrentUpdateIdx);
+        CherryPrint("Guiding Allocator: Heap=" << allocatorData.CurrentHeapIdx << ", Tree=" << allocatorData.CurrentDirDistIdx << ", Update=" << allocatorData.CurrentUpdateIdx);
 #endif
 
         if (allocatorData.ErrorCode != static_cast<uint32_t>(AllocatorErrorCodes::eNoError))
@@ -547,7 +547,7 @@ void GuidingManager::PropagateQuadTreeFlux(D3D* d3d, const Heap* heap, const boo
 
                 CherryAssert(m_quadHeapNodeCount > 0);
 
-                CbvQuadTree cbv{};
+                CbvDirDist cbv{};
                 cbv.HeapNodeCount = m_quadHeapNodeCount;
                 m_rootConstantsPropagate.Bind_Compute(cmdList, &cbv);
 
@@ -557,7 +557,7 @@ void GuidingManager::PropagateQuadTreeFlux(D3D* d3d, const Heap* heap, const boo
                 m_setPropagate.SetUAV_Buffer(d3d->GetDevice(), 0, 0, &m_linearAllocatorRW, 1, sizeof(LinearAllocator));
                 m_setPropagate.SetUAV_Buffer(d3d->GetDevice(), 0, 1, currentHeap, QUAD_TREE_HEAP_SIZE, sizeof(QuadTreeNode));
                 m_setPropagate.SetUAV_Buffer(d3d->GetDevice(), 0, 2, nextHeap, QUAD_TREE_HEAP_SIZE, sizeof(QuadTreeNode));
-                m_setPropagate.SetUAV_Buffer(d3d->GetDevice(), 0, 3, &m_quadTrees, MAX_QUAD_TREE_COUNT, sizeof(QuadTree));
+                m_setPropagate.SetUAV_Buffer(d3d->GetDevice(), 0, 3, &m_quadTrees, MAX_DIR_DIST_COUNT, sizeof(QuadTree));
 
                 m_setPropagate.TransitionAllSRVToShaderResource(cmdList);
                 m_setPropagate.SetDescriptorTables_Compute(cmdList);
@@ -614,7 +614,7 @@ void GuidingManager::UpdateAndRebuildTrees(D3D* d3d, const Heap* heap, const boo
             m_sdTreeUpdatesRW.Transition(cmdList, D3D12_RESOURCE_STATE_COPY_SOURCE);
             m_sdTreeUpdatesReadback.Transition(cmdList, D3D12_RESOURCE_STATE_COPY_DEST);
             cmdList->CopyBufferRegion(m_sdTreeUpdatesReadback.GetResource(), 0, m_sdTreeUpdatesRW.GetResource(), 0,
-                                      sizeof(SdTreeUpdate) * MAX_QUAD_TREE_COUNT);
+                                      sizeof(SdTreeUpdate) * MAX_DIR_DIST_COUNT);
 
             m_linearAllocatorRW.Transition(cmdList, D3D12_RESOURCE_STATE_COPY_SOURCE);
             m_linearAllocatorReadback.Transition(cmdList, D3D12_RESOURCE_STATE_COPY_DEST);
@@ -640,13 +640,13 @@ void GuidingManager::UpdateAndRebuildTrees(D3D* d3d, const Heap* heap, const boo
                 CherryPrint("[WARNING] More updates in tree " << i << " than are able to be searched! (" << m_cpuSdTreeUpdates[i].NumDirDistUpdates << ")");
         }
         CherryAssert(totalQuadTreeUpdates == m_numQuadTreeUpdates);
-        CherryAssert(m_quadTreeCount == allocatorData.CurrentTreeIdx);
+        CherryAssert(m_quadTreeCount == allocatorData.CurrentDirDistIdx);
 
 #if !NDEBUG && DBG_GUIDING_PRINTING_ENABLED
         if (m_numQuadTreeUpdates == 0)
             CherryPrint("[WARNING] No Quad Tree updates were found, is this a very difficult to sample scene?");
 
-        CherryPrint("Guiding Allocator: Heap=" << allocatorData.CurrentHeapIdx << ", Tree=" << allocatorData.CurrentTreeIdx << ", Update=" << allocatorData.CurrentUpdateIdx);
+        CherryPrint("Guiding Allocator: Heap=" << allocatorData.CurrentHeapIdx << ", Tree=" << allocatorData.CurrentDirDistIdx << ", Update=" << allocatorData.CurrentUpdateIdx);
 
         if (allocatorData.ErrorCode != static_cast<uint32_t>(AllocatorErrorCodes::eNoError))
             CherryPrint("[ERROR] Path Guiding Allocator Exception Thrown! Error Code: " << s_allocatorErrorCodeNames[static_cast<uint32_t>(allocatorData.ErrorCode)]);
@@ -725,7 +725,7 @@ void GuidingManager::UpdateAndRebuildTrees(D3D* d3d, const Heap* heap, const boo
 
                 CherryAssert(m_quadHeapNodeCount > 0);
 
-                CbvQuadTree cbv{};
+                CbvDirDist cbv{};
                 cbv.HeapNodeCount = m_quadHeapNodeCount;
                 m_rootConstantsPropagate.Bind_Compute(cmdList, &cbv);
 
@@ -735,7 +735,7 @@ void GuidingManager::UpdateAndRebuildTrees(D3D* d3d, const Heap* heap, const boo
                 m_setPropagate.SetUAV_Buffer(d3d->GetDevice(), 0, 0, &m_linearAllocatorRW, 1, sizeof(LinearAllocator));
                 m_setPropagate.SetUAV_Buffer(d3d->GetDevice(), 0, 1, currentHeap, QUAD_TREE_HEAP_SIZE, sizeof(QuadTreeNode));
                 m_setPropagate.SetUAV_Buffer(d3d->GetDevice(), 0, 2, nextHeap, QUAD_TREE_HEAP_SIZE, sizeof(QuadTreeNode));
-                m_setPropagate.SetUAV_Buffer(d3d->GetDevice(), 0, 3, &m_quadTrees, MAX_QUAD_TREE_COUNT, sizeof(QuadTree));
+                m_setPropagate.SetUAV_Buffer(d3d->GetDevice(), 0, 3, &m_quadTrees, MAX_DIR_DIST_COUNT, sizeof(QuadTree));
 
                 m_setPropagate.TransitionAllSRVToShaderResource(cmdList);
                 m_setPropagate.SetDescriptorTables_Compute(cmdList);
@@ -778,7 +778,7 @@ void GuidingManager::UpdateAndRebuildTrees(D3D* d3d, const Heap* heap, const boo
                 m_setPropagate.SetUAV_Buffer(d3d->GetDevice(), 0, 0, &m_linearAllocatorRW, 1, sizeof(LinearAllocator));
                 m_setPropagate.SetUAV_Buffer(d3d->GetDevice(), 0, 1, currentHeap, QUAD_TREE_HEAP_SIZE, sizeof(QuadTreeNode));
                 m_setPropagate.SetUAV_Buffer(d3d->GetDevice(), 0, 2, nextHeap, QUAD_TREE_HEAP_SIZE, sizeof(QuadTreeNode));
-                m_setPropagate.SetUAV_Buffer(d3d->GetDevice(), 0, 3, &m_quadTrees, MAX_QUAD_TREE_COUNT, sizeof(QuadTree));
+                m_setPropagate.SetUAV_Buffer(d3d->GetDevice(), 0, 3, &m_quadTrees, MAX_DIR_DIST_COUNT, sizeof(QuadTree));
 
                 m_setPropagate.TransitionAllSRVToShaderResource(cmdList);
                 m_setPropagate.SetDescriptorTables_Compute(cmdList);

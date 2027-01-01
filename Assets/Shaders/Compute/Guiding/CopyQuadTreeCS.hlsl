@@ -11,7 +11,7 @@ RWStructuredBuffer<QuadTreeNode> gQuadTreeHeap : register(u0);
 RWStructuredBuffer<LinearAllocator> gLinearAllocator : register(u1);
 RWStructuredBuffer<QuadTree> gQuadTrees : register(u2);
 
-ConstantBuffer<CbvQuadTree> gCBV : register(b0);
+ConstantBuffer<CbvDirDist> gCBV : register(b0);
 
 [numthreads(1,1,1)]
 void CSMain(uint3 DTid : SV_DispatchThreadID)
@@ -23,8 +23,8 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
 
     QuadTree tree = gQuadTrees[gCBV.QuadTreeIdx];
 
-    uint newTreeIdx = AllocateTree(gLinearAllocator);
-    if (newTreeIdx >= MAX_QUAD_TREE_COUNT)
+    uint newTreeIdx = AllocateDirDist(gLinearAllocator);
+    if (newTreeIdx >= MAX_DIR_DIST_COUNT)
     {
 	    ThrowException(gLinearAllocator, AllocatorErrorCodes::eOOB_NODE_ALLOCATE);
 	    return;

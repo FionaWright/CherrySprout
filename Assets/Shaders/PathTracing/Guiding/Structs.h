@@ -12,7 +12,7 @@
 #define QUAD_TREE_HEAP_SIZE 50000000
 #define QUAD_TREE_MAX_SEARCH_DEPTH 10000
 #define QUAD_TREE_MAX_UPDATES (1920 * 1080 * MAX_RAY_DEPTH)
-#define MAX_QUAD_TREE_COUNT (500000)
+#define MAX_DIR_DIST_COUNT (500000)
 #define COPY_QUAD_TREE_MAX_ITERATIONS 10000
 #define REBUILD_QUAD_TREE_MAX_ITERATIONS 10000
 #define WRITE_QUAD_FILTERED_MAX_ITERATIONS 10000
@@ -122,7 +122,7 @@ struct BucketInfo
 struct LinearAllocator
 {
     hlsl::uint CurrentHeapIdx;
-    hlsl::uint CurrentTreeIdx;
+    hlsl::uint CurrentDirDistIdx;
     hlsl::uint CurrentUpdateIdx;
     hlsl::uint ErrorCode;
 };

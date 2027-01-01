@@ -3,7 +3,7 @@
 
 #include "PathTracing/Guiding/Structs.h"
 
-StructuredBuffer<DirDistUpdate> gQuadTreeUpdateListSorted : register(t0);
+StructuredBuffer<DirDistUpdate> gDirDistUpdateListSorted : register(t0);
 StructuredBuffer<BucketInfo> gBucketInfo : register(t1);
 StructuredBuffer<SdTreeUpdate> gSdUpdateList : register(t2);
 
@@ -12,7 +12,7 @@ RWStructuredBuffer<QuadTreeNode> gQuadTreeHeap : register(u1);
 RWStructuredBuffer<QuadTreeNode> gQuadTreeHeapNext : register(u2);
 RWStructuredBuffer<QuadTree> gQuadTrees : register(u3);
 
-ConstantBuffer<CbvQuadTree> gCBV : register(b0);
+ConstantBuffer<CbvDirDist> gCBV : register(b0);
 
 #include "PathTracing/Guiding/Directional/Interface.hlsli"
 
@@ -23,14 +23,14 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
     if (nodeIdx >= gCBV.HeapNodeCount)
         return;
 
-    uint treeCount = gLinearAllocator[0].CurrentTreeIdx;
+    uint treeCount = gLinearAllocator[0].CurrentDirDistIdx;
 
     uint treeIdx = gQuadTreeHeap[nodeIdx].QuadTreeIdx;
     if (treeIdx >= treeCount)
         return;
 
     PropagateAllFluxIntoNode(
-        gQuadTreeUpdateListSorted,
+        gDirDistUpdateListSorted,
         gBucketInfo,
         gSdUpdateList,
         gQuadTrees,

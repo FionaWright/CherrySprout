@@ -1,9 +1,11 @@
 #ifndef H_GUIDING_VMM_REBUILD_H
 #define H_GUIDING_VMM_REBUILD_H
 
-void RebuildVMM(uint vmmIdx)
+#include "PathTracing/Guiding/Directional/VMM/PCA.hlsli"
+
+void RebuildVMM(RWStructuredBuffer<VMM> vmms, uint vmmIdx)
 {
-    VMM vmm = gVMMs[vmmIdx];
+    VMM vmm = vmms[vmmIdx];
 
     float r_sums[MAX_VMM_COMPONENTS];
     float r_totalSum = 0.0f;
@@ -33,7 +35,7 @@ void RebuildVMM(uint vmmIdx)
 
     // TODO: Split/merge
 
-    gVMMs[vmmIdx] = vmm;
+    vmms[vmmIdx] = vmm;
 };
 
 void VmfProductDistribution(float3 mu_i, float kappa_i, float3 mu_j, float kappa_j, out float3 mu_ij, out float kappa_ij)
@@ -66,9 +68,12 @@ float GetInverseFactor(float3 mu, float kappa)
     return inv * inv / kappaExp2;
 }
 
-void MergeVMM(uint vmmIdx)
+void MergeVMM(RWStructuredBuffer<VMM> vmms, uint vmmIdx)
 {
-    VMM vmm = gVMMs[vmmIdx];
+    VMM vmm = vmms[vmmIdx];
+
+    if (vmm.NumComponents <= 1)
+        return;
 
     uint failsafeIterationIdx = 0;
 
@@ -121,7 +126,9 @@ void MergeVMM(uint vmmIdx)
                 vmm.Vmfs[i].Mu = mu_k;
                 vmm.Vmfs[i].Kappa = kappa_k;
                 vmm.Vmfs[i].Weight = pi_k;
-                vmm.Vmfs[i].C_split = 0.0f; // Note: If it just merged, it should never need to split anyways
+                vmm.Vmfs[i].SampleMeanDirection += vmm.Vmfs[j].SampleMeanDirection;
+                vmm.Vmfs[i].SampleLength += vmm.Vmfs[j].SampleLength;
+                vmm.Vmfs[i].C_split += vmm.Vmfs[j].C_split;
 
                 // Note: Shift all forward components back to cover empty space
                 for (int shift = j+1; shift < vmm.NumComponents; shift++)
@@ -136,12 +143,20 @@ void MergeVMM(uint vmmIdx)
         }
     }
 
-    gVMMs[vmmIdx] = vmm;
+    vmms[vmmIdx] = vmm;
 }
 
-void SplitVMM(uint vmmIdx)
+void SplitVMM(
+    StructuredBuffer<DirDistUpdate> dirDistUpdateListSorted,
+    StructuredBuffer<BucketInfo> bucketInfo,
+    StructuredBuffer<SdTreeUpdate> sdUpdateList,
+    RWStructuredBuffer<VMM> vmms,
+    uint vmmIdx)
 {
-    VMM vmm = gVMMs[vmmIdx];
+    VMM vmm = vmms[vmmIdx];
+
+    if (vmm.NumComponents >= VMM_MAX_COMPONENTS)
+        return;
 
     for (int k = 0; k < vmm.NumComponents; k++)
     {
@@ -154,14 +169,29 @@ void SplitVMM(uint vmmIdx)
             // TODO: Use PCA to determine new mean directions
             // See Appendix A.4
 
+            float3 v1;
+            float lambda1;
+            PrincipalComponentAnalysis(dirDistUpdateListSorted, bucketInfo, sdUpdateList, vmm.Vmfs[k], v1, lambda1);
+
+            float3 pca = v1 * sqrt(lambda1) * 0.5f;
+
             // TODO: Should be doing something regarding partial wEM ? (Maybe need to recompute C_split after each split using all updates (NOT POSSIBLE))
+
+            VMF vmfA = vmm.Vmfs[k];
+            VMF vmfB = vmm.Vmfs[k];
+
+            vmfA.Mu = normalize(vmm.Vmfs[k].Mu + pca); // TODO: Wrong, idk what to do here
+            vmfB.Mu = normalize(vmm.Vmfs[k].Mu - pca);
+
+            vmfA.Weight = vmm.Vmfs[k].Weight * 0.5f;
+            vmfB.Weight = vmm.Vmfs[k].Weight * 0.5f;
 
             k--; // Iterate through both children again for further splits (How do I split up C_split?)
             continue;
         }
     }
 
-    gVMMs[vmmIdx] = vmm;
+    vmms[vmmIdx] = vmm;
 }
 
 #endif

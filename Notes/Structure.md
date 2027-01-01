@@ -143,3 +143,46 @@ flowchart LR
     class Path-Tracer,ReSTIR,ReSTIR-PT,NEE,Path-Guiding,GDPT,Area-ReSTIR done
     class VMM,Hash-Grids,ReSTIR-PG,ReSTIR-GPT,ReSTIR-GPG wip
 ```
+
+```
+gantt
+  title Final Year Project
+  dateFormat YY-MM-DD
+  axisFormat %b %d
+  todayMarker off
+
+  section ReSTIR-PG
+  von Mises Fisher :active,  f1, 26-12-28, 12d
+  von Mises Fisher :active,  f1, 27-01-17, 3d
+  World Space Hash Grids :f2, after m2, 3d
+  ReSTIR-PG :f3, after f2, 2d
+  Debugging and Testing : f4, after f3, 4d
+
+  section ReSTIR-GPT
+  Path Vertex Buffer Refactor :m0, after f1, 2d
+  Positivation :m1, after m0, 4d
+  ReSTIR-GPT :m2, after m1, 7d
+  Debugging and Testing : m3, after m2, 14d
+
+  section ReSTIR-GPG
+  Research and Experimentation : c1, after m3, 12d
+  Debugging and Testing : c2, after c1, 10d
+
+  section Analysis 
+  Gather Metrics and Plot Data : d1, after e1, 7d
+
+  section Presentation
+  Prepare Slides : e1, 27-03-06, 9d
+  Gather Feedback : e2, 27-03-10, 3d
+  Possible Presentation Dates :crit, 27-03-15, 14d
+
+  section Dissertation
+  Literature Review : k0, 27-02-01, 14d
+  Introduction : k01, after k0, 7d
+  First Draft: k1, 27-03-01, 14d
+  Gather Feedback : k2, after k1, 16d
+  Final Draft : k3, after k1, 19d
+  Results and Evaluation : k02, after d1, 5d
+  Conclusion : k03, after k02, 3d
+  Submission :milestone, crit, 27-04-08, 0d
+```

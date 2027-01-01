@@ -35,12 +35,12 @@ uint AllocateNode(RWStructuredBuffer<LinearAllocator> linearAllocator)
     return idx;
 }
 
-uint AllocateTree(RWStructuredBuffer<LinearAllocator> linearAllocator)
+uint AllocateDirDist(RWStructuredBuffer<LinearAllocator> linearAllocator)
 {
     uint idx;
-    InterlockedAdd(linearAllocator[0].CurrentTreeIdx, 1, idx);
+    InterlockedAdd(linearAllocator[0].CurrentDirDistIdx, 1, idx);
 
-    if (FEAT_DBG(PathGuidingExceptions) && idx >= MAX_QUAD_TREE_COUNT)
+    if (FEAT_DBG(PathGuidingExceptions) && idx >= MAX_DIR_DIST_COUNT)
     {
         ThrowException(linearAllocator, AllocatorErrorCodes::eOOB_TREE_ALLOCATE);
         return UINT_MAX;
