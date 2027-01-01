@@ -222,7 +222,7 @@ struct VmmUpdate // Note: Basically equivalent to DirDistUpdate, can use same fo
     float Flux;
     float2 UV; // Wi compressed
 
-    float3 v[MAX_VMM_COMPONENTS]; // TODO: Might need scratch data buffer
+    float3 v[VMM_MAX_COMPONENTS]; // TODO: Might need scratch data buffer
     float V;
 };
 
@@ -245,7 +245,7 @@ void PropagateFluxIntoVMM(uint vmmIdx)
         vmm.TotalFlux += update.Flux;
         vmm.TotalSampleCount++;
 
-        float v[MAX_VMM_COMPONENTS];
+        float v[VMM_MAX_COMPONENTS];
         float V = 0.0f;
         for (uint k = 0; k < vmm.NumComponents; k++)
         {
@@ -296,7 +296,7 @@ void RebuildVMM(uint vmmIdx)
 {
     VMM vmm = gVmmHeap[vmmIdx];
 
-    float r_sums[MAX_VMM_COMPONENTS];
+    float r_sums[VMM_MAX_COMPONENTS];
     float r_totalSum = 0.0f;
 
     for (int k = 0; k < vmm.NumComponents; k++)

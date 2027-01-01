@@ -35,10 +35,9 @@ void GuidingSpatial_Evaluate(
 #endif
 }
 
-template <typename TDistSpatial, typename THeap, typename TDistDir>
+template <typename TDistSpatial, typename TDistDir>
 bool Guiding_Sample(
     StructuredBuffer<TDistSpatial> distSpatial,
-    THeap heap,
     StructuredBuffer<TDistDir> distDirectional,
 
     inout RngInfo rngInfo,
@@ -64,7 +63,7 @@ bool Guiding_Sample(
         TDistDir quadTree = distDirectional[dirIdx];
 
         float flux;
-        GuidingDirectional_Sample(heap, quadTree, rngInfo, leafRng, wi, flux, pdf);
+        GuidingDirectional_Sample(quadTree, rngInfo, leafRng, wi, flux, pdf);
 
         //DBG_OUTPUT1(rootNode.Flux,        GUIDING_DirRootFlux);
         //DBG_OUTPUT1(flux / rootNode.Flux, GUIDING_DirRelFlux);
@@ -78,10 +77,9 @@ bool Guiding_Sample(
     }
 }
 
-template <typename TDistSpatial, typename THeap, typename TDistDir>
+template <typename TDistSpatial, typename TDistDir>
 float Guiding_Evaluate(
     StructuredBuffer<TDistSpatial> distSpatial,
-    THeap heap,
     StructuredBuffer<TDistDir> distDirectional,
 
     float3 hitPos,
@@ -97,12 +95,12 @@ float Guiding_Evaluate(
 
     if (dirIdx != UINT_MAX)
     {
-        TDistDir quadTree = distDirectional[dirIdx];
+        TDistDir dirDist = distDirectional[dirIdx];
 
         float flux;
         float pdf;
         uint depth;
-        GuidingDirectional_Evaluate(heap, quadTree, wi, flux, pdf, depth);
+        GuidingDirectional_Evaluate(dirDist, wi, flux, pdf, depth);
 
         return pdf;
     }

@@ -36,6 +36,7 @@ static constexpr auto s_defaultFeatFlagsADV = static_cast<FeatFlagsADV>(
         eADV_PathGuiding |
         eADV_GuidingSpatialStochasticFilter |
         eADV_GuidingDirFilter |
+        eADV_PathGuidingVMM |
         //eADV_RestirGI |
         eADV_RestirTargetVisibility
         //eADV_RestirPT |

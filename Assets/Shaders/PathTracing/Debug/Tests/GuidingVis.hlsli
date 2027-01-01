@@ -51,7 +51,7 @@ void GuidingVis(uint2 pixelCoord)
         }
 
 */
-        gTexPrimal[pixelCoord].rgb = Guiding_Evaluate(gSdTree, gQuadTrees, hitPos, rayDirection);
+        gTexPrimal[pixelCoord].rgb = Guiding_Evaluate(gSdTree, GUIDING_DIR_DISTS, hitPos, rayDirection);
         return;
     }
 

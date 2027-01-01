@@ -19,14 +19,13 @@
 #define MAX_STACK_SIZE 512
 #include "Utils/Stack.hlsli"
 
-// TODO: Generalize over buffers
+template <typename TDist>
 void WriteUpdate(
     inout RngInfo rngInfo,
     StructuredBuffer<SdTreeNode> sdTree,
-    StructuredBuffer<QuadTree> quadTrees,
-    StructuredBuffer<QuadTreeNode> quadHeap,
+    StructuredBuffer<TDist> dists,
     RWStructuredBuffer<SdTreeUpdate> sdUpdateList,
-    RWStructuredBuffer<DirDistUpdate> quadUpdateList,
+    RWStructuredBuffer<DirDistUpdate> dirDistUpdateList,
     float3 hitPos,
     float3 wi,
     float flux[MAX_RAY_DEPTH],
@@ -48,7 +47,7 @@ void WriteUpdate(
             if (flux[i] <= 0.0f)
                 continue;
 
-            GuidingDirectional_Write(quadHeap, quadTrees, quadUpdateList, dirDistIdx, wi, flux[i]);
+            GuidingDirectional_Write(dists, dirDistUpdateList, dirDistIdx, wi, flux[i]);
 
             InterlockedAdd(sdUpdateList[dirDistIdx].NumDirDistUpdates, 1, _);
         }
@@ -62,13 +61,13 @@ void WriteUpdate(
 }
 
 // TODO: Russian roulette messes this up
+template <typename TDist>
 void WriteAllUpdates(
     inout RngInfo rngInfo,
     StructuredBuffer<SdTreeNode> sdTree,
-    StructuredBuffer<QuadTree> quadTrees,
-    StructuredBuffer<QuadTreeNode> quadHeap,
+    StructuredBuffer<TDist> dists,
     RWStructuredBuffer<SdTreeUpdate> sdUpdateList,
-    RWStructuredBuffer<DirDistUpdate> quadUpdateList,
+    RWStructuredBuffer<DirDistUpdate> dirDistUpdateList,
     PathVertexList vList)
 {
     if (IsExceptionThrown(gLinearAllocator))
@@ -128,7 +127,7 @@ void WriteAllUpdates(
         }
 
         if (!MaterialIsDirac(vInfo.Roughness))
-            WriteUpdate(rngInfo, sdTree, quadTrees, quadHeap, sdUpdateList, quadUpdateList, vInfo.Position, vInfo.Wi, flux, numRadiances);
+            WriteUpdate(rngInfo, sdTree, dists, sdUpdateList, dirDistUpdateList, vInfo.Position, vInfo.Wi, flux, numRadiances);
 
         if (FEAT_CORE(NEE) && numRadiances < MAX_RAY_DEPTH)
         {
@@ -160,37 +159,24 @@ void WriteAllUpdates(
 
 #else
 
-void WriteQuadUpdate(
-    RWStructuredBuffer<DirDistUpdate> quadUpdateList,
-    uint dirDistIdx,
-    float3 wi,
-    float flux) { }
-void WriteQuadUpdateFiltered(
-    StructuredBuffer<QuadTree> quadTrees,
-    StructuredBuffer<QuadTreeNode> quadHeap,
-    RWStructuredBuffer<DirDistUpdate> quadUpdateList,
-    RWStructuredBuffer<SdTreeUpdate> sdUpdateList,
-    uint dirDistIdx,
-    float3 wi,
-    float flux) { }
+template <typename TDist>
 void WriteUpdate(
     inout RngInfo rngInfo,
     StructuredBuffer<SdTreeNode> sdTree,
-    StructuredBuffer<QuadTree> quadTrees,
-    StructuredBuffer<QuadTreeNode> quadHeap,
+    StructuredBuffer<TDist> dists,
     RWStructuredBuffer<SdTreeUpdate> sdUpdateList,
-    RWStructuredBuffer<DirDistUpdate> quadUpdateList,
+    RWStructuredBuffer<DirDistUpdate> dirDistUpdateList,
     float3 hitPos,
     float3 wi,
     float flux[MAX_RAY_DEPTH],
     uint numFlux) { }
+template <typename TDist>
 void WriteAllUpdates(
     inout RngInfo rngInfo,
     StructuredBuffer<SdTreeNode> sdTree,
-    StructuredBuffer<QuadTree> quadTrees,
-    StructuredBuffer<QuadTreeNode> quadHeap,
+    StructuredBuffer<TDist> dists,
     RWStructuredBuffer<SdTreeUpdate> sdUpdateList,
-    RWStructuredBuffer<DirDistUpdate> quadUpdateList,
+    RWStructuredBuffer<DirDistUpdate> dirDistUpdateList,
     PathVertexList vList) { }
 
 #endif

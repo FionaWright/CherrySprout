@@ -25,9 +25,8 @@
 #include "PathTracing/Guiding/Directional/QuadTree/Sample.hlsli"
 #endif
 
-template <typename THeap, typename TDist>
+template <typename TDist>
 void GuidingDirectional_Sample(
-        THeap heap,
         TDist dist,
         inout RngInfo rngInfo,
         float2 leafRng,
@@ -36,15 +35,14 @@ void GuidingDirectional_Sample(
         out float pdf)
 {
 #if FEAT_ADV_D(PathGuidingVMM)
-    GuidingDirectional_VMM_Sample(heap, dist, rngInfo, leafRng, wi, flux, pdf);
+    GuidingDirectional_VMM_Sample(dist, rngInfo, leafRng, wi, flux, pdf);
 #else
-    GuidingDirectional_QuadTree_Sample(heap, dist, rngInfo, leafRng, wi, flux, pdf);
+    GuidingDirectional_QuadTree_Sample(gQuadTreeHeap, dist, rngInfo, leafRng, wi, flux, pdf);
 #endif
 }
 
-template <typename THeap, typename TDist>
+template <typename TDist>
 void GuidingDirectional_Evaluate(
-    THeap heap,
     TDist dist,
     float3 wi,
     out float flux,
@@ -52,16 +50,14 @@ void GuidingDirectional_Evaluate(
     out uint depth)
 {
 #if FEAT_ADV_D(PathGuidingVMM)
-    GuidingDirectional_VMM_Evaluate(heap, dist, wi, flux, pdf);
+    GuidingDirectional_VMM_Evaluate(dist, wi, flux, pdf);
 #else
-    GuidingDirectional_QuadTree_Evaluate(heap, dist, wi, flux, pdf, depth);
+    GuidingDirectional_QuadTree_Evaluate(gQuadTreeHeap, dist, wi, flux, pdf, depth);
 #endif
 }
 
-// TODO: Assuming updates are common
-template <typename THeap, typename TDist>
+template <typename TDist>
 void GuidingDirectional_Write(
-    THeap heap,
     StructuredBuffer<TDist> dists,
     RWStructuredBuffer<DirDistUpdate> quadUpdateList,
 
@@ -70,8 +66,9 @@ void GuidingDirectional_Write(
     float flux)
 {
 #if FEAT_ADV_D(PathGuidingVMM)
+    GuidingDirectional_VMM_Write(quadUpdateList, dirIdx, wi, flux);
 #else
-    GuidingDirectional_QuadTree_Write(heap, dists, quadUpdateList, dirIdx, wi, flux);
+    GuidingDirectional_QuadTree_Write(gQuadTreeHeap, dists, quadUpdateList, dirIdx, wi, flux);
 #endif
 }
 

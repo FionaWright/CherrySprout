@@ -7,7 +7,7 @@ void RebuildVMM(RWStructuredBuffer<VMM> vmms, uint vmmIdx)
 {
     VMM vmm = vmms[vmmIdx];
 
-    float r_sums[MAX_VMM_COMPONENTS];
+    float r_sums[VMM_MAX_COMPONENTS];
     float r_totalSum = 0.0f;
 
     for (int k = 0; k < vmm.NumComponents; k++)
@@ -28,12 +28,10 @@ void RebuildVMM(RWStructuredBuffer<VMM> vmms, uint vmmIdx)
         vmm.Vmfs[k].Kappa = (3 * r_bar - r_bar3) / (1 - r_bar2);
     }
 
-    for (uint k = 0; k < vmm.MaxComponents; k++)
+    for (uint k = 0; k < vmm.NumComponents; k++)
     {
         vmm.Vmfs[k].Weight = r_sums[k] / r_totalSum;
     }
-
-    // TODO: Split/merge
 
     vmms[vmmIdx] = vmm;
 };
@@ -94,8 +92,11 @@ void MergeVMM(RWStructuredBuffer<VMM> vmms, uint vmmIdx)
             float pi_j = vmm.Vmfs[j].Weight;
             float pi_k = pi_i + pi_j;
 
-            float3 mu_k = ?;
-            float kappa_k = ?;
+            // TODO
+            //float3 mu_k = ?;
+            //float kappa_k = ?;
+            float3 mu_k = NAN;
+            float kappa_k = NAN;
 
             float3 mu_ii;
             float kappa_ii;
@@ -171,7 +172,7 @@ void SplitVMM(
 
             float3 v1;
             float lambda1;
-            PrincipalComponentAnalysis(dirDistUpdateListSorted, bucketInfo, sdUpdateList, vmm.Vmfs[k], v1, lambda1);
+            PrincipalComponentAnalysis(dirDistUpdateListSorted, bucketInfo, sdUpdateList, vmm.Vmfs[k], k, v1, lambda1);
 
             float3 pca = v1 * sqrt(lambda1) * 0.5f;
 

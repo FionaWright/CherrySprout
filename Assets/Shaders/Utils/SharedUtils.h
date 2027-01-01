@@ -196,6 +196,8 @@ inline hlsl::float3 CylinderToSphere(const float cosTheta, const float phi)
     );
 }
 
+inline hlsl::float3 CylinderToSphere(const hlsl::float2 cylinder) { return CylinderToSphere(cylinder.x, cylinder.y); }
+
 inline hlsl::float2 SphereToCylinder(const hlsl::float3 dir)
 {
     const float cosTheta = dir.z;

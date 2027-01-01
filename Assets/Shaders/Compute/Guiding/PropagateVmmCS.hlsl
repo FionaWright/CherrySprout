@@ -9,8 +9,7 @@ StructuredBuffer<SdTreeUpdate> gSdUpdateList : register(t2);
 
 RWStructuredBuffer<LinearAllocator> gLinearAllocator : register(u0);
 RWStructuredBuffer<VMM> gVMMs : register(u1);
-
-ConstantBuffer<CbvDirDist> gCBV : register(b0);
+RWStructuredBuffer<VmmUpdateScratch> gVmmUpdateScratch : register(u2);
 
 #include "PathTracing/Guiding/Directional/Interface.hlsli"
 

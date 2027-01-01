@@ -54,7 +54,7 @@ uint AllocateUpdate(RWStructuredBuffer<LinearAllocator> linearAllocator)
     uint idx;
     InterlockedAdd(linearAllocator[0].CurrentUpdateIdx, 1, idx);
 
-    if (FEAT_DBG(PathGuidingExceptions) && idx >= QUAD_TREE_MAX_UPDATES)
+    if (FEAT_DBG(PathGuidingExceptions) && idx >= DIR_DIST_MAX_UPDATES)
     {
         ThrowException(linearAllocator, AllocatorErrorCodes::eOOB_UPDATE_ALLOCATE);
         return UINT_MAX;

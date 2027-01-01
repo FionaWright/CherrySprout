@@ -1,6 +1,9 @@
 #ifndef H_GUIDING_VMM_SAMPLE_H
 #define H_GUIDING_VMM_SAMPLE_H
 
+#include "Utils/Math/ShadingFrame.h"
+#include "Utils/RandomDirection.h"
+
 // https://dlwhittenbury.github.io/ds-2-sampling-and-visualising-the-von-mises-fisher-distribution-in-p-dimensions.html
 // https://github.com/cgtuebingen/robust-vmm-guiding/blob/c46fae290f94970843fcafcb4764d07d28fa21f5/include/pmm/VMFKernel.h
 
@@ -47,7 +50,7 @@ float3 SampleVMF(VMF vmf, float2 leafRng)
     ShadingFrame frame = CreateShadingFrame(mu);
 
     if (vmf.Kappa <= 0.0f)
-        return RandDirectionUniformSphere(rngInfo.IndependentRngState);
+        return RandDirectionUniformSphere(leafRng.x, leafRng.y);
 
     float expMin2Kappa = exp(-2.0f * vmf.Kappa); // TODO: Could precompute
 
@@ -87,6 +90,10 @@ void GuidingDirectional_VMM_Sample(
     out float flux,
     out float pdf)
 {
+    wi = NAN;
+    flux = NAN; // TODO
+    pdf = NAN;
+
     float cdf = 0.0f;
     float randSelect = Rand01(rngInfo);
 
@@ -95,11 +102,13 @@ void GuidingDirectional_VMM_Sample(
         cdf += vmm.Vmfs[i].Weight;
         if (i == vmm.NumComponents - 1 || randSelect <= cdf)
         {
-            return SampleVmf(vmm.Vmfs[i], leafRng);
+            wi = SampleVMF(vmm.Vmfs[i], leafRng);
+            pdf = vmm.Vmfs[i].Weight * EvaluateVMF(vmm.Vmfs[i], wi);
+            return;
         }
     }
 
-    return NAN;
+    // TODO: Throw exception
 }
 
 void GuidingDirectional_VMM_Evaluate(VMM vmm, float3 wi, out float flux, out float pdf)

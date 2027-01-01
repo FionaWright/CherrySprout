@@ -26,5 +26,5 @@ void CSMain(uint3 DTid : SV_DispatchThreadID)
     if (treeIdx >= treeCount)
         return;
 
-    RebuildTree(gQuadTrees, gQuadTreeHeapNext, treeIdx);
+    RebuildTree(gQuadTreeHeap, gQuadTrees, gQuadTreeHeapNext, treeIdx);
 }

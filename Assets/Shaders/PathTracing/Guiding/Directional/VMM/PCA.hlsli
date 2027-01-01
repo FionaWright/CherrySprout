@@ -8,6 +8,7 @@ void CalculateWeightedCovariance(
     StructuredBuffer<BucketInfo> bucketInfo,
     StructuredBuffer<SdTreeUpdate> sdUpdateList,
     VMF vmf,
+    uint vmmIdx,
     out float3x3 covariance)
 {
     covariance = float3x3(
@@ -16,8 +17,8 @@ void CalculateWeightedCovariance(
         0, 0, 0
     );
 
-    uint start = bucketInfo[treeIdx].Offset;
-    uint end = start + sdUpdateList[treeIdx].NumDirDistUpdates;
+    uint start = bucketInfo[vmmIdx].Offset;
+    uint end = start + sdUpdateList[vmmIdx].NumDirDistUpdates;
 
     if (start == end)
         return;
@@ -93,11 +94,12 @@ void PrincipalComponentAnalysis(
     StructuredBuffer<BucketInfo> bucketInfo,
     StructuredBuffer<SdTreeUpdate> sdUpdateList,
     VMF vmf,
+    uint vmmIdx,
     out float3 principalDirection,
     out float principalEigenvalue)
 {
     float3x3 covariance;
-    CalculateWeightedCovariance(dirDistUpdateListSorted, bucketInfo, sdUpdateList, vmf, covariance);
+    CalculateWeightedCovariance(dirDistUpdateListSorted, bucketInfo, sdUpdateList, vmf, vmmIdx, covariance);
 
     principalDirection = PowerIteration(vmf, covariance);
 

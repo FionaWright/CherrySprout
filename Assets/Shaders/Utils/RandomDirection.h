@@ -12,16 +12,21 @@ inline hlsl::float3 RandDirectionCube(GLUE_INOUT(hlsl::uint) state)
     return normalize(hlsl::float3(x, y, z));
 }
 
-inline hlsl::float3 RandDirectionUniformSphere(GLUE_INOUT(hlsl::uint) state)
+inline hlsl::float3 RandDirectionUniformSphere(const float u1, const float u2)
 {
-    const float u = PcgRand01(state); // [0,1)
-    const float v = PcgRand01(state); // [0,1)
-
-    const float z = 1.0 - 2.0 * u;
+    const float z = 1.0 - 2.0 * u1;
     const float r = sqrt(saturate(1.0 - z * z));
-    const float phi = 2.0 * PI * v;
+    const float phi = 2.0 * PI * u2;
 
     return hlsl::float3(r * cos(phi), r * sin(phi), z);
+}
+
+inline hlsl::float3 RandDirectionUniformSphere(GLUE_INOUT(hlsl::uint) state)
+{
+    const float u1 = PcgRand01(state); // [0,1)
+    const float u2 = PcgRand01(state); // [0,1)
+
+    return RandDirectionUniformSphere(u1, u2);
 }
 
 inline hlsl::float3 RandDirectionUniformCircle(GLUE_INOUT(hlsl::uint) state)

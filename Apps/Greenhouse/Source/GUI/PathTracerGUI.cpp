@@ -126,17 +126,17 @@ void PathTracer::GUI(GreenhouseConfig* config, bool& frameDirty)
                 Row("Spatial-Tree Node", m_guidingManager.GetSdTreeNumNodes(), SD_TREE_MAX_NODES);
                 Rowf("Spatial-Tree Node (MB)", m_guidingManager.GetSdTreeNumNodes() * sizeof(SdTreeNode), SD_TREE_MAX_NODES * sizeof(SdTreeNode));
                 ImGui::TableNextRow();
-                RowP("Quad-Tree", m_guidingManager.GetQuadTreeCount(), MAX_DIR_DIST_COUNT);
-                Row("Quad-Tree", m_guidingManager.GetQuadTreeCount(), MAX_DIR_DIST_COUNT);
-                Rowf("Quad-Tree (MB)", m_guidingManager.GetQuadTreeCount() * sizeof(QuadTree), MAX_DIR_DIST_COUNT * sizeof(QuadTree));
+                RowP("Quad-Tree", m_guidingManager.GetDirDistCount(), MAX_DIR_DIST_COUNT);
+                Row("Quad-Tree", m_guidingManager.GetDirDistCount(), MAX_DIR_DIST_COUNT);
+                Rowf("Quad-Tree (MB)", m_guidingManager.GetDirDistCount() * sizeof(QuadTree), MAX_DIR_DIST_COUNT * sizeof(QuadTree));
                 ImGui::TableNextRow();
                 RowP("Quad-Tree Heap", m_guidingManager.GetQuadHeapCount(), QUAD_TREE_HEAP_SIZE);
                 Row("Quad-Tree Heap", m_guidingManager.GetQuadHeapCount(), QUAD_TREE_HEAP_SIZE);
                 Rowf("Quad-Tree Heap (MB)", m_guidingManager.GetQuadHeapCount() * sizeof(QuadTreeNode), QUAD_TREE_HEAP_SIZE * sizeof(QuadTreeNode));
                 ImGui::TableNextRow();
-                RowP("Quad-Tree Updates", m_guidingManager.GetQuadTreeUpdateCount(), QUAD_TREE_MAX_UPDATES);
-                Row("Quad-Tree Updates", m_guidingManager.GetQuadTreeUpdateCount(), QUAD_TREE_MAX_UPDATES);
-                Rowf("Quad-Tree Updates (MB)", m_guidingManager.GetQuadTreeUpdateCount() * sizeof(DirDistUpdate), QUAD_TREE_MAX_UPDATES * sizeof(DirDistUpdate));
+                RowP("Quad-Tree Updates", m_guidingManager.GetQuadTreeUpdateCount(), DIR_DIST_MAX_UPDATES);
+                Row("Quad-Tree Updates", m_guidingManager.GetQuadTreeUpdateCount(), DIR_DIST_MAX_UPDATES);
+                Rowf("Quad-Tree Updates (MB)", m_guidingManager.GetQuadTreeUpdateCount() * sizeof(DirDistUpdate), DIR_DIST_MAX_UPDATES * sizeof(DirDistUpdate));
 
                 ImGui::EndTable();
             }

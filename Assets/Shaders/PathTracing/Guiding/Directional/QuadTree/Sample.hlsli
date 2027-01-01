@@ -2,6 +2,7 @@
 #define H_GUIDING_QUAD_TREE_SAMPLE_H
 
 void GuidingDirectional_QuadTree_Sample(
+    StructuredBuffer<QuadTreeNode> quadTreeHeap,
     QuadTree quadTree,
     inout RngInfo rngInfo,
     float2 leafRng,
@@ -16,7 +17,7 @@ void GuidingDirectional_QuadTree_Sample(
     if (IsExceptionThrown(gLinearAllocator))
         return;
 
-    QuadTreeNode node = gQuadTreeHeap[quadTree.RootNodeIdx];
+    QuadTreeNode node = quadTreeHeap[quadTree.RootNodeIdx];
 
     float pdfBeta = 1.0f;
 
@@ -46,7 +47,7 @@ void GuidingDirectional_QuadTree_Sample(
         [unroll]
         for (uint i = 0; i < 4; i++)
         {
-            childFlux[i] = gQuadTreeHeap[node.ChildIdx[i]].Flux;
+            childFlux[i] = quadTreeHeap[node.ChildIdx[i]].Flux;
             totalChildFlux += childFlux[i];
         }
 
@@ -72,7 +73,7 @@ void GuidingDirectional_QuadTree_Sample(
             cdf += childFlux[i] / totalChildFlux;
             if (i == 3 || randSelect <= cdf)
             {
-                QuadTreeNode child = gQuadTreeHeap[node.ChildIdx[i]];
+                QuadTreeNode child = quadTreeHeap[node.ChildIdx[i]];
                 pdfBeta *= 4.0f * child.Flux / node.Flux;
                 node = child;
                 break;
@@ -116,7 +117,7 @@ uint getChildIdxFromUV(QuadTreeNode node, float2 uv)
     return UINT_MAX;
 }
 
-void EvaluateQuadTreeNode(QuadTreeNode node, float3 wi, out QuadTreeNode leafNode, out float pdf, out uint depth)
+void EvaluateQuadTreeNode(StructuredBuffer<QuadTreeNode> quadTreeHeap, QuadTreeNode node, float3 wi, out QuadTreeNode leafNode, out float pdf, out uint depth)
 {
     leafNode = INIT0(QuadTreeNode);
     pdf = NAN;
@@ -149,7 +150,7 @@ void EvaluateQuadTreeNode(QuadTreeNode node, float3 wi, out QuadTreeNode leafNod
         [unroll]
         for (uint i = 0; i < 4; i++)
         {
-            childFlux[i] = gQuadTreeHeap[node.ChildIdx[i]].Flux;
+            childFlux[i] = quadTreeHeap[node.ChildIdx[i]].Flux;
             totalChildFlux += childFlux[i];
         }
 
@@ -170,7 +171,7 @@ void EvaluateQuadTreeNode(QuadTreeNode node, float3 wi, out QuadTreeNode leafNod
 		if (childIdx == UINT_MAX)
 			return;
 
-        QuadTreeNode child = gQuadTreeHeap[childIdx];
+        QuadTreeNode child = quadTreeHeap[childIdx];
 
         beta *= 4.0f * child.Flux / node.Flux;
         node = child;
@@ -182,7 +183,7 @@ void EvaluateQuadTreeNode(QuadTreeNode node, float3 wi, out QuadTreeNode leafNod
 	}
 }
 
-void GuidingDirectional_QuadTree_Evaluate(QuadTree quadTree, float3 wi, out float flux, out float pdf, out uint depth)
+void GuidingDirectional_QuadTree_Evaluate(StructuredBuffer<QuadTreeNode> quadTreeHeap, QuadTree quadTree, float3 wi, out float flux, out float pdf, out uint depth)
 {
     flux = NAN;
     pdf = NAN;
@@ -191,10 +192,10 @@ void GuidingDirectional_QuadTree_Evaluate(QuadTree quadTree, float3 wi, out floa
     if (IsExceptionThrown(gLinearAllocator))
         return;
 
-    QuadTreeNode rootNode = gQuadTreeHeap[quadTree.RootNodeIdx];
+    QuadTreeNode rootNode = quadTreeHeap[quadTree.RootNodeIdx];
 
     QuadTreeNode leafNode;
-    EvaluateQuadTreeNode(rootNode, wi, leafNode, pdf, depth);
+    EvaluateQuadTreeNode(quadTreeHeap, rootNode, wi, leafNode, pdf, depth);
 
     if (!leafNode.IsLeafNode || IsNaN(pdf))
     {
