@@ -229,7 +229,7 @@ void GuidingManager::ResetTrees(D3D* d3d, const Scene* scene)
         for (uint32_t i = 0; i < VMM_STARTING_NUM_COMPONENTS; i++)
         {
             vmm.Vmfs[i].Mu = hlsl::float3(0, 1, 0);
-            vmm.Vmfs[i].Kappa = 1.0f;
+            vmm.Vmfs[i].Kappa = 50.0f;
             vmm.Vmfs[i].Weight = 1.0f / static_cast<float>(VMM_STARTING_NUM_COMPONENTS);
             vmm.Vmfs[i].C_split = 0.0f;
             vmm.Vmfs[i].SampleMeanDirection = hlsl::float3(0, 0, 0);

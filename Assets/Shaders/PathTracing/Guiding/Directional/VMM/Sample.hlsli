@@ -60,6 +60,8 @@ float3 SampleVMF(VMF vmf, float2 leafRng)
     float phi = leafRng.y * 2.0f * PI;
 
     float cosT = 1.0f + log(1.0f + expMin2Kappa * U - U) / vmf.Kappa;
+    cosT = clamp(cosT, -1.0f, 1.0f);
+
     float cosT2 = cosT * cosT;
     float sinT = (1.0f - cosT2) <= 0.0f ? 0.0f : sqrt(1.0f - cosT2);
 
@@ -74,12 +76,30 @@ float3 SampleVMF(VMF vmf, float2 leafRng)
 
 float EvaluateVMF(VMF vmf, float3 dir)
 {
-    float cosT = dot(vmf.Mu, dir);
+    float k = vmf.Kappa;
+    float cosT = dot(normalize(vmf.Mu), normalize(dir));
     float t = min(0.0f, cosT - 1.0f);
-    float e = exp(vmf.Kappa * t);
+    float e = exp(k * t);
 
-    float C_3 = vmf.Kappa / sinh(vmf.Kappa); // TODO: Could precompute
+    if (k < 1e-4f)
+        return 1.0f / (4.0f * PI);
+
+    float expMin2Kappa = exp(-2.0f * k); // TODO: Could precompute
+    float C_3 = k / (2.0f * PI * (1.0f - expMin2Kappa));
+
     return C_3 * e;
+}
+
+void GuidingDirectional_VMM_Evaluate(VMM vmm, float3 wi, out float flux, out float pdf)
+{
+    flux = 1; // TODO
+
+    pdf = 0.0f;
+
+    for (uint i = 0; i < vmm.NumComponents; i++)
+    {
+        pdf += vmm.Vmfs[i].Weight * EvaluateVMF(vmm.Vmfs[i], wi);
+    }
 }
 
 void GuidingDirectional_VMM_Sample(
@@ -105,7 +125,7 @@ void GuidingDirectional_VMM_Sample(
         if (i == vmm.NumComponents - 1 || randSelect <= cdf)
         {
             wi = SampleVMF(vmm.Vmfs[i], leafRng);
-            pdf = vmm.Vmfs[i].Weight * EvaluateVMF(vmm.Vmfs[i], wi);
+            GuidingDirectional_VMM_Evaluate(vmm, wi, flux, pdf);
 
             DBG_OUTPUT1(vmm.NumComponents, GUIDING_DirNumComponents);
             DBG_OUTPUT1(i, GUIDING_DirSelComponent);
@@ -119,18 +139,6 @@ void GuidingDirectional_VMM_Sample(
     {
         ThrowException(gLinearAllocator, AllocatorErrorCodes::eFAILED_VMM_SAMPLE);
         return;
-    }
-}
-
-void GuidingDirectional_VMM_Evaluate(VMM vmm, float3 wi, out float flux, out float pdf)
-{
-    flux = 1; // TODO
-
-    pdf = 0.0f;
-
-    for (uint i = 0; i < vmm.NumComponents; i++)
-    {
-        pdf += vmm.Vmfs[i].Weight * EvaluateVMF(vmm.Vmfs[i], wi);
     }
 }
 

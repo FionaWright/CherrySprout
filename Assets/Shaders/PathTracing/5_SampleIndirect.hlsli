@@ -88,6 +88,11 @@ float3 SampleIndirectLighting(
         DBG_OUTPUT1(0.0f,                              GUIDING_DirWi);
         DBG_OUTPUT1(0.0f,                              GUIDING_PDF);
         DBG_OUTPUT1(0.0f,                              GUIDING_DirFailedSample);
+        DBG_OUTPUT1(0.0f,                              GUIDING_DirNumComponents);
+        DBG_OUTPUT1(0.0f,                              GUIDING_DirSelComponent);
+        DBG_OUTPUT1(0.0f,                              GUIDING_DirWeight);
+        DBG_OUTPUT1(0.0f,                              GUIDING_DirMu);
+        DBG_OUTPUT1(0.0f,                              GUIDING_DirKappa);
     }
 
     if (pdf == 0.0f)

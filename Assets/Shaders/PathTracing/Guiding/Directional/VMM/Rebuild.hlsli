@@ -34,7 +34,7 @@ void RebuildVMM(RWStructuredBuffer<VMM> vmms, uint vmmIdx)
     }
 
     vmms[vmmIdx] = vmm;
-};
+}
 
 void VmfProductDistribution(float3 mu_i, float kappa_i, float3 mu_j, float kappa_j, out float3 mu_ij, out float kappa_ij)
 {
